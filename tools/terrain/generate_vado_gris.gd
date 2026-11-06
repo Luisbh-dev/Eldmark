@@ -1178,6 +1178,19 @@ func _add_environment() -> void:
 	_zone.add_child(sun)
 	_zone.move_child(sun, 1)
 
+	# Shadow fill (V6-04): a weak, cool, shadowless light opposite the sun, so that the half of the courtyard in the
+	# shade of the palisade and the walkway still separates the dark-clothed player from the wall and the ground.
+	# It travels toward the west along the X axis, like the sun in reverse, so the zone stays mirrored.
+	var shade_fill := DirectionalLight3D.new()
+	shade_fill.name = "RellenoSombras"
+	shade_fill.basis = Basis.looking_at(Vector3(-0.85, -0.5, 0.0).normalized(), Vector3.UP)
+	shade_fill.light_color = Color("#d6e0f5")
+	shade_fill.light_energy = 0.18
+	shade_fill.shadow_enabled = false
+	shade_fill.light_specular = 0.0
+	_zone.add_child(shade_fill)
+	_zone.move_child(shade_fill, 2)
+
 	# Wall fill (ART-54): two symmetrical lights, without shadow, that only light layer 20
 	# (WallLightTag puts it on the walls). With the sun in the X plane, the wall facades
 	# are seen edge-on and come out gray and flat; each one gets here a grazing light from the west, one from
