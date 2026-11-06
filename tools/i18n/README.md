@@ -123,6 +123,10 @@ written in English in the code, through `L10n` (`L10n.t("Restore tab")`), and `l
 | `l10n_extract.py` | Builds `locale/eldmark.pot`, the template, from the code. `--check` exits with 1 when the versioned template is out of date. |
 | `l10n_po.py` | `--update` merges the template into every `locale/*.po` (new entries come out empty, removed ones become obsolete `#~` entries at the end, the translator's comments and translations are kept). `--check` fails when a catalog is not complete and correct. |
 | `l10n_pofile.py` | The gettext reader and writer both tools use. |
+| `l10n_scan.py` | `--check` fails on visible text that is not marked in the files of `l10n_scope.txt`; `--report FILES` lists the candidates of files outside the scope. |
+| `l10n_migrate.py` | `extract`, `apply` and `verify`: the mechanical migration of a screen from Spanish literals to `L10n`, and the proof that nothing else changed. |
+| `l10n_rewrite_tests.py` | Turns the Spanish of test assertions into English through `es.po`. |
+| `l10n_text.py` | What the scan and the migration share: which literals are interface text. |
 | `l10n_scope.txt` | The files and globs already migrated. The extractor reads `.tscn` and `.tres` files only from here. |
 | `fixtures/` | `escapes.gd` holds string literals written in every way GDScript accepts; `escapes.expected.json` holds what Godot reads from them (`dump_escapes.gd` writes it). The self-tests and `tests/test_l10n_catalog.gd` both compare against it, so the extractor and the engine agree. |
 
@@ -158,11 +162,50 @@ python -I tools/i18n/l10n_po.py --check
 python -I tools/i18n/test_i18n.py
 ```
 
+### Migrating a screen that still has Spanish literals
+
+The extractor only reads what is marked, so a screen written in Spanish first goes through the scan and the
+migration ([docs/localization.md](../../docs/localization.md) sections 10.3 to 10.5). `l10n_migrate.py` is
+mechanical: it replaces literals by their English text and adds the old Spanish, verbatim, to `es.po`, and
+`verify` proves that nothing else moved. The Spanish snapshots of the screen (`tests/test_l10n_screens.gd`) prove
+that Spanish players see the same text.
+
+```sh
+# 0. Snapshot the screen in Spanish first (SNAPSHOT_ONLY in tests/test_l10n_screens.gd, then
+#    godot --headless --path . -s res://tests/run_tests.gd -- --filter=spanish_snapshots --l10n-write-golden).
+
+# 1. What is left to migrate in the files, and the segments to translate.
+python -I tools/i18n/l10n_scan.py --report scripts/client/ui/title_screen.gd
+python -I tools/i18n/l10n_migrate.py extract --files scripts/client/ui/title_screen.gd --out build/l10n/segments.json
+
+# 2. Fill in "en" (and "ctx", "treat", "reason") of every segment, then apply.
+python -I tools/i18n/l10n_migrate.py apply build/l10n/segments.json --dry-run
+python -I tools/i18n/l10n_migrate.py apply build/l10n/segments.json
+
+# 3. Prove the mechanical change and commit it on its own, with this output in the message.
+python -I tools/i18n/l10n_migrate.py verify --base HEAD
+
+# 4. The tests of that screen, then the hand pass (bind, _refresh_texts, raw) in another commit.
+python -I tools/i18n/l10n_rewrite_tests.py tests/test_front_screens.gd
+python -I tools/i18n/l10n_scan.py --check
+```
+
+The treatments of a segment are `t` (the literal becomes `L10n.t("English")`), `bind` (`node.text = "..."` becomes
+`L10n.bind(node, "English")`), `const` (a `const NAME = "..."` stored as it is gets a `# l10n` comment and its reads
+are wrapped), `mark`, `ignore` (`# l10n-ignore: <reason>` is added) and `manual` (left for the hand pass). Formatted
+or concatenated text is never `mark` or `const`. `verify` takes `--head REV` to prove a commit instead of the working
+tree and `--allow GLOB` for files that something else covers.
+
+`l10n_scan.py --check` runs in the "Localización" job on every file of the scope: a literal that looks like text, a
+text sink (`.text =`, `add_item`, `set_tab_title`, `draw_string`...) fed by an unmarked literal or constant, a
+table of short capitals and a bare `draw_string` all fail. A string that is not interface text gets
+`# l10n-ignore: <reason>` at the end of its line.
+
 Fixing a typo in an English `msgid` invalidates its Spanish entry: `--update` turns the old one into an obsolete
 entry and adds the new one empty, so move the translation across in the same commit.
 
-The "Localización" job of `.github/workflows/tests.yml` runs `test_i18n.py`, `l10n_extract.py --check` and
-`l10n_po.py --check` (Python 3.14, no Godot) and "Suite completa" requires it. The Godot half
+The "Localización" job of `.github/workflows/tests.yml` runs `test_i18n.py`, `l10n_extract.py --check`,
+`l10n_po.py --check` and `l10n_scan.py --check` (Python 3.14, no Godot) and "Suite completa" requires it. The Godot half
 (`tests/test_l10n_catalog.gd`: every template entry resolves in the `es.po` the engine loaded) runs in the suite
 shards. If `msgfmt` is installed, `--check` also runs `msgfmt --check`.
 

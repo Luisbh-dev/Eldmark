@@ -52,7 +52,7 @@ func test_the_sandbox_starts_through_the_launcher_and_reports_unknown_options() 
 ## deadline on any machine and without depending on how fast the process runs.
 ## [br]The text is read from the process log ([code]--log-file[/code], always UTF-8) and not from what
 ## [method OS.execute] returns: on Windows the latter decodes the output with the system code page
-## and \"conexión\" arrives as \"conexiÃ³n\".
+## and accents arrive garbled.
 func test_the_title_starts_through_the_launcher_without_a_platform() -> void:
 	var port: int = NetHarness.free_udp_port()
 	var log_path: String = NetHarness.build_path("title_without_platform.log")
@@ -63,7 +63,7 @@ func test_the_title_starts_through_the_launcher_without_a_platform() -> void:
 	var code: int = OS.execute(OS.get_executable_path(), args, output, true)
 	var text: String = FileAccess.get_file_as_string(log_path)
 	assert_eq(code, 0, "the title screen process ends well: %s" % text.right(600))
-	assert_true(text.contains("Plataforma http://127.0.0.1:%d: Sin conexión con el servidor" % port),
+	assert_true(text.contains("Plataforma http://127.0.0.1:%d: No connection to the server" % port),
 			"it asks for the status and there is no server: %s" % text.right(600))
 	assert_false(text.contains("SCRIPT ERROR"), "without script errors: %s" % text)
 	assert_false(text.contains("ERROR:"), "nor engine errors: %s" % text.right(600))

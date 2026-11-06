@@ -614,6 +614,13 @@ String literals are decoded exactly as GDScript does (`\n`, `\t`, `\"`, `\\`, `\
   - a `.tscn` text in scope that is missing from the template.
 - **`--report`** prints the candidates of a file outside the scope. That list is the input of the migration.
 - Indirect paths (a table read through a helper function) are not traced; the runtime screen test (11) is the safety net for them.
+- **As built (L1c):**
+  - the text sinks also include the text helpers of `FrontScreen` (`make_label`, `make_button`, `make_line_edit`, `add_row`), which only forward their text to a control; a literal passed to them is a finding like any other;
+  - a sink that shows a **marked** constant without `L10n.t` is a finding too (`label.text = TEXT_X`), because it would show English in every language;
+  - `# l10n-ignore: <reason>` goes at the end of the line of the literal (of the declaration, for a constant), and the reason is mandatory in the migration tool. A constant with the comment on its line is not a source of unmarked text for the sinks;
+  - what is not text (log calls, annotations, the names that `connect`, `get_node`, `get_theme_*`, `is_action_*`... take, `.name =`, dictionary keys, `match` arms, subscripts and `in [...]` lists) is listed in `l10n_text.py` (`LOG_CALLS`, `NAME_CALLS`, `ID_PROPERTIES`), which `l10n_scan.py` and `l10n_migrate.py` share, so the candidates of the migration are exactly the findings of the scan;
+  - inside `l10n.gd` the unqualified calls (`tf(...)`, `_lookup(...)`) count as marking;
+  - `--check FILE...` checks the given files whether or not they are in the scope; `--report` is the same without the rules of a migrated file (a bare `draw_string` is not an error yet) and exits with 0.
 
 ### 10.4 `l10n_migrate.py`: mechanical migration (L1c)
 
@@ -633,6 +640,12 @@ The flow is the one of the comment translation: extract segments, translate them
 
 `verify` alone does not prove that Spanish players see the same text: it cannot follow a stored `msgid` to the place where it is shown. Together with the Spanish snapshots (12.2), it does. Each increment is therefore two kinds of commits: the mechanical one, which `verify` passes, and the hand one, reviewed normally (templates instead of concatenations, `_refresh_texts()`, grammar and tests).
 
+**As built (L1c):**
+- The segments are a JSON file (`{"segments": [...]}`): `id`, `file`, `line`, the byte `offset` of the literal, `es`, the `code` line, the proposed `treat` and `why` (for a `manual`), and the fields the translator fills in: `en`, `ctx` and `reason` (for `ignore`). `.tscn` and `.tres` text properties are segments of kind `scene` (treatment `scene`), with the context of the node (`metadata/l10n_ctx`) or of the field (8.1). `apply` refuses a file that changed since the extraction.
+- `extract` proposes `const` for `const NAME = "literal"` that no other file reads (`Class.NAME`), `bind` for a whole `node.text = "literal"` statement, `manual` for a fragment of a concatenation or a literal inside a table, and `t` for the rest. `const` only handles a single string constant: it replaces the literal, adds `# l10n[ ctx=...]` to its line and wraps in `L10n.t(NAME, ctx)` every read of the file; a read that is compared (`== NAME`) or indexed is reported for the hand pass.
+- `apply` writes nothing at all when any segment has a problem (English that looks Spanish or changes the placeholders, two Spanish texts for the same English and context, an entry of `es.po` that already means something else). When it writes, it adds the files to `l10n_scope.txt`, regenerates the template and fills the new entries of `es.po` with the old Spanish. A `.tscn` also needs `L10n.bind_scene(self)` in its script, which is by hand.
+- `verify` works by **undoing** the transformations in the new file and comparing the result with the old one token by token: `L10n.t("English")` goes back to the `msgstr` of the entry, `L10n.t(expression)` and `L10n.mark` are unwrapped, `L10n.bind(node, "English", ctx, property)` goes back to `node.property = "<msgstr>"`, the strings of `# l10n` constants go back to their `msgstr`, and the comments `# l10n...`, `# l10n-ignore...` and `# TRANSLATORS:` are dropped. Anything else (a number, a statement, another property, a changed comment) shows up as a difference and fails. It also fails when an entry of `es.po` that exists in the base changed or went away, when a file that is not a migrated source is touched (`--allow GLOB` lets a commit touch files covered by something else) and when a file was added or deleted. `--head REV` proves a commit instead of the working tree. The self-tests in `test_i18n.py` doctor a migrated file in five ways and check that `verify` rejects every one.
+
 ### 10.5 `l10n_rewrite_tests.py`: Spanish assertions (L1c)
 
 For each string literal in the arguments of an `assert_*` call in `tests/` (not the assertion message):
@@ -641,6 +654,8 @@ For each string literal in the arguments of an `assert_*` call in `tests/` (not 
 - **ambiguous or not found:** listed for hand editing.
 
 The suite then runs to confirm. Spanish used as data is never touched, because it is not a `msgstr`: names such as Álvaro or Ñandú in `test_name_rules`, or chat text.
+
+**As built (L1c):** it takes the test files as arguments (`--dry-run` only reports) and has to be pointed at the tests of the screens that were migrated, because it cannot know which screen a literal belongs to: `test_l10n*.gd` compare Spanish on purpose. It lists for hand editing only what is ambiguous or what looks Spanish and is not in `es.po` (so a prefix like `"En mantenimiento hasta las "`, which is not a whole text, is listed and not rewritten).
 
 ### 10.6 Continuous integration
 
@@ -685,6 +700,8 @@ A "Localización" job in `.github/workflows/tests.yml` (setup-python 3.14) runs 
 2. **Pseudo refresh.** The screen is built in English, then switched to `pseudo` with the screen open, without forcing anything else. After one frame, every visible text that contains a letter or a digit, and every string drawn in that frame, must be wrapped in `¦…¦`. Raw nodes are skipped. That proves the text goes through `L10n` and refreshes. For the settings window, the switch is made from its own language selector.
 
 A screen enters the list with only the snapshot active and gets the pseudo check when it is migrated.
+
+In `tests/test_l10n_screens.gd` that is the list `SNAPSHOT_ONLY` (empty when no increment is in progress): the commit that takes the snapshots adds the screens there, and the commit that migrates them moves them to `SCREENS`. `PROPER_NAMES` (the name of the game) and `ENDONYMS` are the texts the pseudo check lets through unchanged.
 
 ### 12.3 Migrating the ~480 Spanish assertions
 
@@ -803,6 +820,13 @@ The recommended order is the one of the table. After L1c, the front end (L2), th
 - **Main files:** `tools/i18n/l10n_scan.py`, `l10n_migrate.py`, `l10n_rewrite_tests.py`, `test_i18n.py`, `scripts/client/ui/title_screen.gd`, `front_screen.gd`, `tests/test_front_screens.gd`.
 - **Done when:** the scan fails on an unmarked string in a migrated file; `verify` passes on the mechanical commit and rejects a doctored one; the bench captures `titulo_01_inicio` and `titulo_02_olvide_contrasena` come out in English and Spanish.
 - **Risks:** the tools are the bulk of the work; validating them on real strings is the point of migrating one screen here.
+
+**Done (6 November 2026).** The tools (10.3 to 10.5, with the notes of "as built"), their self-tests and the scan in the "Localización" job, and the title screen migrated with them in the order the plan asks for: the Spanish snapshots of six states of the screen (`title`, `title_checking`, `title_maintenance`, `title_offline`, `title_forgot`, `title_forgot_sent`) first; then the mechanical commit, with the output of `verify` in its message; then the test rewriting; then the hand pass. What came out different from the plan:
+
+- `verify` undoes the transformations instead of aligning two token streams (10.4, as built). It is simpler to reason about and says exactly which token of which line is not an allowed change.
+- The mechanical pass left every text assigned once in `_init` (`make_button(L10n.t("Log in"), ...)`), which does not follow a language change. The hand commit binds them (`make_button("", ...)` followed by `L10n.bind`), keeps the status line in `_refresh_texts()` (composed again from the last status), binds the forgot-password confirmation to the notice (`set_notice` unbinds it, so a plain text never gets overwritten) and marks the news from the platform raw. The text constants that only held one text are gone.
+- `FrontScreen`'s helpers (`make_label`, `make_button`, `make_line_edit`, `add_row`) keep taking plain text, because the register, terms, sanctioned, character and rename screens still call them with Spanish (L2a to L2c). The title binds after building. When those screens are migrated, the helpers are the place to decide whether they should take a `msgid` themselves.
+- The English of the title: "Entrar" is "Log in" (not "Enter", which the realm choice uses for entering the world), "Correo" is "Email", and the platform's news and the world name stay as they come.
 
 ### L2a: account screens (UI-58, M)
 
@@ -939,6 +963,13 @@ The recommended order is the one of the table. After L1c, the front end (L2), th
 5. Run `python -I tools/i18n/l10n_po.py --check` and `l10n_scan.py --check`, then commit the code, the template and `es.po` together.
 
 Until L1b there is no template: L1a edits `es.po` by hand, and strict mode checks it.
+
+A screen that still has Spanish literals goes through the migration instead (10.4), in this order of commits:
+
+1. add its states to `SNAPSHOT_ONLY` in `tests/test_l10n_screens.gd` and write their golden files (`-- --l10n-write-golden`);
+2. `l10n_scan.py --report <files>` and `l10n_migrate.py extract`, fill in the English, `apply`, then `verify --base HEAD` and commit the mechanical change with the output of `verify` in the message;
+3. `l10n_rewrite_tests.py <tests of that screen>`, then the hand edits of the tests it lists;
+4. the hand pass (bind what is fixed, `_refresh_texts()` for what has values, raw for what people write), the screens moved to `SCREENS`, and the scope, the template and `es.po` updated.
 
 ## 16. Decisions and open points
 
