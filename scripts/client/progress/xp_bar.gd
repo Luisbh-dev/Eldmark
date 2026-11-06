@@ -114,10 +114,13 @@ func set_state(level: int, xp_in_level: int, xp_to_next: int) -> void:
 		_gain_left = GAIN_SECONDS
 		_numbers_left = NUMBERS_SECONDS
 	_refresh_texts()
+	queue_redraw()
 
 
 ## Advances the animation by [param delta] seconds.
 func advance(delta: float) -> void:
+	if not _wrapping and is_equal_approx(_shown, _target) and _gain_left <= 0.0 and _numbers_left <= 0.0:
+		return
 	var step: float = FILL_SPEED * delta
 	if _wrapping:
 		_shown = minf(_shown + step, 1.0)

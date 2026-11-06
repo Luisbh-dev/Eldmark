@@ -152,7 +152,10 @@ func advance(delta: float) -> void:
 		if float(line["left"]) <= 0.0:
 			_lines.erase(line)
 			changed = true
-	if changed or not _lines.is_empty():
+		elif float(line["left"]) < FADE_SECONDS + delta:
+			# Only the last stretch of a line's life changes how it looks.
+			changed = true
+	if changed:
 		_refresh()
 
 

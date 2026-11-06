@@ -1,6 +1,6 @@
 class_name LevelUpBanner
 extends Control
-## The level-up title (UI-71): "Level 7" in gold at the top center, under the compass and above the war notices.
+## The level-up title (UI-71): "Level 7" in gold at the top center, under the fort panel and above the war notices.
 ## [br][br]
 ## It appears with a short pop (it is born [constant POP_SCALE] times larger and settles in [constant POP_SECONDS] s),
 ## stays [constant HOLD_SECONDS] s and fades. A second level up while it is showing restarts it with the new level. The text
@@ -9,8 +9,8 @@ extends Control
 
 const WIDTH: float = 420.0
 const HEIGHT: float = 64.0
-## Distance from the top edge: under the objective line (68 px + 22) and above the war notice band (166 px).
-const TOP_MARGIN: float = 100.0
+## Distance from the top edge: under the fort panel (68 px + about 115) and above the war notice band ([constant WarBanners.TOP_OFFSET]).
+const TOP_MARGIN: float = 188.0
 const FONT_SIZE: int = 40
 const POP_SCALE: float = 1.45
 const POP_SECONDS: float = 0.28
