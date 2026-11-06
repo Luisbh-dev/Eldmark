@@ -20,6 +20,7 @@ const SETTINGS_PATH: String = "user://test_l10n_screens.cfg"
 const SCREENS: Array[StringName] = [
 	&"settings_graphics", &"settings_audio", &"settings_camera", &"settings_interface",
 	&"settings_confirm",
+	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
 ]
 
 ## Screens that cannot be open while the language changes (modal dialogs): they translate when they open, so
@@ -27,6 +28,11 @@ const SCREENS: Array[StringName] = [
 const L10N_REFRESH_ON_OPEN: Dictionary = {
 	&"settings_confirm": "UIConfirmDialog is modal: it translates its texts when it opens",
 }
+## Screens whose texts are not migrated yet: they only have the Spanish snapshot, and get the pseudo check
+## when their increment migrates them (docs/localization.md section 12.2).
+const PSEUDO_PENDING: Array[StringName] = [
+	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
+]
 ## Option items that are shown as they are in every language (endonyms): pseudolocalization skips them.
 const ENDONYMS: Array[String] = ["Español"]
 
@@ -58,6 +64,8 @@ func _remove_settings_file() -> void:
 
 # Builds screen [param id] in the tree and returns the node whose subtree holds its texts.
 func _build(id: StringName) -> Node:
+	if String(id).begins_with("realm_select"):
+		return _build_realm_select(id)
 	var confirm: UIConfirmDialog = UIConfirmDialog.new()
 	tree.root.add_child(confirm)
 	_nodes.append(confirm)
@@ -71,6 +79,36 @@ func _build(id: StringName) -> Node:
 	menu.open()
 	menu.show_tab(StringName(String(id).trim_prefix("settings_")))
 	return menu
+
+
+# The development realm choice, in the state each screen id names. Its loadout template selector shows
+# combat texts that arrive with L3a (UI-61), so it is hidden here and does not take part in the checks. The
+# notice is text that the caller ([OnlineMain]) hands over, so it is not set either.
+func _build_realm_select(id: StringName) -> Node:
+	var screen: RealmSelect = (load("res://scenes/ui/realm_select.tscn") as PackedScene).instantiate() as RealmSelect
+	tree.root.add_child(screen)
+	_nodes.append(screen)
+	screen.get_template_selector().visible = false
+	var vardheim: int = NetProtocol.Realm.VARDHEIM
+	var solmarch: int = NetProtocol.Realm.SOLMARCH
+	match id:
+		&"realm_select":
+			screen.setup("127.0.0.1", "Aldric", PackedInt32Array())
+		&"realm_select_counts":
+			screen.setup("127.0.0.1:24600", "Aldric", PackedInt32Array())
+			screen.set_realm_counts(PackedInt32Array([12, 1, 0]))
+			screen.select_realm(solmarch)
+		&"realm_select_rejected":
+			screen.setup("127.0.0.1", "Aldric", PackedInt32Array())
+			screen.set_realm_counts(PackedInt32Array([30, 4, 7]))
+			screen.set_rejected_realm(vardheim)
+			screen.select_realm(solmarch)
+		&"realm_select_errors":
+			screen.setup("", "x", PackedInt32Array([vardheim, solmarch]))
+			# Askarra stays disabled with its tooltip, and the server rejected Solmarch (no counts: "Full").
+			screen.set_rejected_realm(solmarch)
+			screen.select_realm(vardheim)
+	return screen
 
 
 func _snapshot(id: StringName) -> PackedStringArray:
@@ -129,6 +167,8 @@ func _free_screens() -> void:
 
 func test_every_visible_text_goes_through_l10n_and_refreshes_in_pseudo() -> void:
 	for id: StringName in SCREENS:
+		if PSEUDO_PENDING.has(id):
+			continue
 		var root: Node = _build(id)
 		await wait_process_frames(1)
 		L10n.force("pseudo")
