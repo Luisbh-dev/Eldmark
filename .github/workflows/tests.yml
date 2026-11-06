@@ -102,16 +102,47 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # Localization tools (docs/localization.md section 10.6): their own tests, and the proof that the template
+  # is generated from the code (a text changed without regenerating it fails) and that every catalog is
+  # complete and correct (no empty, fuzzy or obsolete entry, same placeholders as the English). Python only,
+  # no Godot. The Godot half of the checks (the catalog as the engine reads it) runs in the suite shards.
+  localization:
+    name: Localización
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Tests of the i18n tools
+        run: python -I tools/i18n/test_i18n.py
+
+      - name: The template is up to date
+        run: python -I tools/i18n/l10n_extract.py --check
+
+      - name: The catalogs are complete and correct
+        run: python -I tools/i18n/l10n_po.py --check
+
   # A single check with the usual name, for the branch protection: it passes only if all four parts
-  # pass.
+  # pass and the localization checks pass.
   suite:
     name: Suite completa
-    needs: tests
+    needs: [tests, localization]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Result of the four shards
-        run: test "${{ needs.tests.result }}" = "success"
+      - name: Result of the four shards and of the localization checks
+        run: |
+          test "${{ needs.tests.result }}" = "success"
+          test "${{ needs.localization.result }}" = "success"
 
   # Windows is the development platform and there OS.is_process_running only knows about its own child
   # processes: this job runs the LocalServerLauncher tests (with their helper processes), not the
