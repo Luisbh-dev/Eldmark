@@ -92,9 +92,11 @@ func test_every_shader_file_has_a_matching_material_use() -> void:
 		assert_not_null(material, "%s loads" % file)
 		if material != null and material.shader != null:
 			used[material.shader.resource_path.get_file()] = true
+	# A client script may also build its own material at runtime (the capture ring does, since its state is driven by uniforms).
+	var runtime_users: String = FileAccess.get_file_as_string("res://scripts/client/war/capture_ring.gd")
 	for file: String in shader_files:
 		if file.ends_with(".gdshader"):
-			assert_true(used.has(file), "%s is used by some material" % file)
+			assert_true(used.has(file) or runtime_users.contains(file), "%s is used by some material" % file)
 
 
 # --- Design: no bubbles, durations and ranges --------------------------------------------------
