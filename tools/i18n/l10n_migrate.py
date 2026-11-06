@@ -537,15 +537,6 @@ def cmd_apply(args: argparse.Namespace) -> int:
 Norm = tuple[str, str, int]  # kind, value, line (in the file it came from)
 
 
-def normalize_old(ref: str, text: str) -> tuple[list[Norm], list[str]]:
-	src = X.GdSource(ref, text)
-	toks: list[Norm] = []
-	for i, tok in enumerate(src.toks):
-		toks.append(("str", src.string_at(i), src.line(tok)) if tok.kind == "str" else (tok.kind, tok.text, src.line(tok)))
-	comments = [c.marker + c.rest for c in L.lex_gd(text)[1]]
-	return toks, comments
-
-
 class Reverter:
 	"""Undoes the allowed transformations of a migrated GDScript file."""
 
@@ -597,8 +588,9 @@ class Reverter:
 					if done:
 						i = close + 1
 						continue
-				else:
-					self.error(i, f"L10n.{name} is not allowed in a mechanical migration")
+				# Any other call (raw, tf, unbind, a bind with a text that is not a literal...) and a call
+				# of a shape that is not a migration is kept as it is: it is no transformation, so it has to
+				# be in the base too, and the comparison says so if it is not.
 			if tok.kind == "str" and i in self.const_ctx:
 				old = self.old_text(i, a.value(i), self.const_ctx[i])
 				out.append(("str", old if old is not None else a.value(i), line))
@@ -613,13 +605,11 @@ class Reverter:
 		a = self.a
 		if name == "bind":
 			if len(args) < 2:
-				self.error(i, "L10n.bind needs a node and a text")
 				return False
 			msgid = self.literal(args[1]) if len(args[1]) == 1 else None
 			ctx = (self.literal(args[2]) or "") if len(args) > 2 else ""
 			prop = (self.literal(args[3]) or "") if len(args) > 3 else "text"
 			if msgid is None or (len(args) > 2 and self.literal(args[2]) is None) or not prop:
-				self.error(i, "L10n.bind needs a literal text, context and property")
 				return False
 			old = self.old_text(i, msgid, ctx)
 			out.extend(self.revert(args[0][0], args[0][-1] + 1))
@@ -630,13 +620,11 @@ class Reverter:
 			self.counts["bind"] = self.counts.get("bind", 0) + 1
 			return True
 		if len(args) > 2:
-			self.error(i, f"L10n.{name} takes a text and a context")
 			return False
 		ctx = ""
 		if len(args) == 2:
 			value = self.literal(args[1])
 			if value is None:
-				self.error(i, f"L10n.{name} needs a literal context")
 				return False
 			ctx = value
 		first = args[0]
@@ -646,7 +634,6 @@ class Reverter:
 			self.counts["mark" if name == "mark" else "t"] = self.counts.get("mark" if name == "mark" else "t", 0) + 1
 			return True
 		if name == "mark":
-			self.error(i, "L10n.mark wraps a literal")
 			return False
 		out.extend(self.revert(first[0], first[-1] + 1))
 		self.counts["wrap"] = self.counts.get("wrap", 0) + 1
@@ -663,11 +650,18 @@ def verify_gd(ref: str, old_text: str, new_text: str, es: dict[tuple[str, str], 
 	try:
 		reverter = Reverter(ref, new_text, es, problems)
 		new_toks = reverter.revert(0, len(reverter.a.toks))
-		old_toks, old_comments = normalize_old(ref, old_text)
+		# The base goes through the same undoing: a file that was migrated before (a second increment on the
+		# same screen) has its L10n calls and its comments in the base too, and they must not count as changes.
+		base_problems: list[str] = []
+		base_reverter = Reverter(ref, old_text, es, base_problems)
+		old_toks = base_reverter.revert(0, len(base_reverter.a.toks))
+		old_comments = [c.marker + c.rest for c in L.lex_gd(old_text)[1]]
 		new_comments = [c.marker + c.rest for c in L.lex_gd(new_text)[1]]
 	except (ValueError, X.ExtractError) as exc:
 		return [f"{ref}: cannot read the file: {exc}"], {}
+	old_comments = [c for c in old_comments if not (not c.startswith("##") and _allowed_comment(c))]
 	new_comments = [c for c in new_comments if not (not c.startswith("##") and _allowed_comment(c))]
+	problems.extend(f"{p} (in the base)" for p in base_problems)
 	if problems:
 		return problems, reverter.counts
 	a = [(k, v) for k, v, _ in old_toks]

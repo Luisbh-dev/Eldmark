@@ -910,6 +910,27 @@ class MigrateVerify(MigrationProject):
 		self.assertEqual(code, 0, err)
 		self.assertIn("scenes/ui/menu.tscn: only allowed changes (4 text)", out)
 
+	def test_verify_proves_a_second_pass_over_a_file_that_already_has_l10n_calls_and_comments(self):
+		git(self.root, "add", "-A")
+		git(self.root, "commit", "-q", "-m", "first")
+		hand = self.read("scripts/client/title.gd") + (
+				'\nfunc _later() -> void:\n\t# TRANSLATORS: the button that goes back\n'
+				'\tvar world_name: String = "Eld"  # l10n-ignore: a world id\n'
+				'\tlabel.text = L10n.raw(world_name)\n\tlabel.text = L10n.tf("{a}", {})\n\tL10n.bind(_check, _key)\n'
+				'\t_back = make_button("Volver")\n')
+		self.write("scripts/client/title.gd", hand)
+		git(self.root, "add", "-A")
+		git(self.root, "commit", "-q", "-m", "hand")
+		segments = segments_for(self.root, "scripts/client/title.gd", {"Volver": "Back"})
+		code, _, err = self.apply_segments([seg for seg in segments if seg["es"] == "Volver"])
+		self.assertEqual(code, 0, err)
+		code, out, err = self.run_tool(["verify", "--base", "HEAD"])
+		self.assertEqual(code, 0, err)
+		self.assertIn("only allowed changes", out)
+		self.write("scripts/client/title.gd", self.read("scripts/client/title.gd").replace("L10n.raw(world_name)", "L10n.raw(other)"))
+		code, _, err = self.run_tool(["verify", "--base", "HEAD"])
+		self.assertEqual(code, 1, "a changed untouched L10n call is still a difference")
+
 	def test_verify_rejects_a_doctored_change_to_the_code(self):
 		for old, new, why in (
 			('make_button(L10n.t("Enter"), 200.0)', 'make_button(L10n.t("Enter"), 300.0)', "a number changed"),
