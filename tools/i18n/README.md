@@ -177,6 +177,7 @@ that Spanish players see the same text.
 # 1. What is left to migrate in the files, and the segments to translate.
 python -I tools/i18n/l10n_scan.py --report scripts/client/ui/title_screen.gd
 python -I tools/i18n/l10n_migrate.py extract --files scripts/client/ui/title_screen.gd --out build/l10n/segments.json
+# (extract creates build/.gdignore; never keep a copy of a .gd script inside the project, Godot would register its class_name)
 
 # 2. Fill in "en" (and "ctx", "treat", "reason") of every segment, then apply.
 python -I tools/i18n/l10n_migrate.py apply build/l10n/segments.json --dry-run
@@ -186,7 +187,7 @@ python -I tools/i18n/l10n_migrate.py apply build/l10n/segments.json
 python -I tools/i18n/l10n_migrate.py verify --base HEAD
 
 # 4. The tests of that screen, then the hand pass (bind, _refresh_texts, raw) in another commit.
-python -I tools/i18n/l10n_rewrite_tests.py tests/test_front_screens.gd
+python -I tools/i18n/l10n_rewrite_tests.py --scope scripts/client/ui/title_screen.gd tests/test_front_screens.gd
 python -I tools/i18n/l10n_scan.py --check
 ```
 

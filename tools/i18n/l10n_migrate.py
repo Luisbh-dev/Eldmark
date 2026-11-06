@@ -209,6 +209,7 @@ def cmd_extract(args: argparse.Namespace) -> int:
 			segments.extend(extract_scene(root, ref))
 	out = Path(args.out)
 	out.parent.mkdir(parents=True, exist_ok=True)
+	_keep_build_out_of_the_project(root, out)
 	with open(out, "w", encoding="utf-8", newline="\n") as handle:
 		json.dump({"segments": segments}, handle, ensure_ascii=False, indent=1)
 		handle.write("\n")
@@ -217,6 +218,19 @@ def cmd_extract(args: argparse.Namespace) -> int:
 		counts[seg["treat"]] = counts.get(seg["treat"], 0) + 1
 	print(f"wrote {out}: {len(segments)} segment(s) in {len(refs)} file(s) {counts}")
 	return 0
+
+
+def _keep_build_out_of_the_project(root: Path, out: Path) -> None:
+	"""A file written under build/ must not be seen by Godot: a .gd copy there (a mechanical version of a
+	script, say) registers its class_name and hides the real script. build/.gdignore prevents it."""
+	build = root / "build"
+	try:
+		out.resolve().relative_to(build.resolve())
+	except ValueError:
+		return
+	ignore = build / ".gdignore"
+	if not ignore.exists():
+		ignore.write_text("", encoding="utf-8")
 
 
 def _expand(root: Path, patterns: list[str]) -> list[str]:

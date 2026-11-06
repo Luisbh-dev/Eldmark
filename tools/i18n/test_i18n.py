@@ -856,6 +856,11 @@ class MigrateExtractAndApply(MigrationProject):
 		self.assertIn(("", "Remember email"), template)
 		self.assertEqual(LP.check_catalog(P.parse(self.read("locale/eldmark.pot")), P.parse(self.read("locale/es.po")), "es.po"), [])
 
+	def test_extract_under_build_keeps_godot_from_reading_the_folder(self):
+		code, _, err = self.run_tool(["extract", "--files", "scripts/client/title.gd", "--out", str(self.root / "build/l10n/segments.json")])
+		self.assertEqual(code, 0, err)
+		self.assertTrue((self.root / "build/.gdignore").is_file())
+
 	def test_apply_refuses_two_spanish_texts_for_one_english_text_and_writes_nothing(self):
 		segments = segments_for(self.root, "scripts/client/title.gd", {"Salir": "Leave", "Entrar": "Leave"},
 				ignore={"Eldmark": "name"})
