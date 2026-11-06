@@ -23,6 +23,13 @@ const SCREENS: Array[StringName] = [
 	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
 ]
 
+## Screens that have their Spanish snapshot but are not migrated yet: only the snapshot test runs on them. An
+## increment adds its screens here in the commit that takes the snapshot, before touching the code, and moves
+## them to [constant SCREENS] when it migrates them.
+const SNAPSHOT_ONLY: Array[StringName] = [
+	&"title", &"title_checking", &"title_maintenance", &"title_offline", &"title_forgot", &"title_forgot_sent",
+]
+
 ## Screens that cannot be open while the language changes (modal dialogs): they translate when they open, so
 ## the pseudo check opens them again after the switch. The reason goes next to each one.
 const L10N_REFRESH_ON_OPEN: Dictionary = {
@@ -61,6 +68,8 @@ func _remove_settings_file() -> void:
 func _build(id: StringName) -> Node:
 	if String(id).begins_with("realm_select"):
 		return _build_realm_select(id)
+	if String(id).begins_with("title"):
+		return _build_title(id)
 	var confirm: UIConfirmDialog = UIConfirmDialog.new()
 	tree.root.add_child(confirm)
 	_nodes.append(confirm)
@@ -106,6 +115,31 @@ func _build_realm_select(id: StringName) -> Node:
 	return screen
 
 
+# The title screen, in the state each screen id names. The news come from the platform (text written by
+# people), so they take no part in the snapshot, and the maintenance time is left out because it depends on the
+# time zone of the machine.
+func _build_title(id: StringName) -> Node:
+	var screen: TitleScreen = TitleScreen.new()
+	tree.root.add_child(screen)
+	_nodes.append(screen)
+	match id:
+		&"title":
+			screen.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}]})
+			screen.set_remembered_email("ana@eldmark.test")
+		&"title_maintenance":
+			screen.set_status({"status": "maintenance", "maintenance_at": null})
+		&"title_offline":
+			screen.set_status({})
+		&"title_forgot":
+			screen.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}]})
+			screen.open_forgot()
+		&"title_forgot_sent":
+			screen.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}]})
+			screen.open_forgot()
+			screen.show_forgot_sent()
+	return screen
+
+
 func _snapshot(id: StringName) -> PackedStringArray:
 	var root: Node = _build(id)
 	return L10nScreenProbe.collect(root)
@@ -133,7 +167,7 @@ func _write_golden(id: StringName, lines: PackedStringArray) -> void:
 func test_spanish_snapshots_match_the_golden_files() -> void:
 	with_locale("es")
 	var writing: bool = OS.get_cmdline_user_args().has(WRITE_GOLDEN_ARG)
-	for id: StringName in SCREENS:
+	for id: StringName in SCREENS + SNAPSHOT_ONLY:
 		var lines: PackedStringArray = _snapshot(id)
 		_free_screens()
 		await wait_process_frames(1)
