@@ -38,9 +38,10 @@ const CAMERAS: Dictionary = {
 const GATE_WAIT_S: float = 240.0
 const CAPTURE_WAIT_S: float = 150.0
 const AFTER_CAPTURE_S: float = 9.0
-## Capture speed factor: the stills hurry it up, the video runs it at the real speed so the ring is seen filling.
+## Capture speed factor. The video does not reset the fort, so the bots of the two realms that come through the broken gate contest each
+## other and a capture at the real speed decays before it completes; at 2 it still takes about 15 s of a readable filling.
 const CAPTURE_SPEED: int = 2
-const VIDEO_CAPTURE_SPEED: int = 1
+const VIDEO_CAPTURE_SPEED: int = 2
 ## Seconds the video stays on the keep after the fort changes owner before it goes back to the courtyard.
 const KEEP_CUT_S: float = 3.2
 ## Bands of the gate's health for the strip, in the order they happen.
@@ -270,7 +271,7 @@ func _courtyard() -> void:
 		if state.phase == FortressState.Phase.CAPTURING and progress >= 0.5 and not hud_ring_done:
 			hud_ring_done = true
 			await _still_hud("captura/hud_capturando.png", "interfaz durante la captura (anillo y panel del fuerte)")
-		if state.phase == FortressState.Phase.CAPTURING and progress >= 0.3 and progress < 0.8 and not contest_done:
+		if state.phase == FortressState.Phase.CAPTURING and progress >= 0.3 and progress < 0.8 and not contest_done and not _video:
 			# The client belongs to the other realm than the bots that capture first: it steps into the circle to contest it.
 			contest_done = true
 			await _contest()
