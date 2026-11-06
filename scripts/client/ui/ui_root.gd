@@ -160,19 +160,6 @@ func register_window(window: Node, policy: int = POLICY_WINDOW) -> void:
 		_on_window_opened(window)
 
 
-## Stops managing [param window]: whatever its policy held is given back.
-func unregister_window(window: Node) -> void:
-	if window == null:
-		return
-	_forget(window)
-	if window.has_meta(CANCEL_META):
-		window.remove_meta(CANCEL_META)
-	if window.is_connected(&"opened", _on_window_opened.bind(window)):
-		window.disconnect(&"opened", _on_window_opened.bind(window))
-	if window.is_connected(&"closed", _on_window_closed.bind(window)):
-		window.disconnect(&"closed", _on_window_closed.bind(window))
-
-
 ## true if [param window] is registered.
 func is_registered(window: Node) -> bool:
 	return window != null and _policies.has(window.get_instance_id())

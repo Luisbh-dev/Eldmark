@@ -9,8 +9,8 @@ extends Node
 ## a NOTICE of free text that starts with [code]/atascado:[/code]. This node never decides anything: it sends
 ## [method NetClient.send_unstuck], reads those NOTICEs ([method classify]) and counts the time locally so that a bar can
 ## move between two of them. Until the server's texts move to message codes (docs/localization.md, L4d), the Spanish
-## fragments of [method classify] are the contract with [code]zone_server.gd[/code]; [code]test_unstuck_channel[/code]
-## checks them against the real server's answers.
+## fragments of [method classify] are the contract with [code]zone_server.gd[/code]; [code]test_game_menu[/code]
+## ([code]test_the_servers_notices_are_understood[/code]) and the stuck tests of [code]test_online_main[/code] check them.
 ## [br][br]
 ## Client only.
 

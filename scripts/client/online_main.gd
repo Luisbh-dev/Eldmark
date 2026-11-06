@@ -578,6 +578,11 @@ func _enter_zone(path: String) -> void:
 		_fail("No se pudo cargar la zona «%s»" % _zone_id)
 		_client.leave()
 		return
+	if not _can_enter_zone():
+		# The session ended while the zone was loading (shutdown, kick, timeout): the notice is the only thing on screen.
+		_world.free()
+		_world = null
+		return
 	add_child(_world)
 	# The scene's fortresses (banners and gate) are found by FortressView in this zone.
 	_client.get_fortress_view().set_zone(_world)
@@ -589,10 +594,17 @@ func _enter_zone(path: String) -> void:
 	_show_entering()
 	for _i: int in WARMUP_PHYSICS_FRAMES:
 		await get_tree().physics_frame
-	if not is_instance_valid(_client) or _client.get_state() != NetClient.State.WELCOMED:
+	if not _can_enter_zone():
 		return
 	print("[Eldmark] Zona '%s' lista" % _zone_id)
 	_client.notify_zone_ready(_entities)
+
+
+# true while the session that asked for the zone is alive and no notice has taken the screen.
+func _can_enter_zone() -> bool:
+	if _quitting or _returning_to_menu or not is_instance_valid(_client):
+		return false
+	return _client.get_state() == NetClient.State.WELCOMED
 
 
 # Terrain3D with full collision, the same one the server fixes (docs/networking.md, 1.3 and 19): the
@@ -958,13 +970,13 @@ func _setup_ui() -> void:
 
 # "Connecting": the zone is not known yet.
 func _show_connecting() -> void:
-	if _ui_root != null:
+	if _ui_root != null and not _notice_is_up():
 		_ui_root.get_loading_screen().show_phase(LoadingScreen.Phase.CONNECTING, "", _address_text())
 
 
 # "Loading the zone" with [param fraction] of the thread's progress.
 func _show_loading(fraction: float) -> void:
-	if _ui_root == null:
+	if _ui_root == null or _notice_is_up():
 		return
 	var screen: LoadingScreen = _ui_root.get_loading_screen()
 	screen.show_phase(LoadingScreen.Phase.LOADING, _zone_id)
@@ -973,8 +985,19 @@ func _show_loading(fraction: float) -> void:
 
 # "Entering": the zone is in and the server is waiting for the first physics steps.
 func _show_entering() -> void:
-	if _ui_root != null:
+	if _ui_root != null and not _notice_is_up():
 		_ui_root.get_loading_screen().show_phase(LoadingScreen.Phase.ENTERING, _zone_id)
+
+
+# true while the connection notice is showing: no loading phase may be drawn over it.
+func _notice_is_up() -> bool:
+	return _ui_root != null and _ui_root.get_connection_notice().is_showing()
+
+
+# Stops the zone load that is being polled: a screen that ends the session must not be followed by one more phase.
+func _stop_loading() -> void:
+	_loading_path = ""
+	set_process(false)
 
 
 func _hide_loading() -> void:
@@ -992,6 +1015,7 @@ func _hide_connection_notice() -> void:
 func _show_failure(text: String) -> void:
 	if _ui_root == null:
 		return
+	_stop_loading()
 	_hide_loading()
 	_ui_root.end_session()
 	_ui_root.get_connection_notice().show_notice(ConnectionNotice.Kind.LOST, text, false, false)
@@ -1006,12 +1030,15 @@ func _show_session_lost() -> void:
 	var kind: int = ConnectionNotice.Kind.LOST
 	var detail: String = ""
 	if is_instance_valid(_client):
-		detail = _client.get_last_notice_text()
+		# Only the notices that close the session explain it; an informative one (stuck, moderation) has nothing to do with it.
 		match _client.get_last_notice_code():
 			NetProtocol.NoticeCode.SHUTDOWN:
 				kind = ConnectionNotice.Kind.SHUTDOWN
+				detail = _client.get_last_notice_text()
 			NetProtocol.NoticeCode.KICK:
 				kind = ConnectionNotice.Kind.KICKED
+				detail = _client.get_last_notice_text()
+	_stop_loading()
 	_hide_loading()
 	_ui_root.end_session()
 	_hold_for_notice()
@@ -1085,6 +1112,7 @@ func _after_leave() -> void:
 		_go_back()
 		return
 	_returning_to_menu = true
+	_stop_loading()
 	_hide_loading()
 	_ui_root.end_session()
 	_hold_for_notice()

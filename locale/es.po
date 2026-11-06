@@ -392,7 +392,7 @@ msgstr "Preguntando al servidor…"
 #: scripts/client/ui/game_menu.gd
 msgctxt "stuck"
 msgid "Channeling: {seconds} s left. Damage interrupts it."
-msgstr "Canalizando: quedan {seconds} s. Un golpe la interrumpe."
+msgstr "Canalizando: quedan {seconds} s. Si recibes daño, se interrumpe."
 
 #: scripts/client/ui/game_menu.gd
 msgctxt "stuck"

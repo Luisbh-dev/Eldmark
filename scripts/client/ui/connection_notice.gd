@@ -116,6 +116,9 @@ func show_notice(kind: int, detail: String = "", can_retry: bool = true, to_char
 	_to_character_select = to_character_select
 	_counting = false
 	visible = true
+	# Always above the loading screen, which shares its layer and may have been built after it.
+	if get_parent() != null:
+		get_parent().move_child(self, -1)
 	_refresh_texts()
 	(_retry_button if _retry_button.visible else _back_button).grab_focus()
 

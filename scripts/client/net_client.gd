@@ -185,10 +185,10 @@ const DIFF_SETTLE_TICKS: int = 90
 const MAX_TRACKED_DIFFS: int = 256
 ## Maximum health assumed until the snapshot's extra block has arrived.
 const DEFAULT_MAX_HEALTH: int = 1000
-## Messages of [signal disconnected].
 ## Seconds without a new snapshot, in the world, after which the connection counts as lost (UI-06). ENet only notices
 ## a server that died after 3 to 8 s; this makes the "connection lost" screen appear within about 4 s.
 const SNAPSHOT_SILENCE_SECONDS: float = 4.0
+## Messages of [signal disconnected].
 const TEXT_CONNECT_FAILED: String = "No se pudo conectar con el servidor %s:%d"
 const TEXT_CONNECTION_LOST: String = "Se perdió la conexión con el servidor"
 const TEXT_LEFT: String = "Has salido de la zona"

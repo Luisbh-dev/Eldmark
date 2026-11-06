@@ -525,22 +525,11 @@ func test_combat_swarms_fight_each_other_with_the_rewind_of_a_real_client() -> v
 
 # --- Killing the server in a match (UI-06) ---------------------------------------------------------
 
-## First free UDP port of the session-flow lane (27100 to 27199), so this test never meets another suite's server.
-func _lane_port() -> int:
-	for port: int in range(27100, 27200):
-		var probe := PacketPeerUDP.new()
-		var error: Error = probe.bind(port)
-		probe.close()
-		if error == OK:
-			return port
-	return -1
-
-
 ## A client with a window in this process loses its dedicated server (the process is killed, nothing is said): within 5 s the
 ## connection-lost screen is up with Retry and Back, never a still image, and Back leads to the realm choice.
 func test_killing_the_dedicated_server_in_a_match_leads_to_retry_and_back_in_under_five_seconds() -> void:
-	var port: int = _lane_port()
-	if not assert_true(port > 0, "a free port in the lane's range"):
+	var port: int = NetHarness.free_udp_port()
+	if not assert_true(port > 0, "a free port"):
 		return
 	var log_name: String = "np_kill_server"
 	var server_pid: int = NetHarness.launch_process(PackedStringArray(["--server", "--port=%d" % port,

@@ -435,6 +435,43 @@ func test_a_server_that_goes_silent_is_noticed_within_five_seconds_and_retry_con
 	assert_true(_online.get_ui_root().is_session_active(), "whose Esc works again")
 
 
+func test_a_server_that_closes_while_the_zone_loads_leaves_only_the_notice() -> void:
+	await _start_server()
+	_start_human()
+	var client_ready: bool = await _wait_until(func() -> bool:
+		return _online.get_client() != null and _online.get_client().get_state() == NetClient.State.WELCOMED)
+	assert_true(client_ready, "the WELCOME arrives and the zone is loading")
+	assert_true(_online.get_loading_screen().is_showing(), "with the loading screen up")
+	_server.stop("Mantenimiento")
+	var notice: ConnectionNotice = _online.get_connection_notice()
+	assert_true(await _wait_until(func() -> bool: return notice.is_showing()), "the notice appears")
+	await wait_physics_frames(120)
+	assert_true(notice.is_showing(), "and stays")
+	assert_false(_online.get_loading_screen().is_showing(), "the loading screen is not left over it")
+	assert_null(_online.get_world(), "no zone is added to a dead session")
+	assert_eq(notice.get_kind(), ConnectionNotice.Kind.SHUTDOWN)
+	assert_eq(notice.get_detail_label().text, "Mantenimiento")
+	var loading_index: int = _online.get_loading_screen().get_index()
+	assert_true(notice.get_index() > loading_index, "and the notice is drawn above the loading screen")
+	notice.get_back_button().pressed.emit()
+	assert_true(await _wait_until(func() -> bool: return _online.get_realm_select() != null 			and _online.get_realm_select().is_visible_in_tree()), "Back leads to the realm choice")
+
+
+func test_an_informative_notice_is_not_the_detail_of_a_lost_connection() -> void:
+	await _start_server()
+	_start_human()
+	assert_true(await _wait_until(_in_world))
+	await wait_physics_frames(30)
+	var peer: ServerPeer = _server.get_peer(_server.get_peer_ids()[0])
+	_server.send_notice(peer, "/atascado: interrumpido")
+	assert_true(await _wait_until(func() -> bool: return _online.get_client().get_last_notice_code() 			== NetProtocol.NoticeCode.INFO), "the informative notice arrives")
+	_server.set_physics_process(false)
+	var notice: ConnectionNotice = _online.get_connection_notice()
+	assert_true(await _wait_until(func() -> bool: return notice.is_showing(), 900), "the silence is noticed")
+	assert_eq(notice.get_kind(), ConnectionNotice.Kind.LOST)
+	assert_false(notice.get_detail_label().visible, "with no detail from an unrelated notice")
+
+
 func test_a_session_from_an_account_offers_no_retry_and_goes_back_to_character_selection() -> void:
 	await _start_server()
 	OnlineMain.front_hook = func(notice: String) -> void: _front_notices.append(notice)
