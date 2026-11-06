@@ -596,7 +596,7 @@ already has it; this only prevents the honest client from showing it.
 **Fake players.** The player bodies the server creates without a connection (`ZoneServer.add_fake_player`: the
 load tests and, with `--max-realm-diff`, the filler for the short side from GUE-42) cannot receive invitations or
 whispers: the server answers "no está conectado". The ENTITY_SPAWN does not distinguish them, but their name
-(`ZoneServer.FAKE_NAME_FORMAT`, "Bot-01") does not satisfy `NameRules` (hyphen and digits), and a person's always
+(`ZoneBodies.FAKE_NAME_FORMAT`, "Bot-01") does not satisfy `NameRules` (hyphen and digits), and a person's always
 satisfies it because `ServerAuth` requires it in the HELLO; hence the menu does not open with a name that does not satisfy it
 (`test_zone_server` checks that no fake one satisfies it). If `NameRules` were ever tightened and an
 old name stopped satisfying it, that player would be left with no menu: then a "no social actions" bit

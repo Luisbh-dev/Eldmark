@@ -1588,7 +1588,7 @@ starts inside a body is not clear).
 - **STATUS 2** comes out on expiry, when the author leaves and when the ninth effect replaces whichever ends first,
   with 0 stacks and `until_tick` = the tick it is removed. HEAL only comes out if it heals something (a pulse with
   full health sends nothing); `healer` is 0 if healing oneself.
-- **STATUS and HEAL recipients** (§5.4): `ZoneServer._on_combat_event` sends them to the owners of the
+- **STATUS and HEAL recipients** (§5.4): `ZoneEvents._on_combat_event` sends them to the owners of the
   affected and of the author and to whoever has **the affected** as relevant (not the author, unlike other events).
 - **Damage pulses**: `DamageFormula` with the author's damage increase (without block, crit or armor); the
   HIT's attacker is the author (0 if there is none: command 14), who enters "in combat" and the victim's
@@ -1799,7 +1799,7 @@ server tested), and the harmless one is drawn the same. H5: `test_projectile_loo
   `killer_of`; `_gate_blockers` counts it (`not is_dead()`); `request_respawn` (NOT_DEAD), `heal` (command
   and console) and `regenerate` reject it; the circle and /stuck do not count it (`is_alive`); `StatusSystem` does not
   apply effects or pulses to it.
-- **Leaving**: `ZoneServer._remove_player` first kills a knocked-down player (`CombatDirector.kill_downed`: DEATH and KILL
+- **Leaving**: `ZoneBodies._remove_player` first kills a knocked-down player (`CombatDirector.kill_downed`: DEATH and KILL
   with the killer from `killer_of` and the source "bled out"), so it applies to CLIENT_LEAVE, ENet drop,
   `remove_fake_player`/`--fake-churn`, the end of GUE-41's body and `remove_npc`. A knocked-down player leaves no body
   (`_should_linger` asks for `is_alive`), and `_process_departures` removes it from `_world_peers` first, so that what

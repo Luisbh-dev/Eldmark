@@ -1500,12 +1500,6 @@ func _close_combat_log() -> void:
 # --- Commands and console ----------------------------------------------------------------------
 
 
-# -- Network commands (they act on whoever sends them) --
-
-
-# -- Console commands --
-
-
 ## The maintenance NOTICE at [param remaining] seconds (in minutes from 60 s), with the platform's text if there is one.
 static func maintenance_notice_text(remaining: int, message: String) -> String:
 	var left: String = "%d s" % remaining
@@ -1599,9 +1593,6 @@ func _send_scoreboard() -> void:
 	_zone_events._send_scoreboard()
 
 
-# -- Exit and disconnect in combat (GUE-41) --
-
-
 # -- /atascado (MUN-41) --
 
 # UNSTUCK_REQUEST or command 7: starts the channeling if applicable and tells the player how it went.
@@ -1673,7 +1664,7 @@ func _disconnect_transport() -> void:
 		_transport.packets_discarded.disconnect(_zone_sessions._on_packets_discarded)
 
 
-# --- Platform (docs/platform.md §5.2 and §14.3) ------------------------------------------------
+# --- Thin delegates kept for tests ------------------------------------------------
 
 
 func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:

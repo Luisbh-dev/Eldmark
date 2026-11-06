@@ -5,7 +5,7 @@ extends RefCounted
 ## [RemoteWorld] draws, alive ([method RemotePlayerView.get_drawn_health_q] greater than 0),
 ## standing (the drawn action is not DOWNED: a knocked-down player publishes its knocked-down
 ## health, which is never 0; skills integration review) and within the radius horizontally, like
-## [code]ZoneServer._count_allies[/code] for the fake players. It is not a remote itself, so it is
+## [code]ZoneBotSupport._count_allies[/code] for the fake players. It is not a remote itself, so it is
 ## not counted. NPCs (of its realm or not) do not count either.
 
 var _client: NetClient

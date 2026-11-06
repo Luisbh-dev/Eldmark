@@ -12,7 +12,7 @@ extends RefCounted
 ## moment it happens. An NPC that telegraphs another attack replaces the previous one.
 ## [br][br]
 ## It stores only the attacks of whoever can damage the bot (the contract of [method BotBrain.set_threat_finder]), just like the server's fake players
-## ([code]ZoneServer._find_threats[/code], which keeps the NPCs of a hostile realm): the server
+## ([code]ZoneBotSupport._find_threats[/code], which keeps the NPCs of a hostile realm): the server
 ## telegraphs the attacks of all NPCs, including those of the bot's own garrison, and those need
 ## not be dodged. Whoever creates it provides the rule ([code]is_hostile[/code]): [SwarmBot], the
 ## enemy war NPCs it knows from their spawns; [ClientBotBrains], [method is_hostile_view] with its

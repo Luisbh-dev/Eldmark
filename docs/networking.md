@@ -433,7 +433,7 @@ never sent the HELLO held one until the 5 s `auth_timeout` (and reopens within o
 with about 68 sockets left the zone inaccessible, and legitimate clients did not even receive a
 REJECT because ENet silently drops their connection. Therefore:
 
-- **Per-IP cap on connect.** `ZoneServer._on_peer_authenticating` counts the connections from the
+- **Per-IP cap on connect.** `ZoneSessions._on_peer_authenticating` counts the connections from the
   same IP (those still authenticating count too) and, if there are already 4 and it is not
   loopback, answers `REJECT TOO_MANY_CONNECTIONS` and disconnects, without waiting for the HELLO.
   IPv6 addresses are counted by /64 prefix (`ServerAuth.address_group`): whoever has IPv6 has a
@@ -1673,7 +1673,7 @@ a rate excess.
 **Cooldown after a kick (finding S6).** Warnings and buckets live in the `ServerPeer`,
 which is created new and full on every connection: a kicked client came back within one RTT with 0 warnings and
 full bursts (measured: 10 kicks per second with the same name and the same IP, without any
-REJECT). Now `ZoneServer._kick` records a 30 s `_kick_until` entry:
+REJECT). Now `ZoneSessions._kick` records a 30 s `_kick_until` entry:
 
 - **Key.** `ip:<group>` (`ServerAuth.address_group`) if the IP is not loopback; if it is (there is no per-IP
   cap), `name:<normalized name>` with the name it had already given. Kicks that are not the client's

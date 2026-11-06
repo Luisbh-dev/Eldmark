@@ -766,7 +766,7 @@ func _scan_enemies(bytes: PackedByteArray, section_offset: int) -> void:
 ## and standing: its health is not [constant EntityRecord.HEALTH_Q_DEAD] and its action (byte 19, the low
 ## 4 bits) is not DOWNED. A downed player publishes its downed health, which is never 0
 ## ([code]Combatant.publish[/code]): without looking at the action it would count as alive. These are the
-## allies it counts at the rally (GUE-44), like [code]ZoneServer._count_allies[/code] and [BotAllySight].
+## allies it counts at the rally (GUE-44), like [code]ZoneBotSupport._count_allies[/code] and [BotAllySight].
 static func is_standing_record(bytes: PackedByteArray, record_offset: int) -> bool:
 	return bytes[record_offset + 20] != EntityRecord.HEALTH_Q_DEAD \
 			and (bytes[record_offset + 19] & 15) != CombatState.Action.DOWNED

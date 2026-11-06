@@ -1187,7 +1187,7 @@ recapture times count from when Solmarch leaves:
   march, ±1.6 m along the gate when hitting it (facing it head on), up to 2 m around the circle's center and up to 4 m
   around the rally point. An attempt to also give each one their doorway lane when crossing the gate came out worse (with the gathering
   of 8, seeds 1000 and 2000: 743 and 725 s versus 145 and 143) and was removed.
-- **Ally counters**: the server (`ZoneServer._count_allies`, with the list of living players per realm gathered once per tick,
+- **Ally counters**: the server (`ZoneBotSupport._count_allies`, with the list of living players per realm gathered once per tick,
   so everyone waiting on a tick sees the same count; people and fakes, no NPCs or GUE-41 bodies), `SwarmBot`
   (`--bots`: follows the players of its realm through its spawns and the same snapshot records it already decoded for
   enemies) and `BotAllySight` (`--bot`: the remotes of its realm drawn by its `RemoteWorld`). A `SwarmBot` does not see what is outside
@@ -1528,7 +1528,7 @@ brain, the zone server and the load. How they fit together:
   `_count_allies`) and the kit's (combat state, health, `BotTarget` and knocked-down allies); the client's `--bot`s, those of
   `ClientBotBrains._make_siege` plus `give_kit_senses`.
 - **The kit's target is the fight's**: the defender NPC or the enemy. The defender finder also returns a `BotTarget`
-  (`ZoneServer._find_enemy_target` with `npcs_only`, `BotEnemySight.find_target` with `war_npcs_only`) and the bow aims at the defender with
+  (`ZoneBotSupport._find_enemy_target` with `npcs_only`, `BotEnemySight.find_target` with `war_npcs_only`) and the bow aims at the defender with
   its velocity; before the merge the kit would have aimed at `set_enemy_finder`'s enemy even if it was fighting the defender.
 - **The archer does not chase**: with the bow in hand all of `SIEGE_FIGHT_RANGE` (12 m) is shooting distance (it holds 9 to 26 m), so
   the rule of dropping a chase that does not get it closer does not apply to it; with the sword, as before. (The integration review,
