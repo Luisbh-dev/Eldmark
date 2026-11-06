@@ -356,8 +356,23 @@ def _marker_options(comment: str, where: str) -> dict[str, str]:
 	return options
 
 
-def _extract_marked_consts(src: GdSource, template: Template) -> None:
+@dataclass
+class MarkedConst:
+	"""A `const` with a `# l10n` marker: its line, name, options and the tokens of its initializer."""
+	line: int
+	name: str
+	ctx: str
+	fields: set[str] | None
+	decl: int  # index of the `const` token
+	start: int  # first token of the value
+	end: int  # one past the last token of the value
+	strings: list[int]  # indexes of the string tokens that hold text
+
+
+def marked_consts(src: GdSource) -> list[MarkedConst]:
+	"""Every constant of [src] marked with `# l10n` (docs/localization.md section 5.1)."""
 	toks = src.toks
+	found: list[MarkedConst] = []
 	for i, tok in enumerate(toks):
 		if tok.kind != "id" or tok.text != "const":
 			continue
@@ -379,6 +394,7 @@ def _extract_marked_consts(src: GdSource, template: Template) -> None:
 			j += 1
 		if j >= len(toks):
 			raise ExtractError(f"{where}const without a value")
+		name = toks[i + 1].text if i + 1 < len(toks) else ""
 		j += 1
 		start = j
 		depth = 0
@@ -390,10 +406,15 @@ def _extract_marked_consts(src: GdSource, template: Template) -> None:
 			elif toks[j].kind == "op" and toks[j].text in ")]}":
 				depth -= 1
 			j += 1
-		for index in _marked_value_strings(src, start, j, fields):
-			tok_s = toks[index]
-			template.add(Occurrence(src.string_at(index), ctx, src.ref, None,
-					src.translators_above(src.line(tok_s))))
+		found.append(MarkedConst(line, name, ctx, fields, i, start, j, _marked_value_strings(src, start, j, fields)))
+	return found
+
+
+def _extract_marked_consts(src: GdSource, template: Template) -> None:
+	for const in marked_consts(src):
+		for index in const.strings:
+			template.add(Occurrence(src.string_at(index), const.ctx, src.ref, None,
+					src.translators_above(src.line(src.toks[index]))))
 
 
 def _marked_value_strings(src: GdSource, start: int, end: int, fields: set[str] | None) -> list[int]:

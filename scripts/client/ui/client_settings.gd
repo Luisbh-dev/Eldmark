@@ -108,7 +108,7 @@ const SUN_SPLITS_META: StringName = &"client_settings_sun_splits_default"
 ## Metadata of a grass resource with its original values.
 const GRASS_META: StringName = &"client_settings_grass_default"
 ## A [code]Terrain3DMeshAsset[/code] is grass if its name starts like this.
-const GRASS_ASSET_PREFIXES: Array[String] = ["Hierba", "Grass"]
+const GRASS_ASSET_PREFIXES: Array[String] = ["Hierba", "Grass"]  # l10n-ignore: names of terrain assets
 
 ## Where [method current] loads the settings from. The test runner points it to a temporary file so that no
 ## test reads or writes the developer's real settings.
@@ -290,7 +290,7 @@ static func _build_schema() -> Array[Dictionary]:
 					# TRANSLATORS: "Automatic" language option. Until the final review of the translation, it means Spanish.
 					L10n.mark("Automatic (Spanish)", &"language"),
 					# TRANSLATORS: language option. The English text is still incomplete in some screens.
-					L10n.mark("English (incomplete)", &"language"), "Español"])
+					L10n.mark("English (incomplete)", &"language"), "Español"])  # l10n-ignore: endonym
 	language["item_ctx"] = &"language"
 	language["raw_items"] = [2]  # l10n-ignore: endonym, shown as it is in every language
 	language["restorable"] = false

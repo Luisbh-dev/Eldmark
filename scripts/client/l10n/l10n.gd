@@ -63,8 +63,8 @@ const PSEUDO_FILL: String = "~"
 const PSEUDO_GROWTH: float = 0.3
 ## Letters with an accent in Latin-1 ([code]a→á e→é i→í o→ó u→ú y→ý n→ñ c→ç[/code] and capitals).
 const PSEUDO_MAP: Dictionary = {
-	"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú", "y": "ý", "n": "ñ", "c": "ç",
-	"A": "Á", "E": "É", "I": "Í", "O": "Ó", "U": "Ú", "Y": "Ý", "N": "Ñ", "C": "Ç",
+	"a": "á", "e": "é", "i": "í", "o": "ó", "u": "ú", "y": "ý", "n": "ñ", "c": "ç",  # l10n-ignore: pseudolocalization alphabet
+	"A": "Á", "E": "É", "I": "Í", "O": "Ó", "U": "Ú", "Y": "Ý", "N": "Ñ", "C": "Ç",  # l10n-ignore: pseudolocalization alphabet
 }
 ## Formatting entries that are used inside numbers and are never pseudolocalized.
 const THOUSANDS_CTX: StringName = &"thousands_separator"

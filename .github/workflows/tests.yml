@@ -104,7 +104,8 @@ jobs:
 
   # Localization tools (docs/localization.md section 10.6): their own tests, and the proof that the template
   # is generated from the code (a text changed without regenerating it fails) and that every catalog is
-  # complete and correct (no empty, fuzzy or obsolete entry, same placeholders as the English). Python only,
+  # complete and correct (no empty, fuzzy or obsolete entry, same placeholders as the English) and that the
+  # migrated files have no unmarked text (l10n_scan.py). Python only,
   # no Godot. The Godot half of the checks (the catalog as the engine reads it) runs in the suite shards.
   localization:
     name: Localización
@@ -130,6 +131,9 @@ jobs:
 
       - name: The catalogs are complete and correct
         run: python -I tools/i18n/l10n_po.py --check
+
+      - name: The migrated files have no unmarked text
+        run: python -I tools/i18n/l10n_scan.py --check
 
   # A single check with the usual name, for the branch protection: it passes only if all four parts
   # pass and the localization checks pass.

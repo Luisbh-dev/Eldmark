@@ -605,5 +605,431 @@ class CatalogCheck(unittest.TestCase):
 		self.assertFalse(LP.looks_spanish("Vado Gris"))
 
 
+
+# ---------------------------------------------------------------------------------------------
+# l10n_scan.py, l10n_migrate.py and l10n_rewrite_tests.py (docs/localization.md sections 10.3 to 10.5)
+# ---------------------------------------------------------------------------------------------
+
+import contextlib  # noqa: E402
+import io  # noqa: E402
+import subprocess  # noqa: E402
+
+import l10n_migrate as M  # noqa: E402
+import l10n_rewrite_tests as RT  # noqa: E402
+import l10n_scan as S  # noqa: E402
+
+
+def scan(text: str, ref: str = "scripts/client/x.gd", migrated: bool = True) -> list[str]:
+	return S.scan_gd(ref, text, migrated)
+
+
+class ScanRules(unittest.TestCase):
+	def assertFlags(self, code: str, fragment: str) -> None:
+		found = scan(code)
+		self.assertTrue(any(fragment in line for line in found), f"{fragment!r} not in {found}")
+
+	def assertClean(self, code: str) -> None:
+		self.assertEqual(scan(code), [])
+
+	def test_a_literal_that_looks_like_text_is_found(self):
+		self.assertFlags('func f():\n\tvar a = "Elige tu reino"\n', "unmarked text 'Elige tu reino'")
+		self.assertFlags('func f():\n\tvar a = "Salir"\n', "unmarked text 'Salir'")
+		self.assertFlags('func f():\n\tvar a = "ñandú"\n', "unmarked text")
+		self.assertFlags('func f():\n\tvar a := "two words"\n', "unmarked text")
+
+	def test_marked_text_is_clean(self):
+		self.assertClean('func f():\n\tvar a = L10n.t("Pick a realm")\n\tL10n.bind(b, "Quit", &"menu")\n')
+		self.assertClean('const NAMES: Dictionary = {  # l10n ctx=tab\n\t1: "Graphics Tab",\n}\n')
+		self.assertClean('func f():\n\tvar a = "Hola mundo"  # l10n-ignore: a test word\n')
+
+	def test_what_is_not_text(self):
+		self.assertClean('func f():\n\tprint("Servidor escuchando en el puerto")\n\tpush_error("Algo ha fallado")\n\tassert(a, "Mensaje largo")\n')
+		self.assertClean('func f():\n\tvar a = &"Some Name"\n\tvar b = ^"Some/Path"\n\tvar c = "res://scenes/ui/title.tscn"\n')
+		self.assertClean('func f():\n\tvar d = {"Some key": 1, "Otra Clave": 2}\n\tmatch x:\n\t\t"Una opcion":\n\t\t\tpass\n')
+		self.assertClean('func f():\n\tif x == "Una opcion" or "Otra opcion" != y:\n\t\tpass\n\tif x in ["Una opcion", "Otra"]:\n\t\tpass\n')
+		self.assertClean('func f():\n\tnode.connect("Some signal", g)\n\tget_node("Panel/Label")\n\tnode.name = "Titulo"\n')
+		self.assertClean('func f():\n\tvar a = d["Clave Larga"]\n\tvar b = get_theme_color("Font Color", "Label")\n')
+		self.assertClean('@export_group("Some Group")\nvar x = 1\nconst A = "snake_case_id"\nconst B = "ClassName"\n')
+		self.assertClean('func f():\n\tvar pattern = "\\\\[a-z\\\\] and more"\n\tvar fmt = "%s · %d"\n')
+
+	def test_a_text_sink_fed_by_a_literal_is_found_even_if_short(self):
+		self.assertFlags('func f():\n\tlabel.text = "OK"\n', ".text is fed by the unmarked text 'OK'")
+		self.assertFlags('func f():\n\tlabel.tooltip_text = "x" + name\n', ".tooltip_text is fed")
+		self.assertFlags('func f():\n\tlabel.text = "%d pts" % n\n', "unmarked text")
+		self.assertFlags('func f():\n\toption.add_item("si")\n', "add_item( is fed")
+		self.assertFlags('func f():\n\ttabs.set_tab_title(0, "a")\n', "set_tab_title( is fed")
+		self.assertFlags('func f():\n\tUIFonts.draw_text(self, font, pos, "N", 12)\n', "draw_text( is fed")
+		self.assertFlags('func f():\n\tadd_row(box, "mail", edit)\n', "add_row( is fed")
+		self.assertClean('func f():\n\tlabel.text = ""\n\tlabel.text = "%d" % n\n\tlabel.text = L10n.t("OK")\n\tdraw_text(1, "x")\n')
+
+	def test_a_sink_fed_by_a_constant_needs_the_constant_marked(self):
+		self.assertFlags('const T: String = "OK"\nfunc f():\n\tlabel.text = T\n', "unmarked constant T")
+		self.assertClean('const T: String = "OK"  # l10n-ignore: a symbol\nfunc f():\n\tlabel.text = T\n')
+		self.assertClean('const T: String = "OK"  # l10n\nfunc f():\n\tlabel.text = L10n.t(T)\n')
+		self.assertFlags('const T: String = "OK"  # l10n\nfunc f():\n\tlabel.text = T\n', "without L10n.t")
+
+	def test_a_table_of_short_capitals_is_found(self):
+		self.assertFlags('const C: Array[String] = ["N", "NE", "E", "SE"]\n', "short capitals")
+		self.assertClean('const C: Array[String] = ["N", "NE", "E", "SE"]  # l10n ctx=compass\n')
+		self.assertClean('const C: Array[String] = ["N", "NE", "E", "SE"]  # l10n-ignore: ids\n')
+
+	def test_a_bare_draw_string_is_an_error_only_in_a_migrated_file(self):
+		self.assertFlags('func _draw():\n\tdraw_string(font, pos, L10n.t("Hi"))\n', "draw_string in a migrated file")
+		self.assertEqual(scan('func _draw():\n\tdraw_string(font, pos, L10n.t("Hi"))\n', migrated=False), [])
+
+	def test_the_unqualified_calls_of_l10n_gd_count_as_marking(self):
+		code = 'static func f() -> String:\n\treturn tf("{hours} h {minutes} min", {}, DURATION_CTX)\n'
+		self.assertEqual(scan(code, ref=X.L10N_FILE), [])
+
+	def test_tscn_texts_must_be_in_the_template(self):
+		template = P.parse('msgid ""\nmsgstr ""\n\nmsgid "Choose your realm"\nmsgstr ""\n')
+		found = S.scan_tscn("scenes/ui/x.tscn", SCENE, template)
+		self.assertTrue(any("'Tip'" in line and "missing" in line for line in found), found)
+		self.assertFalse(any("Choose your realm" in line for line in found))
+		odd = '[gd_scene format=3]\n\n[node name="R" type="Control"]\n\n[node name="P" type="Panel" parent="."]\ntooltip_text = "Hello there"\n'
+		self.assertTrue(any("does not read" in line for line in S.scan_tscn("scenes/x.tscn", odd, None)))
+
+	def test_report_lists_files_outside_the_scope_and_check_uses_the_scope(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			(root / "scripts/client").mkdir(parents=True)
+			(root / "tools/i18n").mkdir(parents=True)
+			(root / "scripts/client/in.gd").write_text('var a = L10n.t("Fine")\n', encoding="utf-8")
+			(root / "scripts/client/out.gd").write_text('var a = "Texto sin marcar"\n', encoding="utf-8")
+			(root / "tools/i18n/l10n_scope.txt").write_text("scripts/client/in.gd\n", encoding="utf-8")
+			with contextlib.redirect_stdout(io.StringIO()):
+				self.assertEqual(S.main(["--root", str(root), "--check"]), 0)
+			with contextlib.redirect_stderr(io.StringIO()):
+				self.assertEqual(S.main(["--root", str(root), "--check", "scripts/client/out.gd"]), 1)
+			out = io.StringIO()
+			with contextlib.redirect_stdout(out):
+				self.assertEqual(S.main(["--root", str(root), "--report", "scripts/client/*.gd"]), 0)
+			self.assertIn("scripts/client/out.gd:1: unmarked text 'Texto sin marcar'", out.getvalue())
+
+
+TITLE_GD = """class_name Title
+extends Control
+
+const TEXT_ONLINE: String = "En línea · %s"
+const TEXT_QUIT: String = "Salir"
+const TEXT_NAME: String = "Eldmark"
+var _button: Button
+var _check: CheckBox
+
+func _init() -> void:
+	_button = make_button("Entrar", 200.0)  # the enter button
+	_check.text = "Recordar correo"
+	_check.tooltip_text = "Solo el correo"
+	label.text = TEXT_ONLINE % world
+	quit.text = TEXT_QUIT
+	title.text = TEXT_NAME
+	var greeting := "Hola, " + name
+	print("En línea: no se traduce")
+"""
+
+SCENE_ES = SCENE.replace("Choose your realm", "Elige tu reino").replace("Tip", "Pista").replace('text = "Off"', 'text = "Desactivadas"')
+
+PO_HEAD = 'msgid ""\nmsgstr ""\n"Language: es\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n'
+
+
+def git(root: Path, *args: str) -> None:
+	subprocess.run(["git", "-C", str(root), *args], check=True, capture_output=True)
+
+
+def segments_for(root: Path, ref: str, english: dict[str, str], treat: dict[str, str] | None = None,
+		ignore: dict[str, str] | None = None) -> list[dict]:
+	"""The extracted segments with the English texts of [english] filled in."""
+	segments = M.extract_gd(root, ref) if ref.endswith(".gd") else M.extract_scene(root, ref)
+	for seg in segments:
+		if seg["es"] in english:
+			seg["en"] = english[seg["es"]]
+		elif seg["kind"] == "scene":
+			seg["en"] = seg["es"]  # texts the test does not care about stay as they are
+		if treat and seg["es"] in treat:
+			seg["treat"] = treat[seg["es"]]
+		if ignore and seg["es"] in ignore:
+			seg["treat"] = "ignore"
+			seg["reason"] = ignore[seg["es"]]
+	return segments
+
+
+class MigrationProject(unittest.TestCase):
+	"""A throwaway repository with one script, one scene and an empty catalog, committed as the base."""
+
+	def setUp(self):
+		self._tmp = tempfile.TemporaryDirectory()
+		self.root = Path(self._tmp.name)
+		for sub in ("scripts/client", "scenes/ui", "tools/i18n", "locale", "data/items", "scripts/shared"):
+			(self.root / sub).mkdir(parents=True)
+		self.write("scripts/client/title.gd", TITLE_GD)
+		self.write("scripts/client/ui_scene.gd", "extends Control\n\nfunc _ready() -> void:\n\tL10n.bind_scene(self)\n")
+		self.write("scenes/ui/menu.tscn", SCENE_ES.replace('[node name="Root" type="Control"]',
+				'[ext_resource type="Script" path="res://scripts/client/ui_scene.gd" id="1_s"]\n\n[node name="Root" type="Control"]\nscript = ExtResource("1_s")'))
+		self.write("scripts/shared/item_definition.gd", "class_name ItemDefinition\nextends Resource\n")
+		self.write("data/items/sword.tres", RESOURCE.replace("Iron Sword", "Espada de hierro").replace("A plain blade.", "Una hoja sencilla."))
+		self.write("tools/i18n/l10n_scope.txt", "scripts/client/title.gd\n")
+		self.write("locale/es.po", PO_HEAD)
+		self.write("locale/eldmark.pot", PO_HEAD.replace("Language: es", "Language: "))
+		git(self.root, "init", "-q", "-b", "base")
+		git(self.root, "config", "user.email", "t@example.org")
+		git(self.root, "config", "user.name", "t")
+		git(self.root, "add", "-A")
+		git(self.root, "commit", "-q", "-m", "base")
+
+	def tearDown(self):
+		self._tmp.cleanup()
+
+	def write(self, ref: str, text: str) -> None:
+		path = self.root / ref
+		path.parent.mkdir(parents=True, exist_ok=True)
+		with open(path, "w", encoding="utf-8", newline="\n") as handle:
+			handle.write(text)
+
+	def read(self, ref: str) -> str:
+		return (self.root / ref).read_text(encoding="utf-8")
+
+	def run_tool(self, argv: list[str]) -> tuple[int, str, str]:
+		out, err = io.StringIO(), io.StringIO()
+		with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+			code = M.main(["--root", str(self.root)] + argv)
+		return code, out.getvalue(), err.getvalue()
+
+	def apply_segments(self, segments: list[dict], name: str = "segments.json") -> tuple[int, str, str]:
+		seg_file = self.root / name
+		seg_file.write_text(json.dumps({"segments": segments}, ensure_ascii=False), encoding="utf-8")
+		result = self.run_tool(["apply", str(seg_file)])
+		seg_file.unlink()
+		return result
+
+	def migrate_title(self) -> None:
+		english = {
+			"En línea · %s": "Online · %s", "Salir": "Quit", "Entrar": "Enter", "Recordar correo": "Remember email",
+			"Solo el correo": "Only the email",
+		}
+		segments = segments_for(self.root, "scripts/client/title.gd", english, ignore={"Eldmark": "the game name"})
+		code, _, err = self.apply_segments(segments)
+		self.assertEqual(code, 0, err)
+
+	def verify(self, *extra: str) -> tuple[int, str, str]:
+		return self.run_tool(["verify", "--base", "base", *extra])
+
+
+class MigrateExtractAndApply(MigrationProject):
+	def test_extract_proposes_a_treatment_for_every_candidate(self):
+		segments = M.extract_gd(self.root, "scripts/client/title.gd")
+		treat = {seg["es"]: seg["treat"] for seg in segments}
+		self.assertEqual(treat["En línea · %s"], "const")
+		self.assertEqual(treat["Entrar"], "t")
+		self.assertEqual(treat["Recordar correo"], "bind")
+		self.assertEqual(treat["Solo el correo"], "bind")
+		self.assertEqual(treat["Hola, "], "manual")
+		self.assertNotIn("En línea: no se traduce", treat, "a log text is not interface text")
+
+	def test_apply_rewrites_the_code_and_adds_the_pairs_to_the_catalog(self):
+		self.migrate_title()
+		code = self.read("scripts/client/title.gd")
+		self.assertIn('const TEXT_ONLINE: String = "Online · %s"  # l10n', code)
+		self.assertIn('const TEXT_NAME: String = "Eldmark"  # l10n-ignore: the game name', code)
+		self.assertIn('make_button(L10n.t("Enter"), 200.0)  # the enter button', code)
+		self.assertIn('L10n.bind(_check, "Remember email")', code)
+		self.assertIn('L10n.bind(_check, "Only the email", &"", &"tooltip_text")', code)
+		self.assertIn("label.text = L10n.t(TEXT_ONLINE) % world", code)
+		self.assertIn("quit.text = L10n.t(TEXT_QUIT)", code)
+		self.assertIn("title.text = TEXT_NAME", code, "an ignored constant is read as it is")
+		self.assertIn('"Hola, " + name', code, "manual segments are left alone")
+		catalog = P.parse(self.read("locale/es.po")).by_key()
+		self.assertEqual(catalog[("", "Online · %s")].msgstr, "En línea · %s")
+		self.assertEqual(catalog[("", "Enter")].msgstr, "Entrar")
+		template = P.parse(self.read("locale/eldmark.pot")).by_key()
+		self.assertIn(("", "Remember email"), template)
+		self.assertEqual(LP.check_catalog(P.parse(self.read("locale/eldmark.pot")), P.parse(self.read("locale/es.po")), "es.po"), [])
+
+	def test_apply_refuses_two_spanish_texts_for_one_english_text_and_writes_nothing(self):
+		segments = segments_for(self.root, "scripts/client/title.gd", {"Salir": "Leave", "Entrar": "Leave"},
+				ignore={"Eldmark": "name"})
+		before = self.read("scripts/client/title.gd")
+		code, _, err = self.apply_segments(segments)
+		self.assertEqual(code, 1)
+		self.assertIn("would stand for both", err)
+		self.assertEqual(self.read("scripts/client/title.gd"), before)
+
+	def test_apply_refuses_english_that_looks_spanish_or_changes_the_placeholders(self):
+		segments = segments_for(self.root, "scripts/client/title.gd", {"Salir": "Salir al menú", "En línea · %s": "Online"})
+		_, _, err = self.apply_segments(segments)
+		self.assertIn("looks Spanish", err)
+		self.assertIn("different placeholders", err)
+
+	def test_apply_refuses_a_file_that_changed_after_the_extraction(self):
+		segments = segments_for(self.root, "scripts/client/title.gd", {"Salir": "Quit"})
+		self.write("scripts/client/title.gd", "# new line\n" + TITLE_GD)
+		_, _, err = self.apply_segments(segments)
+		self.assertIn("changed since the extraction", err)
+
+	def test_a_table_constant_cannot_use_the_const_treatment(self):
+		self.write("scripts/client/table.gd", 'const NAMES: Dictionary = {1: "Gráficos"}\n')
+		segments = segments_for(self.root, "scripts/client/table.gd", {"Gráficos": "Graphics"}, treat={"Gráficos": "const"})
+		_, _, err = self.apply_segments(segments)
+		self.assertIn("const needs", err)
+
+	def test_scene_and_resource_texts_are_rewritten_with_their_context(self):
+		scene = segments_for(self.root, "scenes/ui/menu.tscn", {"Elige tu reino": "Choose your realm", "Pista": "Tip",
+				"Desactivadas": "Off"})
+		for seg in scene:
+			if seg["es"] == "Desactivadas":
+				seg["ctx"] = "shadows"
+		resource = segments_for(self.root, "data/items/sword.tres", {"Espada de hierro": "Iron Sword", "Una hoja sencilla.": "A plain blade."})
+		code, _, err = self.apply_segments(scene + resource)
+		self.assertEqual(code, 0, err)
+		self.assertIn('text = "Choose your realm"', self.read("scenes/ui/menu.tscn"))
+		self.assertIn('metadata/l10n_ctx = "shadows"', self.read("scenes/ui/menu.tscn"))
+		self.assertIn('display_name = "Iron Sword"', self.read("data/items/sword.tres"))
+		catalog = P.parse(self.read("locale/es.po")).by_key()
+		self.assertEqual(catalog[("shadows", "Off")].msgstr, "Desactivadas")
+		self.assertEqual(catalog[("item", "Iron Sword")].msgstr, "Espada de hierro")
+
+
+class MigrateVerify(MigrationProject):
+	def setUp(self):
+		super().setUp()
+		self.migrate_title()
+
+	def test_verify_passes_on_the_mechanical_change(self):
+		code, out, err = self.verify()
+		self.assertEqual(code, 0, err)
+		self.assertIn("scripts/client/title.gd: only allowed changes", out)
+		self.assertIn("verify OK", out)
+
+	def test_verify_passes_on_scenes_and_resources_too(self):
+		scene = segments_for(self.root, "scenes/ui/menu.tscn", {"Elige tu reino": "Choose your realm", "Pista": "Tip", "Desactivadas": "Off"})
+		for seg in scene:
+			if seg["es"] == "Desactivadas":
+				seg["ctx"] = "shadows"
+		resource = segments_for(self.root, "data/items/sword.tres", {"Espada de hierro": "Iron Sword", "Una hoja sencilla.": "A plain blade."})
+		self.assertEqual(self.apply_segments(scene + resource, "segments2.json")[0], 0)
+		code, out, err = self.verify()
+		self.assertEqual(code, 0, err)
+		self.assertIn("scenes/ui/menu.tscn: only allowed changes (4 text)", out)
+
+	def test_verify_rejects_a_doctored_change_to_the_code(self):
+		for old, new, why in (
+			('make_button(L10n.t("Enter"), 200.0)', 'make_button(L10n.t("Enter"), 300.0)', "a number changed"),
+			("quit.text = L10n.t(TEXT_QUIT)", "quit.text = L10n.t(TEXT_QUIT)\n\tquit.disabled = true", "a statement was added"),
+			('L10n.bind(_check, "Only the email", &"", &"tooltip_text")', 'L10n.bind(_check, "Only the email", &"", &"placeholder_text")', "another property"),
+			("label.text = L10n.t(TEXT_ONLINE) % world", "label.text = L10n.t(TEXT_ONLINE) % other", "another value"),
+			("# the enter button", "# the exit button", "a comment changed"),
+		):
+			with self.subTest(why):
+				original = self.read("scripts/client/title.gd")
+				self.assertIn(old, original)
+				self.write("scripts/client/title.gd", original.replace(old, new))
+				code, _, err = self.verify()
+				self.write("scripts/client/title.gd", original)
+				self.assertEqual(code, 1, why)
+				self.assertIn("verify FAILED", err)
+
+	def test_verify_rejects_a_catalog_that_rewrites_an_existing_entry(self):
+		git(self.root, "add", "-A")
+		git(self.root, "commit", "-q", "-m", "mechanical")
+		original = self.read("locale/es.po")
+		self.write("locale/es.po", original.replace('msgstr "Entrar"', 'msgstr "Acceder"'))
+		code, _, err = self.run_tool(["verify", "--base", "HEAD"])
+		self.assertEqual(code, 1)
+		self.assertIn("changed or went away", err)
+
+	def test_verify_rejects_a_text_whose_entry_is_not_the_old_text(self):
+		self.write("locale/es.po", self.read("locale/es.po").replace('msgstr "Entrar"', 'msgstr "Acceder"'))
+		code, _, err = self.verify()
+		self.assertEqual(code, 1)
+		self.assertIn("not an allowed change", err)
+		self.assertIn("Entrar", err)
+
+	def test_verify_rejects_english_that_has_no_catalog_entry(self):
+		self.write("scripts/client/title.gd", self.read("scripts/client/title.gd").replace('L10n.t("Enter")', 'L10n.t("Come in")'))
+		code, _, err = self.verify()
+		self.assertEqual(code, 1)
+		self.assertIn("has no plain entry in locale/es.po", err)
+
+	def test_verify_rejects_files_that_are_not_migrated_sources(self):
+		self.write("tests/test_x.gd", "extends TestCase\n")
+		self.write("scripts/client/new.gd", "extends Node\n")
+		code, _, err = self.verify()
+		self.assertEqual(code, 1)
+		self.assertIn("tests/test_x.gd: a mechanical commit may not touch this file", err)
+		self.assertIn("scripts/client/new.gd: the file was added", err)
+		code, _, _ = self.verify("--allow", "tests/*", "--allow", "scripts/client/new.gd")
+		self.assertEqual(code, 0, "files named by --allow are covered by something else")
+
+	def test_verify_rejects_a_scene_property_that_is_not_text_or_a_missing_bind_scene(self):
+		scene = segments_for(self.root, "scenes/ui/menu.tscn", {"Elige tu reino": "Choose your realm"})
+		self.assertEqual(self.apply_segments(scene, "segments2.json")[0], 0)
+		original = self.read("scenes/ui/menu.tscn")
+		self.write("scenes/ui/menu.tscn", original.replace('[node name="Multi" type="Label" parent="."]', '[node name="Multi" type="Label" parent="."]\nvisible = false'))
+		code, _, err = self.verify()
+		self.assertEqual(code, 1)
+		self.assertIn("the property visible changed", err)
+		self.write("scenes/ui/menu.tscn", original)
+		self.write("scripts/client/ui_scene.gd", "extends Control\n")
+		code, _, err = self.verify()
+		self.assertEqual(code, 1)
+		self.assertIn("bind_scene", err)
+
+	def test_verify_works_between_two_commits(self):
+		git(self.root, "add", "-A")
+		git(self.root, "commit", "-q", "-m", "mechanical")
+		code, _, err = self.verify("--head", "HEAD")
+		self.assertEqual(code, 0, err)
+
+
+class RewriteTests(unittest.TestCase):
+	def rewriter(self) -> RT.Rewriter:
+		return RT.Rewriter(P.parse(PO_HEAD
+				+ 'msgid "Settings"\nmsgstr "Ajustes"\n\nmsgid "Free slots: {free} of {total}"\nmsgstr "Huecos libres: {free} de {total}"\n\n'
+				+ 'msgid "Online · %s"\nmsgstr "En línea · %s"\n\nmsgctxt "shadows"\nmsgid "Off"\nmsgstr "Desactivadas"\n\n'
+				+ 'msgctxt "skin"\nmsgid "Light"\nmsgstr "Clara"\n\nmsgctxt "attack"\nmsgid "Bright"\nmsgstr "Clara"\n'))
+
+	def rewrite(self, code: str) -> tuple[str, int, list[str]]:
+		return RT.rewrite_text("tests/test_x.gd", code, self.rewriter())
+
+	def test_exact_texts_in_assertions_become_english_and_the_message_is_left_alone(self):
+		new, count, notes = self.rewrite('func t():\n\tassert_eq(menu.window_title, "Ajustes", "Ajustes en la ventana")\n\tassert_true(x.contains("Ajustes"))\n')
+		self.assertEqual(count, 2)
+		self.assertIn('assert_eq(menu.window_title, "Settings", "Ajustes en la ventana")', new)
+		self.assertIn('x.contains("Settings")', new)
+
+	def test_templates_with_placeholders_are_filled_with_the_same_values(self):
+		new, count, _ = self.rewrite('func t():\n\tassert_eq(a.text, "Huecos libres: 2 de 3")\n\tassert_eq(b.text, "En línea · Eld")\n')
+		self.assertEqual(count, 2)
+		self.assertIn('"Free slots: 2 of 3"', new)
+		self.assertIn('"Online · Eld"', new)
+
+	def test_spanish_used_as_data_and_non_assertions_are_untouched(self):
+		code = 'func t():\n\tvar name := "Ajustes"\n\tassert_eq(character.name, "Álvaro")\n\tedit.text = "Ajustes"\n\tassert_eq(a, "Ñandú")\n'
+		new, count, notes = self.rewrite(code)
+		self.assertEqual((new, count), (code, 0))
+		self.assertEqual(notes, [], "a single word with an accent is data, not a missing translation")
+
+	def test_ambiguous_spanish_and_unknown_spanish_sentences_are_listed(self):
+		new, count, notes = self.rewrite('func t():\n\tassert_eq(a.text, "Clara")\n\tassert_eq(b.text, "Elige tu reino ahora")\n')
+		self.assertEqual(count, 0)
+		self.assertEqual(len(notes), 2)
+		self.assertTrue(any("stands for 2 English texts" in n for n in notes))
+		self.assertTrue(any("looks Spanish and is not in locale/es.po" in n for n in notes))
+
+	def test_the_command_line_rewrites_the_files_and_dry_run_does_not(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			(root / "locale").mkdir()
+			(root / "tests").mkdir()
+			with open(root / "locale/es.po", "w", encoding="utf-8", newline="\n") as handle:
+				handle.write(PO_HEAD + 'msgid "Settings"\nmsgstr "Ajustes"\n')
+			with open(root / "tests/test_x.gd", "w", encoding="utf-8", newline="\n") as handle:
+				handle.write('func t():\n\tassert_eq(a, "Ajustes")\n')
+			with contextlib.redirect_stdout(io.StringIO()):
+				self.assertEqual(RT.main(["--root", str(root), "--dry-run", "tests/test_x.gd"]), 0)
+				self.assertIn("Ajustes", (root / "tests/test_x.gd").read_text(encoding="utf-8"))
+				self.assertEqual(RT.main(["--root", str(root), "tests/test_x.gd"]), 0)
+			self.assertEqual((root / "tests/test_x.gd").read_text(encoding="utf-8"), 'func t():\n\tassert_eq(a, "Settings")\n')
+
+
 if __name__ == "__main__":
 	unittest.main()
