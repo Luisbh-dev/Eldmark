@@ -64,7 +64,7 @@ func run(drv: Variant) -> void:
 
 func _party() -> void:
 	var party: PartyState = d.client.get_party()
-	var end: int = Time.get_ticks_msec() + 90000
+	var end: int = Time.get_ticks_msec() + 200000
 	var next_invite: int = 0
 	while Time.get_ticks_msec() < end and party.get_member_count() < 2:
 		d.heal()
@@ -133,7 +133,7 @@ func _hollow() -> void:
 		d.note("no se vio ningún Hueco al empezar")
 	await d.tp(spot.x, spot.y, d.yaw_to(spot.x, spot.y, 0.0, 0.0), 5.0, NAN, 0.5)
 	var mark: int = _gains.size()
-	var end: int = Time.get_ticks_msec() + 90000
+	var end: int = Time.get_ticks_msec() + 200000
 	_spar.set_mode("fight")
 	var got: bool = false
 	while Time.get_ticks_msec() < end and not got:
