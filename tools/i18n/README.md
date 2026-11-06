@@ -56,7 +56,7 @@ does not happen today.
 | `check_comment_only.py` | Proves that the files changed against a base (`--base main`) differ only in comments (token stream for GDScript, Go and shaders; `ast.dump` without docstrings for Python). In `tests/` the assertion messages may change too, and in Go `_test.go` files the `gotest` literals. Exit code 1 on any other change. |
 | `rename_doc_refs.py` | Rewrites references to the renamed documents (`docs/red.md` -> `docs/networking.md`, with or without `docs/`, with word boundaries). `--dry-run` lists every replacement. It does not run `git mv`. |
 | `find_spanish.py` | Heuristic detector of Spanish left in comments and `.md` files (function words, accents, inverted marks). Lists `file:line`. |
-| `test_i18n.py` | Self-tests: `python -I tools/i18n/test_i18n.py`. |
+| `test_i18n.py` | Self-tests of all of the above and of the localization tools below: `python -I tools/i18n/test_i18n.py`. |
 
 `i18nlib.py` is the shared code: lexers, segment builders and the validation rules.
 
@@ -111,3 +111,61 @@ Known leftovers that are deliberate or deferred:
   are not extracted: the label is used inside other messages, so it needs a manual pass.
 - Some `tests/*.gd` helpers with a `label` parameter or case tables still carry Spanish labels.
 - Run the Python tools with `python -I -X utf8` on Windows when redirecting their output.
+
+## Localization: the template and the catalogs
+
+The tools above move comments from Spanish to English. These ones keep the game's translations in step with
+the code ([docs/localization.md](../../docs/localization.md), sections 10 and 15). The text a player sees is
+written in English in the code, through `L10n` (`L10n.t("Restore tab")`), and `locale/es.po` holds the Spanish.
+
+| Tool | What it does |
+| --- | --- |
+| `l10n_extract.py` | Builds `locale/eldmark.pot`, the template, from the code. `--check` exits with 1 when the versioned template is out of date. |
+| `l10n_po.py` | `--update` merges the template into every `locale/*.po` (new entries come out empty, removed ones become obsolete `#~` entries at the end, the translator's comments and translations are kept). `--check` fails when a catalog is not complete and correct. |
+| `l10n_pofile.py` | The gettext reader and writer both tools use. |
+| `l10n_scope.txt` | The files and globs already migrated. The extractor reads `.tscn` and `.tres` files only from here. |
+| `fixtures/` | `escapes.gd` holds string literals written in every way GDScript accepts; `escapes.expected.json` holds what Godot reads from them (`dump_escapes.gd` writes it). The self-tests and `tests/test_l10n_catalog.gd` both compare against it, so the extractor and the engine agree. |
+
+### What the extractor reads
+
+- **Calls of `L10n` with literal arguments**, by position: `t(msgid, ctx)`, `mark(msgid, ctx)`,
+  `tn(msgid, plural, n, ctx)`, `tf(msgid, params, ctx)`, `tfn(msgid, plural, n, params, ctx)`,
+  `bind(node, msgid, ctx, property)` and `format_unit(msgid, value)` (context `number`). The keys of a parameter
+  dictionary are never taken as text. An argument that is not a literal is skipped (the text is marked somewhere
+  else); a context that is not a literal or a constant of the same file is an error.
+- **Constants marked with a trailing comment**: `const NAMES: Dictionary = {  # l10n ctx=realm}`. It takes
+  every string value of the initializer and never a dictionary key. For tables of records,
+  `# l10n ctx=chat_command fields=usage,help` names the keys that hold text.
+- **`# TRANSLATORS: ...` comments** on the lines right above a string become `#.` comments.
+- **Scenes and resources** (`.tscn` text properties, `.tres` fields of docs/localization.md section 8.1), only for the
+  paths in `l10n_scope.txt`. A node with `metadata/l10n_raw = true` is skipped and `metadata/l10n_ctx` gives a context.
+
+String literals are decoded exactly as GDScript does and written to the template as UTF-8 (the engine's PO parser
+does not read `\u`). Entries are sorted by the file of their first reference, then by context and `msgid`;
+references carry no line numbers. The same input gives the same bytes.
+
+### Workflow for new text
+
+```sh
+# 1. Write the English text in the code with L10n.
+# 2. Regenerate the template and merge it into the catalog.
+python -I tools/i18n/l10n_extract.py
+python -I tools/i18n/l10n_po.py --update
+# 3. Fill in the new (empty) msgstr entries of locale/es.po, with Poedit or by hand.
+# 4. A new file goes in tools/i18n/l10n_scope.txt; a new screen in tests/test_l10n_screens.gd.
+# 5. Prove it, then commit the code, the template and es.po together.
+python -I tools/i18n/l10n_po.py --check
+python -I tools/i18n/test_i18n.py
+```
+
+Fixing a typo in an English `msgid` invalidates its Spanish entry: `--update` turns the old one into an obsolete
+entry and adds the new one empty, so move the translation across in the same commit.
+
+The "Localización" job of `.github/workflows/tests.yml` runs `test_i18n.py`, `l10n_extract.py --check` and
+`l10n_po.py --check` (Python 3.14, no Godot) and "Suite completa" requires it. The Godot half
+(`tests/test_l10n_catalog.gd`: every template entry resolves in the `es.po` the engine loaded) runs in the suite
+shards. If `msgfmt` is installed, `--check` also runs `msgfmt --check`.
+
+`--check` also flags a `msgid` that looks Spanish (accents, `¿`, `¡` or Spanish function words) because the
+`msgid` is English. A name or text that is correct in English but trips the check goes in `ALLOW_SPANISH_LOOKING`
+of `l10n_po.py`.

@@ -257,5 +257,353 @@ func TestA(t *testing.T) {
 		self.assertEqual(found, ["el bot ha jugado %d"])
 
 
+# ---------------------------------------------------------------------------------------------
+# Localization tools (docs/localization.md section 10)
+# ---------------------------------------------------------------------------------------------
+
+import json  # noqa: E402
+import tempfile  # noqa: E402
+
+import l10n_extract as X  # noqa: E402
+import l10n_po as LP  # noqa: E402
+import l10n_pofile as P  # noqa: E402
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+
+def extract_gd(text: str, ref: str = "scripts/client/x.gd") -> X.Template:
+	template = X.Template()
+	X.extract_gd(ref, text, template)
+	return template
+
+
+def keys(template: X.Template) -> list[tuple[str, str]]:
+	return sorted(template.entries)
+
+
+class EscapeDecoding(unittest.TestCase):
+	def test_every_fixture_literal_is_read_as_the_engine_reads_it(self):
+		with open(FIXTURES / "escapes.expected.json", encoding="utf-8", newline="") as handle:
+			expected = json.loads(handle.read(), strict=True)
+		with open(FIXTURES / "escapes.gd", encoding="utf-8", newline="") as handle:
+			src = X.GdSource("escapes.gd", handle.read())
+		start = next(i for i, t in enumerate(src.toks) if t.text == "CASES")
+		got = [src.string_at(i) for i in range(start, len(src.toks)) if src.toks[i].kind == "str"]
+		self.assertEqual(got, expected)
+
+	def test_unknown_escapes_and_bad_unicode_are_errors(self):
+		for bad in ("\\q", "\\u12", "\\uZZZZ", "\\"):
+			with self.assertRaises(X.ExtractError):
+				X.decode_escapes(bad)
+
+	def test_a_lone_surrogate_is_an_error(self):
+		with self.assertRaises(X.ExtractError):
+			X.decode_escapes("\\ud83d alone")
+
+
+class CodeExtraction(unittest.TestCase):
+	def test_calls_are_read_by_position(self):
+		t = extract_gd(
+			'func f():\n'
+			'\ta = L10n.t("One")\n'
+			'\ta = L10n.t("Two", &"ctx")\n'
+			'\ta = L10n.mark("Three", "ctx2")\n'
+			'\ta = L10n.tf("Four {x}", {"x": "not text"}, &"c")\n'
+			'\ta = L10n.bind(node, "Five", &"c", &"tooltip_text")\n'
+			'\ta = L10n.format_unit("{value} m", "3")\n'
+		)
+		self.assertEqual(keys(t), [
+			("", "One"), ("c", "Five"), ("c", "Four {x}"), ("ctx", "Two"),
+			("ctx2", "Three"), ("number", "{value} m"),
+		])
+
+	def test_dictionary_keys_of_the_parameters_are_never_text(self):
+		t = extract_gd('x = L10n.tf("Hello {name}", {"name": name, "other": "value"})\n')
+		self.assertEqual(keys(t), [("", "Hello {name}")])
+
+	def test_plurals(self):
+		t = extract_gd('x = L10n.tfn("{n} day", "{n} days", n, {"n": n}, &"time")\ny = L10n.tn("a", "b", 2)\n')
+		entry = t.entries[("time", "{n} day")]
+		self.assertEqual(entry.plural, "{n} days")
+		self.assertEqual(t.entries[("", "a")].plural, "b")
+
+	def test_non_literal_message_is_skipped_but_a_non_literal_context_is_an_error(self):
+		self.assertEqual(keys(extract_gd("x = L10n.t(text, &'c')\ny = L10n.t(String(table[k]))\n")), [])
+		with self.assertRaises(X.ExtractError):
+			extract_gd('x = L10n.t("Text", ctx)\n')
+
+	def test_a_context_can_be_a_constant_of_the_same_file(self):
+		t = extract_gd('const CTX: StringName = &"shared"\nx = L10n.t("Text", CTX)\n')
+		self.assertEqual(keys(t), [("shared", "Text")])
+
+	def test_escapes_in_literals_are_decoded(self):
+		t = extract_gd('x = L10n.t("A\\nB \\u00e9 \\"q\\"")\n')
+		self.assertEqual(keys(t), [("", 'A\nB é "q"')])
+
+	def test_marked_constants_take_values_and_never_keys(self):
+		t = extract_gd(
+			'const TABS: Dictionary = {  # l10n ctx=tab\n'
+			'\tA: "Graphics", "Key text": "Audio",\n'
+			'\tC: ["Nested one", "Nested two"],\n'
+			'}\n'
+			'const OTHER: Dictionary = {A: "Not marked"}\n'
+			'const IGNORED: Array = ["x y"]  # l10n-ignore: not text\n'
+		)
+		self.assertEqual(keys(t), [("tab", "Audio"), ("tab", "Graphics"), ("tab", "Nested one"), ("tab", "Nested two")])
+
+	def test_marked_record_tables_take_only_the_listed_fields(self):
+		t = extract_gd(
+			'const COMMANDS: Array[Dictionary] = [  # l10n ctx=chat_command fields=usage,help\n'
+			'\t{"names": ["say", "decir"], "usage": "{command} [text]", "help": "Says something."},\n'
+			'\t{"names": ["zone"], "usage": "{command} [text]", "help": "Talks to the zone."},\n'
+			']\n'
+		)
+		self.assertEqual(keys(t), [
+			("chat_command", "Says something."), ("chat_command", "Talks to the zone."),
+			("chat_command", "{command} [text]"),
+		])
+
+	def test_translator_comments_become_extracted_comments(self):
+		t = extract_gd(
+			'func f():\n'
+			'\t# TRANSLATORS: button, max ~14 characters.\n'
+			'\t# Second line.\n'
+			'\tx = L10n.t("Restore tab")\n'
+			'\t# just a comment\n'
+			'\ty = L10n.t("Other")\n'
+		)
+		self.assertEqual(t.entries[("", "Restore tab")].extracted,
+				["TRANSLATORS: button, max ~14 characters.", "Second line."])
+		self.assertEqual(t.entries[("", "Other")].extracted, [])
+
+	def test_the_same_text_in_two_files_merges_the_references(self):
+		t = X.Template()
+		X.extract_gd("scripts/client/b.gd", 'x = L10n.t("Same")\n', t)
+		X.extract_gd("scripts/client/a.gd", 'x = L10n.t("Same")\n', t)
+		self.assertEqual(t.sorted_entries()[0].refs, ["scripts/client/a.gd", "scripts/client/b.gd"])
+
+	def test_the_runtime_file_reads_its_own_unqualified_calls(self):
+		src = (
+			'const NUMBER_CTX: StringName = &"number"\n'
+			'static func t(msgid: String, ctx: StringName = &"") -> String:\n'
+			'\treturn _lookup(msgid, ctx)\n'
+			'static func f() -> String:\n'
+			'\t# TRANSLATORS: percentage.\n'
+			'\treturn _lookup("{value}%", NUMBER_CTX) + tf("{h} h", {"h": 1}, &"duration")\n'
+		)
+		t = extract_gd(src, X.L10N_FILE)
+		self.assertEqual(keys(t), [("duration", "{h} h"), ("number", "{value}%")])
+		self.assertEqual(t.entries[("number", "{value}%")].extracted, ["TRANSLATORS: percentage."])
+
+
+SCENE = """[gd_scene format=3]
+
+[node name="Root" type="Control"]
+
+[node name="Title" type="Label" parent="."]
+text = "Choose your realm"
+
+[node name="Multi" type="Label" parent="."]
+text = "Line one\\nLine \\"two\\""
+tooltip_text = "Tip"
+
+[node name="Edit" type="LineEdit" parent="."]
+text = "127.0.0.1"
+placeholder_text = "address"
+
+[node name="Raw" type="Label" parent="."]
+text = "Player text"
+metadata/l10n_raw = true
+
+[node name="Ctx" type="Button" parent="."]
+text = "Off"
+metadata/l10n_ctx = "shadows"
+
+[node name="Panel" type="Panel" parent="."]
+tooltip_text = "Not a text control"
+
+[node name="Rich" type="RichTextLabel" parent="."]
+text = "A string
+that spans lines"
+"""
+
+
+class SceneExtraction(unittest.TestCase):
+	def test_text_properties_of_text_controls(self):
+		t = X.Template()
+		X.extract_tscn("scenes/ui/x.tscn", SCENE, t)
+		self.assertEqual(sorted(t.entries), [
+			("", "A string\nthat spans lines"), ("", "Choose your realm"), ("", "Line one\nLine \"two\""),
+			("", "Tip"), ("", "address"), ("shadows", "Off"),
+		])
+
+
+RESOURCE = """[gd_resource type="Resource" script_class="ItemDefinition" load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/shared/item_definition.gd" id="1_x"]
+
+[resource]
+script = ExtResource("1_x")
+display_name = "Iron Sword"
+description = "A plain blade."
+id = "iron_sword"
+"""
+
+
+class ResourceExtraction(unittest.TestCase):
+	def test_fields_of_a_known_resource_script(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = Path(tmp)
+			(root / "scripts/shared").mkdir(parents=True)
+			(root / "scripts/shared/item_definition.gd").write_text("class_name ItemDefinition\nextends Resource\n", encoding="utf-8")
+			t = X.Template()
+			X.extract_tres("data/items/sword.tres", RESOURCE, t, root, {})
+		self.assertEqual(sorted(t.entries), [("item", "Iron Sword"), ("item_desc", "A plain blade.")])
+
+
+class TemplateBuild(unittest.TestCase):
+	def make_root(self, tmp: str) -> Path:
+		root = Path(tmp)
+		(root / "scripts/client").mkdir(parents=True)
+		(root / "scenes/ui").mkdir(parents=True)
+		(root / "tools/i18n").mkdir(parents=True)
+		(root / "scripts/client/b.gd").write_text('x = L10n.t("Zeta")\ny = L10n.t("Alpha", &"z")\n', encoding="utf-8")
+		(root / "scripts/client/a.gd").write_text('x = L10n.t("Beta")\n', encoding="utf-8")
+		(root / "scenes/ui/in.tscn").write_text(SCENE, encoding="utf-8")
+		(root / "scenes/ui/out.tscn").write_text(SCENE.replace("Choose your realm", "Not in the scope"), encoding="utf-8")
+		(root / "tools/i18n/l10n_scope.txt").write_text("# comment\nscenes/ui/in.tscn  # trailing\n", encoding="utf-8")
+		return root
+
+	def test_scenes_outside_the_scope_stay_out_and_the_order_is_deterministic(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = self.make_root(tmp)
+			first = X.format_template(X.build_template(root))
+			second = X.format_template(X.build_template(root))
+		self.assertEqual(first, second)
+		self.assertIn('msgid "Choose your realm"', first)
+		self.assertNotIn("Not in the scope", first)
+		order = [line for line in first.split("\n") if line.startswith("#: ")]
+		self.assertEqual(order, sorted(order), "entries are sorted by the file of their first reference")
+		self.assertNotRegex(first, r"#: \S+:\d+", "no line numbers in the references")
+
+	def test_the_template_parses_back_to_the_same_entries(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			template = X.build_template(self.make_root(tmp))
+		text = X.format_template(template)
+		parsed = P.parse(text)
+		self.assertEqual({e.key for e in parsed.live()}, set(template.entries))
+		self.assertEqual(X.format_template(template), text)
+
+	def test_check_reports_an_outdated_template(self):
+		with tempfile.TemporaryDirectory() as tmp:
+			root = self.make_root(tmp)
+			(root / "locale").mkdir()
+			self.assertEqual(X.main(["--root", str(root)]), 0)
+			self.assertEqual(X.main(["--root", str(root), "--check"]), 0)
+			(root / "scripts/client/a.gd").write_text('x = L10n.t("Beta changed")\n', encoding="utf-8")
+			self.assertEqual(X.main(["--root", str(root), "--check"]), 1)
+
+
+class PoFiles(unittest.TestCase):
+	def test_quote_and_unquote_round_trip(self):
+		for text in ["plain", 'say "hi"', "back\\slash", "tab\tnew\nline", "ñandú ¿qué?", ""]:
+			self.assertEqual(P.unquote(P.quote(text)), text)
+
+	def test_unicode_escapes_are_refused_because_the_engine_does_not_read_them(self):
+		with self.assertRaises(P.PoError):
+			P.unquote('"caf\\u00e9"')
+
+	def test_multiline_strings_are_split_after_each_break_and_read_back(self):
+		lines = P.string_lines("msgid", "one\ntwo\n")
+		self.assertEqual(lines, ['msgid ""', '"one\\n"', '"two\\n"'])
+		po = P.parse("\n".join(['msgid ""', 'msgstr ""', '"Plural-Forms: nplurals=2; plural=(n != 1);\\n"', ""] + lines + ['msgstr ""', ""]))
+		self.assertEqual(po.live()[0].msgid, "one\ntwo\n")
+
+	def test_entries_round_trip_with_comments_context_and_plurals(self):
+		text = (
+			"# File comment.\n\n"
+			'msgid ""\nmsgstr ""\n"Language: es\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n'
+			"# own comment\n#. TRANSLATORS: hint\n#: scripts/client/a.gd\n#, fuzzy\n"
+			'msgctxt "ctx"\nmsgid "One"\nmsgstr "Uno"\n\n'
+			'msgid "{n} day"\nmsgid_plural "{n} days"\nmsgstr[0] "{n} dia"\nmsgstr[1] "{n} dias"\n\n'
+			'#~ msgid "Gone"\n#~ msgstr "Ido"\n'
+		)
+		po = P.parse(text)
+		self.assertEqual(po.leading, ["# File comment."])
+		first, second = po.live()
+		self.assertEqual((first.ctx, first.translator, first.extracted, first.refs, first.flags),
+				("ctx", ["own comment"], ["TRANSLATORS: hint"], ["scripts/client/a.gd"], ["fuzzy"]))
+		self.assertEqual(second.plural_strs, ["{n} dia", "{n} dias"])
+		self.assertEqual([e.msgid for e in po.obsolete_entries()], ["Gone"])
+		again = P.parse(P.format_file(po))
+		self.assertEqual(P.format_file(again), P.format_file(po))
+
+
+def make_catalogs(template_entries: str, po_entries: str) -> tuple[P.PoFile, P.PoFile]:
+	template = P.parse('msgid ""\nmsgstr ""\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n' + template_entries)
+	catalog = P.parse('msgid ""\nmsgstr ""\n"Language: es\\n"\n"Plural-Forms: nplurals=2; plural=(n != 1);\\n"\n\n' + po_entries)
+	return template, catalog
+
+
+class CatalogMerge(unittest.TestCase):
+	def test_update_adds_new_entries_empty_and_moves_removed_ones_to_the_end(self):
+		template, catalog = make_catalogs(
+			'#: scripts/client/a.gd\nmsgid "New"\nmsgstr ""\n\n#: scripts/client/a.gd\nmsgid "Kept"\nmsgstr ""\n',
+			'# own\n#: old/path.gd\nmsgid "Kept"\nmsgstr "Conservada"\n\nmsgid "Removed"\nmsgstr "Quitada"\n',
+		)
+		merged = LP.merge(template, catalog)
+		live = merged.live()
+		self.assertEqual([e.msgid for e in live], ["New", "Kept"], "the order of the template")
+		self.assertEqual((live[0].msgstr, live[1].msgstr), ("", "Conservada"))
+		self.assertEqual(live[1].translator, ["own"], "the translator's comments are kept")
+		self.assertEqual(live[1].refs, ["scripts/client/a.gd"], "references come from the template")
+		self.assertEqual([e.msgid for e in merged.obsolete_entries()], ["Removed"])
+		text = P.format_file(merged)
+		self.assertIn('#~ msgid "Removed"', text)
+		self.assertEqual(P.format_file(LP.merge(template, P.parse(text))), text, "update twice changes nothing")
+
+	def test_update_gives_plural_entries_the_forms_of_the_header(self):
+		template, catalog = make_catalogs('msgid "{n} day"\nmsgid_plural "{n} days"\nmsgstr[0] ""\nmsgstr[1] ""\n', "")
+		self.assertEqual(LP.merge(template, catalog).live()[0].plural_strs, ["", ""])
+
+
+class CatalogCheck(unittest.TestCase):
+	def problems(self, template_entries: str, po_entries: str) -> list[str]:
+		template, catalog = make_catalogs(template_entries, po_entries)
+		return LP.check_catalog(template, catalog, "es.po")
+
+	def test_a_complete_catalog_passes(self):
+		self.assertEqual(self.problems('msgid "Hello {name}"\nmsgstr ""\n', 'msgid "Hello {name}"\nmsgstr "Hola {name}"\n'), [])
+
+	def test_empty_fuzzy_missing_extra_and_obsolete_entries_fail(self):
+		found = self.problems(
+			'msgid "A"\nmsgstr ""\n\nmsgid "B"\nmsgstr ""\n\nmsgid "C"\nmsgstr ""\n',
+			'msgid "A"\nmsgstr ""\n\n#, fuzzy\nmsgid "B"\nmsgstr "be"\n\nmsgid "Extra"\nmsgstr "x"\n\n#~ msgid "Old"\n#~ msgstr "viejo"\n',
+		)
+		text = "\n".join(found)
+		for fragment in ("'A' is empty", "'B' is fuzzy", "'Extra' is not in the template", "'C' is missing", "obsolete entry 'Old'"):
+			self.assertIn(fragment, text)
+
+	def test_placeholders_and_bbcode_must_match(self):
+		self.assertTrue(self.problems('msgid "Free {free} of {total}"\nmsgstr ""\n', 'msgid "Free {free} of {total}"\nmsgstr "Libres {libres} de {total}"\n'))
+		self.assertTrue(self.problems('msgid "%d FPS"\nmsgstr ""\n', 'msgid "%d FPS"\nmsgstr "FPS"\n'))
+		self.assertTrue(self.problems('msgid "[b]Bold[/b]"\nmsgstr ""\n', 'msgid "[b]Bold[/b]"\nmsgstr "Negrita"\n'))
+		self.assertEqual(self.problems('msgid "[b]Bold[/b] {x}"\nmsgstr ""\n', 'msgid "[b]Bold[/b] {x}"\nmsgstr "{x} [b]Negrita[/b]"\n'), [])
+
+	def test_the_number_of_plural_forms_must_match_the_header(self):
+		found = self.problems(
+			'msgid "{n} day"\nmsgid_plural "{n} days"\nmsgstr[0] ""\nmsgstr[1] ""\n',
+			'msgid "{n} day"\nmsgid_plural "{n} days"\nmsgstr[0] "{n} dia"\n',
+		)
+		self.assertTrue(any("plural forms" in p for p in found))
+
+	def test_msgids_that_look_spanish_are_found_unless_allowed(self):
+		for spanish in ("Elige tu reino", "Dirección", "Salir", "Para el servidor", "¿Seguro?"):
+			self.assertTrue(LP.looks_spanish(spanish), spanish)
+		for english in ("Restore tab", "No limit", "Pick a realm to enter", "Vardheim", "{count} players", "Dexterity 5 points"):
+			self.assertFalse(LP.looks_spanish(english), english)
+		self.assertFalse(LP.looks_spanish("Vado Gris"))
+
+
 if __name__ == "__main__":
 	unittest.main()
