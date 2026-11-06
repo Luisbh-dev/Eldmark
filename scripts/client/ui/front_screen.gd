@@ -34,10 +34,12 @@ func _init() -> void:
 
 
 ## Shows [param text] in the notice (as an error with [param is_error]; otherwise, as information). Empty
-## removes it.
+## removes it. The text is shown as it comes: a caller that wants it to follow the language binds the notice
+## itself after this call ([method TitleScreen.show_forgot_sent]); a plain text unbinds it.
 func set_notice(text: String, is_error: bool = true) -> void:
 	if _notice_label == null:
 		return
+	L10n.unbind(_notice_label)
 	_notice_label.text = text
 	_notice_label.visible = not text.is_empty()
 	_notice_label.theme_type_variation = &"ErrorLabel" if is_error else &"WarningLabel"

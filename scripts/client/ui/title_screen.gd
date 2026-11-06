@@ -1,36 +1,33 @@
 class_name TitleScreen
 extends FrontScreen
 ## Title screen (UI-22, docs/platform.md §13.2): "Eldmark", the service status and the news from
-## [code]GET /v1/status[/code], and login: email, password, "Recordar correo" (Remember email) (only the
-## email, in [code]user://settings.cfg[/code]; never the password), Enter, Create account, Forgot your
-## password?, Settings and Quit. The password recovery panel asks for the email and always responds with
-## the same thing (§4.3).
+## [code]GET /v1/status[/code], and login: email, password, "Remember email" (only the email, in
+## [code]user://settings.cfg[/code]; never the password), Log in, Create account, Forgot your password?,
+## Settings and Quit. The password recovery panel asks for the email and always responds with the same thing
+## (§4.3). Its texts go through [L10n] (docs/localization.md): the fixed ones are bound and the status is
+## composed again in [method _refresh_texts].
 ## [br][br]
 ## Keyboard: Enter logs in (or submits the open panel), Tab walks through the fields and Esc closes the
-## panel. "Entrar" (Enter) is only enabled with email and password. Placeholder background (the fixed
+## panel. "Log in" is only enabled with email and password. Placeholder background (the fixed
 ## Vado Gris capture belongs to ART-21). Client only.
 
-## Pressed "Entrar" (Enter) with everything filled in. [param remember]: save the email.
+## Pressed "Log in" with everything filled in. [param remember]: save the email.
 signal login_requested(email: String, password: String, remember: bool)
-## Pressed "Crear cuenta" (Create account).
+## Pressed "Create account".
 signal register_requested
 ## Submitted the password recovery panel with [param email].
 signal forgot_requested(email: String)
-## Pressed "Ajustes" (Settings).
+## Pressed "Settings".
 signal settings_requested
-## Pressed "Salir" (Quit).
+## Pressed "Quit".
 signal quit_requested
 
 const TEXT_TITLE: String = "Eldmark"  # l10n-ignore: the name of the game
-const TEXT_ONLINE: String = "Online · %s"  # l10n
-const TEXT_MAINTENANCE: String = "Under maintenance"  # l10n
-const TEXT_MAINTENANCE_UNTIL: String = "Under maintenance until %s"  # l10n
-const TEXT_OFFLINE: String = "No connection to the server"  # l10n
-const TEXT_CHECKING: String = "Checking the server…"  # l10n
-const TEXT_FORGOT_HELP: String = "Enter your email and we will send you a link to choose a new password."  # l10n
-const TEXT_FORGOT_SENT: String = "If an account exists, we have sent you a link"  # l10n
 
 var _status_label: Label = null
+# The last status handed to [method set_status]; null until it arrives. The label is composed again from it on
+# a language change.
+var _status: Variant = null
 var _news: VBoxContainer = null
 var _email_edit: LineEdit = null
 var _password_edit: LineEdit = null
@@ -57,7 +54,7 @@ func _init() -> void:
 	title.add_theme_font_size_override(&"font_size", 56)
 	column.add_child(title)
 	column.move_child(title, 0)
-	_status_label = make_label(L10n.t(TEXT_CHECKING), &"DimLabel")
+	_status_label = make_label("", &"DimLabel")
 	_status_label.name = "Estado"
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_status_label)
@@ -72,22 +69,27 @@ func _init() -> void:
 	_login_box.name = "Sesion"
 	_login_box.add_theme_constant_override(&"separation", ROW_SEPARATION)
 	column.add_child(_login_box)
-	_email_edit = make_line_edit(L10n.t("email@example.com"))
+	_email_edit = make_line_edit("")
+	L10n.bind(_email_edit, "email@example.com", &"", &"placeholder_text")
 	_email_edit.name = "Correo"
-	add_row(_login_box, L10n.t("Email"), _email_edit)
-	_password_edit = make_line_edit(L10n.t("password"), true, 128)
+	L10n.bind(add_row(_login_box, "", _email_edit).get_child(0), "Email")
+	_password_edit = make_line_edit("", true, 128)
+	L10n.bind(_password_edit, "password", &"", &"placeholder_text")
 	_password_edit.name = "Contrasena"
-	add_row(_login_box, L10n.t("Password"), _password_edit)
+	L10n.bind(add_row(_login_box, "", _password_edit).get_child(0), "Password")
 	_remember_check = CheckBox.new()
 	_remember_check.name = "Recordar"
 	L10n.bind(_remember_check, "Remember email")
 	_login_box.add_child(_remember_check)
-	_enter_button = make_button(L10n.t("Log in"), 200.0)
+	_enter_button = make_button("", 200.0)
+	L10n.bind(_enter_button, "Log in")
 	_enter_button.name = "Entrar"
-	_register_button = make_button(L10n.t("Create account"), 160.0, &"GhostButton")
+	_register_button = make_button("", 160.0, &"GhostButton")
+	L10n.bind(_register_button, "Create account")
 	_register_button.name = "CrearCuenta"
 	add_button_row(_login_box, [_register_button], [_enter_button])
-	_forgot_button = make_button(L10n.t("Forgot your password?"), 0.0, &"GhostButton")
+	_forgot_button = make_button("", 0.0, &"GhostButton")
+	L10n.bind(_forgot_button, "Forgot your password?")
 	_forgot_button.name = "Olvidada"
 	_login_box.add_child(_forgot_button)
 
@@ -96,20 +98,26 @@ func _init() -> void:
 	_forgot_box.visible = false
 	_forgot_box.add_theme_constant_override(&"separation", ROW_SEPARATION)
 	column.add_child(_forgot_box)
-	var help := make_label(L10n.t(TEXT_FORGOT_HELP), &"DimLabel")
+	var help := make_label("", &"DimLabel")
+	L10n.bind(help, "Enter your email and we will send you a link to choose a new password.")
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_forgot_box.add_child(help)
-	_forgot_email = make_line_edit(L10n.t("email@example.com"))
+	_forgot_email = make_line_edit("")
+	L10n.bind(_forgot_email, "email@example.com", &"", &"placeholder_text")
 	_forgot_email.name = "CorreoRecuperar"
-	add_row(_forgot_box, L10n.t("Email"), _forgot_email)
-	_forgot_back = make_button(L10n.t("Back"), 120.0, &"GhostButton")
-	_forgot_send = make_button(L10n.t("Send link"), 180.0)
+	L10n.bind(add_row(_forgot_box, "", _forgot_email).get_child(0), "Email")
+	_forgot_back = make_button("", 120.0, &"GhostButton")
+	L10n.bind(_forgot_back, "Back")
+	_forgot_send = make_button("", 180.0)
+	L10n.bind(_forgot_send, "Send link")
 	add_button_row(_forgot_box, [_forgot_back], [_forgot_send])
 
 	column.add_child(HSeparator.new())
-	_settings_button = make_button(L10n.t("Settings"), 140.0, &"GhostButton")
+	_settings_button = make_button("", 140.0, &"GhostButton")
+	L10n.bind(_settings_button, "Settings")
 	_settings_button.name = "Ajustes"
-	_quit_button = make_button(L10n.t("Quit"), 140.0, &"GhostButton")
+	_quit_button = make_button("", 140.0, &"GhostButton")
+	L10n.bind(_quit_button, "Quit")
 	_quit_button.name = "Salir"
 	add_button_row(column, [_settings_button], [_quit_button])
 
@@ -127,11 +135,17 @@ func _init() -> void:
 	_forgot_email.text_submitted.connect(func(_text: String) -> void: try_forgot())
 	_settings_button.pressed.connect(func() -> void: settings_requested.emit())
 	_quit_button.pressed.connect(func() -> void: quit_requested.emit())
+	_refresh_texts()
 	_refresh_state()
 
 
 func _ready() -> void:
 	focus_first()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and _status_label != null:
+		_refresh_texts()
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -154,42 +168,53 @@ func focus_first() -> void:
 
 ## The service status from [code]GET /v1/status[/code] ([param status]); empty = offline.
 func set_status(status: Dictionary) -> void:
+	_status = status
 	for child: Node in _news.get_children():
 		child.queue_free()
+	_refresh_texts()
 	if status.is_empty():
-		_status_label.text = L10n.t(TEXT_OFFLINE)
 		return
-	_status_label.text = status_text(status)
 	var news: Variant = status.get("news", [])
 	if news is Array:
 		for entry: Variant in news:
 			if entry is Dictionary:
+				# The news are written by the staff: they are shown as they come.
 				var item := make_label("%s · %s" % [str((entry as Dictionary).get("title", "")),
 						str((entry as Dictionary).get("body", ""))], &"DimLabel")
+				L10n.raw(item)
 				item.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 				_news.add_child(item)
 
 
-## The status text for [param status]: "En línea · Eld" (Online · Eld), "En mantenimiento hasta las 18:00"
-## (Under maintenance until 18:00)...
+## The status text for [param status] in the language in use: "Online · Eld", "Under maintenance until 18:00"...
 static func status_text(status: Dictionary) -> String:
 	if str(status.get("status", "")) == "maintenance":
 		var until: Variant = status.get("maintenance_at")
 		if until is float or until is int:
-			return L10n.t(TEXT_MAINTENANCE_UNTIL) % PlatformErrors.format_date(int(until)).get_slice(" ", 1)
-		return L10n.t(TEXT_MAINTENANCE)
+			return L10n.t("Under maintenance until %s") % PlatformErrors.format_date(int(until)).get_slice(" ", 1)
+		return L10n.t("Under maintenance")
 	var world_name: String = "Eld"  # l10n-ignore: the default name of the world
 	var worlds: Variant = status.get("worlds", [])
 	if worlds is Array and not (worlds as Array).is_empty() and (worlds as Array)[0] is Dictionary:
 		world_name = str(((worlds as Array)[0] as Dictionary).get("name", world_name))
-	return L10n.t(TEXT_ONLINE) % world_name
+	return L10n.t("Online · %s") % world_name
 
 
 func get_status_text() -> String:
 	return _status_label.text
 
 
-## Fills in the remembered email (and checks "Recordar correo" (Remember email)).
+# Writes the status line again in the language in use: "Checking the server…" until the status arrives.
+func _refresh_texts() -> void:
+	if _status == null:
+		_status_label.text = L10n.t("Checking the server…")
+	elif (_status as Dictionary).is_empty():
+		_status_label.text = L10n.t("No connection to the server")
+	else:
+		_status_label.text = status_text(_status as Dictionary)
+
+
+## Fills in the remembered email (and checks "Remember email").
 func set_remembered_email(email: String) -> void:
 	_email_edit.text = email
 	_remember_check.button_pressed = not email.is_empty()
@@ -202,7 +227,7 @@ func clear_password() -> void:
 	_refresh_state()
 
 
-## Emits [signal login_requested] if there is an email and password (what "Entrar" (Enter) and Enter do).
+## Emits [signal login_requested] if there is an email and password (what "Log in" and Enter do).
 ## Returns true if it emitted it.
 func try_login() -> bool:
 	if _busy or not _can_login():
@@ -243,7 +268,10 @@ func try_forgot() -> bool:
 ## The platform has received the recovery request: the usual message and back to the login.
 func show_forgot_sent() -> void:
 	close_forgot()
-	set_notice(L10n.t(TEXT_FORGOT_SENT), false)
+	set_notice("", false)
+	# Bound after set_notice, which unbinds: the message follows the language.
+	L10n.bind(_notice_label, "If an account exists, we have sent you a link")
+	_notice_label.visible = true
 
 
 func get_email_edit() -> LineEdit:

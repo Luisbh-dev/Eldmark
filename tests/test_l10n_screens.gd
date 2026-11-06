@@ -21,14 +21,13 @@ const SCREENS: Array[StringName] = [
 	&"settings_graphics", &"settings_audio", &"settings_camera", &"settings_interface",
 	&"settings_confirm",
 	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
+	&"title", &"title_checking", &"title_maintenance", &"title_offline", &"title_forgot", &"title_forgot_sent",
 ]
 
 ## Screens that have their Spanish snapshot but are not migrated yet: only the snapshot test runs on them. An
 ## increment adds its screens here in the commit that takes the snapshot, before touching the code, and moves
 ## them to [constant SCREENS] when it migrates them.
-const SNAPSHOT_ONLY: Array[StringName] = [
-	&"title", &"title_checking", &"title_maintenance", &"title_offline", &"title_forgot", &"title_forgot_sent",
-]
+const SNAPSHOT_ONLY: Array[StringName] = []
 
 ## Screens that cannot be open while the language changes (modal dialogs): they translate when they open, so
 ## the pseudo check opens them again after the switch. The reason goes next to each one.
@@ -37,6 +36,8 @@ const L10N_REFRESH_ON_OPEN: Dictionary = {
 }
 ## Option items that are shown as they are in every language (endonyms): pseudolocalization skips them.
 const ENDONYMS: Array[String] = ["Español"]
+## Texts that are the name of the game and are shown as they are in every language.
+const PROPER_NAMES: Array[String] = ["Eldmark"]
 
 var _nodes: Array[Node] = []
 var _settings: ClientSettings = null
@@ -209,7 +210,7 @@ func test_every_visible_text_goes_through_l10n_and_refreshes_in_pseudo() -> void
 		for line: String in L10nScreenProbe.texts_with_content(lines):
 			var kind: String = line.get_slice(L10nScreenProbe.SEPARATOR, 0)
 			var text: String = line.get_slice(L10nScreenProbe.SEPARATOR, 1)
-			if kind == "option_item" and ENDONYMS.has(text):
+			if (kind == "option_item" and ENDONYMS.has(text)) or (kind == "label" and PROPER_NAMES.has(text)):
 				continue
 			checked += 1
 			assert_true(text.begins_with(L10n.PSEUDO_OPEN) and text.ends_with(L10n.PSEUDO_CLOSE),
