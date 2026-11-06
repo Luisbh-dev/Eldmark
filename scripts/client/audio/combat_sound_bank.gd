@@ -46,6 +46,15 @@ const GROUPS: Dictionary = {
 	&"step_wood": ["step_wood", "step_wood", 5, -14.0, 0.05, 2.0],
 	&"hollow_hurt": ["hollow", "hollow_hurt", 4, -4.0, 0.06, 2.0],
 	&"hollow_death": ["hollow", "hollow_death", 2, -3.0, 0.05, 2.0],
+	# The fort gate under siege and the capture horns (ART-17): one timbre per realm, a single file each.
+	&"gate_hit_wood": ["gate", "gate_hit_wood", 4, -2.0, 0.06, 2.0],
+	&"gate_collapse": ["gate", "gate_collapse", 2, 0.0, 0.04, 1.5],
+	&"horn_fort_won_vardheim": ["alert", "horn_fort_won_vardheim", 1, -1.0, 0.0, 0.0],
+	&"horn_fort_won_solmarch": ["alert", "horn_fort_won_solmarch", 1, -1.0, 0.0, 0.0],
+	&"horn_fort_won_askarra": ["alert", "horn_fort_won_askarra", 1, -1.0, 0.0, 0.0],
+	&"horn_fort_lost_vardheim": ["alert", "horn_fort_lost_vardheim", 1, -1.0, 0.0, 0.0],
+	&"horn_fort_lost_solmarch": ["alert", "horn_fort_lost_solmarch", 1, -1.0, 0.0, 0.0],
+	&"horn_fort_lost_askarra": ["alert", "horn_fort_lost_askarra", 1, -1.0, 0.0, 0.0],
 }
 
 # Group -> {stream: AudioStreamRandomizer, volume_db: float}.

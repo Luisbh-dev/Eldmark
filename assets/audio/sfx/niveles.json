@@ -340,6 +340,28 @@
       "random_pitch": 1.0,
       "random_volume_offset_db": 0.0
     },
+    "gate_hit_wood": {
+      "directorio": "gate",
+      "archivos": [
+        "gate_hit_wood_01.ogg",
+        "gate_hit_wood_02.ogg",
+        "gate_hit_wood_03.ogg",
+        "gate_hit_wood_04.ogg"
+      ],
+      "volume_db": -2.0,
+      "random_pitch": 1.06,
+      "random_volume_offset_db": 2.0
+    },
+    "gate_collapse": {
+      "directorio": "gate",
+      "archivos": [
+        "gate_collapse_01.ogg",
+        "gate_collapse_02.ogg"
+      ],
+      "volume_db": 0.0,
+      "random_pitch": 1.04,
+      "random_volume_offset_db": 1.5
+    },
     "hollow_hurt": {
       "directorio": "hollow",
       "archivos": [
@@ -1276,6 +1298,72 @@
       "sonoridad_activa_db": -18.48,
       "limitado_por_techo": false,
       "volume_db": -1.0
+    },
+    "gate/gate_hit_wood_01": {
+      "duracion_s": 0.744,
+      "canales": 1,
+      "pico_s": 0.007,
+      "pico_dbfs": -6.4,
+      "pico_real_dbfs": -6.38,
+      "rms_activo_dbfs": -17.47,
+      "sonoridad_activa_db": -18.47,
+      "limitado_por_techo": false,
+      "volume_db": -2.0
+    },
+    "gate/gate_hit_wood_02": {
+      "duracion_s": 0.751,
+      "canales": 1,
+      "pico_s": 0.014,
+      "pico_dbfs": -6.32,
+      "pico_real_dbfs": -6.31,
+      "rms_activo_dbfs": -17.99,
+      "sonoridad_activa_db": -18.47,
+      "limitado_por_techo": false,
+      "volume_db": -2.0
+    },
+    "gate/gate_hit_wood_03": {
+      "duracion_s": 0.744,
+      "canales": 1,
+      "pico_s": 0.009,
+      "pico_dbfs": -5.32,
+      "pico_real_dbfs": -5.32,
+      "rms_activo_dbfs": -17.38,
+      "sonoridad_activa_db": -18.47,
+      "limitado_por_techo": false,
+      "volume_db": -2.0
+    },
+    "gate/gate_hit_wood_04": {
+      "duracion_s": 0.776,
+      "canales": 1,
+      "pico_s": 0.009,
+      "pico_dbfs": -6.05,
+      "pico_real_dbfs": -6.04,
+      "rms_activo_dbfs": -18.09,
+      "sonoridad_activa_db": -18.45,
+      "limitado_por_techo": false,
+      "volume_db": -2.0
+    },
+    "gate/gate_collapse_01": {
+      "duracion_s": 2.793,
+      "canales": 1,
+      "pico_s": 1.0,
+      "pico_dbfs": -2.99,
+      "pico_real_dbfs": -2.99,
+      "rms_activo_dbfs": -16.69,
+      "sonoridad_activa_db": -18.49,
+      "limitado_por_techo": false,
+      "volume_db": 0.0
+    },
+    "gate/gate_collapse_02": {
+      "duracion_s": 2.84,
+      "canales": 1,
+      "pico_s": 0.655,
+      "pico_dbfs": -6.21,
+      "pico_real_dbfs": -6.21,
+      "rms_activo_dbfs": -17.33,
+      "sonoridad_activa_db": -18.51,
+      "limitado_por_techo": false,
+      "volume_db": 0.0
     },
     "hollow/hollow_hurt_01": {
       "duracion_s": 0.357,
