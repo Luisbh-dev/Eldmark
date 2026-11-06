@@ -33,6 +33,8 @@ const GROUP_RUBBLE: NodePath = ^"Rubble"
 const DUST_COLOR: Color = Color(0.66, 0.56, 0.43)
 ## Minimum milliseconds between two hit sounds (the effects are not limited: the pool restarts the oldest).
 const HIT_SOUND_GAP_MS: int = 90
+## Beyond this distance (m) from the camera the splinters and dust are not launched (nobody would see them).
+const EFFECT_RANGE: float = 150.0
 ## Extent of the gate where hits land (m, local): half width and the height range.
 const HIT_HALF_WIDTH: float = 1.6
 const HIT_MIN_HEIGHT: float = 0.8
@@ -128,7 +130,7 @@ func play_hit(net_id: int) -> void:
 	var normal: Vector3 = _side_normal(gate)
 	var local: Vector3 = Vector3(0.0, _rng.randf_range(HIT_MIN_HEIGHT, HIT_MAX_HEIGHT), _rng.randf_range(-HIT_HALF_WIDTH, HIT_HALF_WIDTH))
 	var point: Vector3 = _world(gate, local) + normal * 0.12
-	if _splinters != null:
+	if _splinters != null and _is_near_camera(point):
 		_splinters.spawn(point, normal, Vector3.ZERO)
 	_count(&"hit")
 	var now: int = Time.get_ticks_msec()
@@ -219,6 +221,12 @@ func _side_normal(gate: FortGate) -> Vector3:
 		if (camera.global_position - gate.global_position).dot(outward) < 0.0:
 			return -outward
 	return outward
+
+
+# true if [param point] is within [constant EFFECT_RANGE] of the camera (or there is no camera to compare with).
+func _is_near_camera(point: Vector3) -> bool:
+	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
+	return camera == null or camera.global_position.distance_to(point) <= EFFECT_RANGE
 
 
 func _world(gate: FortGate, local: Vector3) -> Vector3:
