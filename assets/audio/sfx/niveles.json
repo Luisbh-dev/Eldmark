@@ -286,6 +286,37 @@
       "random_pitch": 1.03,
       "random_volume_offset_db": 1.0
     },
+    "xp_gain": {
+      "directorio": "ui",
+      "archivos": [
+        "xp_gain_01.ogg",
+        "xp_gain_02.ogg",
+        "xp_gain_03.ogg"
+      ],
+      "volume_db": -13.0,
+      "random_pitch": 1.03,
+      "random_volume_offset_db": 1.0
+    },
+    "kill_confirm": {
+      "directorio": "ui",
+      "archivos": [
+        "kill_confirm_01.ogg",
+        "kill_confirm_02.ogg"
+      ],
+      "volume_db": -8.0,
+      "random_pitch": 1.03,
+      "random_volume_offset_db": 1.0
+    },
+    "level_up": {
+      "directorio": "ui",
+      "archivos": [
+        "level_up_01.ogg",
+        "level_up_02.ogg"
+      ],
+      "volume_db": -8.0,
+      "random_pitch": 1.02,
+      "random_volume_offset_db": 1.0
+    },
     "horn_fort_won_vardheim": {
       "directorio": "alert",
       "archivos": [
@@ -1210,6 +1241,83 @@
       "sonoridad_activa_db": -18.47,
       "limitado_por_techo": false,
       "volume_db": -9.0
+    },
+    "ui/xp_gain_01": {
+      "duracion_s": 0.523,
+      "canales": 1,
+      "pico_s": 0.005,
+      "pico_dbfs": -6.05,
+      "pico_real_dbfs": -6.0,
+      "rms_activo_dbfs": -21.71,
+      "sonoridad_activa_db": -18.54,
+      "limitado_por_techo": false,
+      "volume_db": -13.0
+    },
+    "ui/xp_gain_02": {
+      "duracion_s": 0.523,
+      "canales": 1,
+      "pico_s": 0.005,
+      "pico_dbfs": -5.76,
+      "pico_real_dbfs": -5.71,
+      "rms_activo_dbfs": -21.87,
+      "sonoridad_activa_db": -18.5,
+      "limitado_por_techo": false,
+      "volume_db": -13.0
+    },
+    "ui/xp_gain_03": {
+      "duracion_s": 0.53,
+      "canales": 1,
+      "pico_s": 0.005,
+      "pico_dbfs": -7.15,
+      "pico_real_dbfs": -6.98,
+      "rms_activo_dbfs": -21.92,
+      "sonoridad_activa_db": -18.49,
+      "limitado_por_techo": false,
+      "volume_db": -13.0
+    },
+    "ui/kill_confirm_01": {
+      "duracion_s": 0.295,
+      "canales": 1,
+      "pico_s": 0.006,
+      "pico_dbfs": -5.39,
+      "pico_real_dbfs": -5.36,
+      "rms_activo_dbfs": -18.06,
+      "sonoridad_activa_db": -18.46,
+      "limitado_por_techo": false,
+      "volume_db": -8.0
+    },
+    "ui/kill_confirm_02": {
+      "duracion_s": 0.27,
+      "canales": 1,
+      "pico_s": 0.006,
+      "pico_dbfs": -5.47,
+      "pico_real_dbfs": -5.42,
+      "rms_activo_dbfs": -17.74,
+      "sonoridad_activa_db": -18.46,
+      "limitado_por_techo": false,
+      "volume_db": -8.0
+    },
+    "ui/level_up_01": {
+      "duracion_s": 1.351,
+      "canales": 2,
+      "pico_s": 0.116,
+      "pico_dbfs": -3.78,
+      "pico_real_dbfs": -3.69,
+      "rms_activo_dbfs": -19.95,
+      "sonoridad_activa_db": -18.47,
+      "limitado_por_techo": false,
+      "volume_db": -8.0
+    },
+    "ui/level_up_02": {
+      "duracion_s": 1.351,
+      "canales": 2,
+      "pico_s": 0.337,
+      "pico_dbfs": -5.2,
+      "pico_real_dbfs": -5.19,
+      "rms_activo_dbfs": -20.31,
+      "sonoridad_activa_db": -18.47,
+      "limitado_por_techo": false,
+      "volume_db": -8.0
     },
     "alert/horn_fort_won_vardheim_01": {
       "duracion_s": 2.258,

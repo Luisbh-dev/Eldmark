@@ -46,6 +46,10 @@ const GROUPS: Dictionary = {
 	&"step_wood": ["step_wood", "step_wood", 5, -14.0, 0.05, 2.0],
 	&"hollow_hurt": ["hollow", "hollow_hurt", 4, -4.0, 0.06, 2.0],
 	&"hollow_death": ["hollow", "hollow_death", 2, -3.0, 0.05, 2.0],
+	# Progress feedback (UI-71): flat interface sounds, not positional (they play through AudioDirector.play_ui).
+	&"xp_gain": ["ui", "xp_gain", 3, -13.0, 0.03, 1.0],
+	&"kill_confirm": ["ui", "kill_confirm", 2, -8.0, 0.03, 1.0],
+	&"level_up": ["ui", "level_up", 2, -8.0, 0.02, 1.0],
 }
 
 # Group -> {stream: AudioStreamRandomizer, volume_db: float}.

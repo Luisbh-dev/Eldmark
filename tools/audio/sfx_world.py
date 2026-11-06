@@ -6,7 +6,8 @@ the echo of an outdoor bounce instead of a room; the interface keeps its short r
     step_dirt/    footsteps on dirt: 8 variations, the heel lands in the first 5 ms
     step_stone/   footsteps on stone: a click and 2 to 6 kHz scrape plus a dull 80 to 150 Hz thud (8)
     potion/       drinking a potion: 40 ms cork, three gulps and a flash at the end
-    ui/           click and confirmation (plucked string, wood and small bell; keeps the D-A motif)
+    ui/           click and confirmation (plucked string, wood and small bell; keeps the D-A motif), and the
+                  progress ones: XP tick (3), takedown confirmation (2) and level up (2)
     alert/        horns for a fort won and lost, with one timbre per realm (6)
     hollow/       voices of the Hollow: wounds (4) and death (2)
 
@@ -208,6 +209,61 @@ def ui_confirm(rng, v):
     place(y, _small_bell(sec(0.6), 1760.0, rng), 0.11, 0.17)
     y = np.concatenate([taper(y, 0.15), np.zeros(sec(0.3))])
     return reverb_stereo(y, rng, rt60=0.5, wet=0.14, damp=0.4, predelay=0.006)
+
+
+# ---------------------------------------------------------------------------
+# Progress (UI-71): XP gain, own kill confirmation and level up. Same D-A motif as the confirmation chime.
+# ---------------------------------------------------------------------------
+
+@sound("ui", "xp_gain", 3, mix_db=-13.0, dur=(0.1, 0.9), pitch=1.03, vol_db=1.0, dry=False)
+def xp_gain(rng, v):
+    """A light two-note tick, A then its fifth, on a small copper bell: it rises with each of the three variations so
+    that gains that come one after the other do not sound like the same sample."""
+    n = sec(0.6)
+    y = np.zeros(n)
+    base = (1760.0, 1864.7, 1975.5)[v] * _jit(rng, 1.0, 0.004)
+    tick = pk(modal(ms(40), [3100.0, 4700.0], [0.012, 0.008], [1.0, 0.5], rng))
+    place(y, tick, 0.0, 0.30)
+    place(y, _small_bell(n, base, rng), 0.0, 0.85)
+    place(y, _small_bell(n, base * 1.5, rng), 0.085, 0.60)
+    y = lp(y, 11000, 1)
+    return reverb(taper(y, 0.1), rng, rt60=0.22, wet=0.07, damp=0.4)
+
+
+@sound("ui", "kill_confirm", 2, mix_db=-8.0, dur=(0.15, 0.8), grainy=True, pitch=1.03, vol_db=1.0, dry=False)
+def kill_confirm(rng, v):
+    """The takedown: a short firm blow (a falling sine and a dry click) and a bright metal ring over it, firmer than the
+    XP tick and lower than the level up."""
+    n = sec(0.5)
+    y = np.zeros(n)
+    f_body = (190.0, 140.0)[v]
+    body = pk(sine_sweep(ms(140), f_body * _jit(rng, 1.0, 0.03), f_body * 0.46, 0.02) * edecay(ms(140), 0.05, 0.0006))
+    click = pk(hp(noise(ms(30), rng), 2200, 2) * edecay(ms(30), 0.002, 0.00005))
+    modes = ((1180.0, 2290.0, 3730.0, 5400.0), (1560.0, 2980.0, 4650.0, 6300.0))[v]
+    ring = pk(modal(n, list(modes), [0.34, 0.22, 0.14, 0.08], [1.0, 0.6, 0.38, 0.2], rng))
+    place(y, body, 0.0, 0.9)
+    place(y, click, 0.0, 0.55)
+    place(y, ring, 0.004, 0.55)
+    y = lp(y, 10500, 1)
+    return reverb(taper(y, 0.1), rng, rt60=0.25, wet=0.06, damp=0.4)
+
+
+@sound("ui", "level_up", 2, mix_db=-8.0, dur=(0.6, 2.4), stereo=True, pitch=1.02, vol_db=1.0, dry=False)
+def level_up(rng, v):
+    """A rising arpeggio of plucked strings (D, A, D, F#) over a swelling shimmer of the small bell, with
+    the room of the interface. The second variation is a whole tone higher (E major)."""
+    n = sec(1.7)
+    y = np.zeros(n)
+    notes = ((587.3, 880.0, 1174.7, 1480.0), (659.3, 987.8, 1318.5, 1661.2))[v]
+    for k, f in enumerate(notes):
+        place(y, _pluck(n, f * _jit(rng, 1.0, 0.002), rng, 1.1, 0.9), 0.0 + 0.11 * k, 0.75 + 0.07 * k)
+    place(y, _small_bell(sec(0.9), notes[-1] * 2.0, rng), 0.36, 0.22)
+    sn = sec(1.0)
+    ts = tvec(sn)
+    shim = (np.sin(2 * np.pi * 2349.3 * ts) + 0.5 * np.sin(2 * np.pi * 3520.0 * ts + 0.4)) * bump(sn, 1.4, 2.2)
+    place(y, shim, 0.40, 0.045)
+    y = np.concatenate([taper(y, 0.2), np.zeros(sec(0.3))])
+    return reverb_stereo(y, rng, rt60=0.6, wet=0.16, damp=0.4, predelay=0.006)
 
 
 # ---------------------------------------------------------------------------
