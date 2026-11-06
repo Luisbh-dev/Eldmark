@@ -4,14 +4,15 @@ extends Node3D
 ## interface. It sits at the center and radius [FortressView] gives ([method FortressView.get_circle_center] and
 ## [method FortressView.get_circle_radius]); a band along the edge fills clockwise with the color of the realm that is capturing
 ## according to the progress fraction ([method FortressView.get_progress_fraction_now]) and the disc inside fills from the center
-## out. With the capture contested it blinks; outside the VULNERABLE and CAPTURING phases it is hidden (it fades in and out).
+## out. With the capture contested (also while the fort is only vulnerable) it blinks; outside the VULNERABLE and CAPTURING phases
+## it is hidden: it fades out with the values it had (a completed capture fades out full, in the new owner's color).
 ## [br][br]
 ## The drawing is a flat plane with the shader [code]vfx_capture_ring.gdshader[/code], driven by uniforms, so the state it shows is
-## exactly [member get_fill] and the rest of the getters. It belongs to the group [constant LIGHT_GROUP] (self-lit effects).
+## exactly [member get_fill] and the rest of the getters. It is NOT in the [code]light_effects[/code] group on purpose: it is game
+## information (who is capturing and whether it is contested), so the option that turns the light effects off must not hide it.
 
-const RING_SHADER: Shader = preload("res://scenes/vfx/shaders/vfx_capture_ring.gdshader")
-## Group of the self-lit effects (they are switched together by the quality options).
-const LIGHT_GROUP: StringName = &"light_effects"
+## Material of the ring (a copy per ring: its state is driven by uniforms).
+const RING_MATERIAL: ShaderMaterial = preload("res://scenes/vfx/materials/capture_ring.tres")
 ## How high above the circle marker the plane floats (m), and the margin around the circle (m).
 const LIFT: float = 0.07
 const MARGIN: float = 0.7
@@ -37,7 +38,6 @@ func _init() -> void:
 
 func _ready() -> void:
 	_ensure_mesh()
-	add_to_group(LIGHT_GROUP)
 	set_process(true)
 
 
@@ -77,10 +77,22 @@ func apply_state(state: FortressState, progress_fraction: float, immediate: bool
 	if state == null:
 		_wanted = false
 		return
+	var was_wanted: bool = _wanted
 	_wanted = is_active_phase(state.phase)
-	_fill = fill_for(state, progress_fraction)
-	_contested = state.contested and state.phase == FortressState.Phase.CAPTURING
-	_color = color_for(state)
+	if _wanted:
+		_fill = fill_for(state, progress_fraction)
+		_contested = state.contested
+		_color = color_for(state)
+	elif immediate:
+		_fill = 0.0
+		_contested = false
+		_color = color_for(state)
+	elif was_wanted and state.owner != RealmCatalog.NEUTRAL_CODE and state.phase == FortressState.Phase.CONSOLIDATING:
+		# The capture just completed: the ring fades out full and in the new owner's color (the state no longer names a
+		# capturing realm and its progress is back to 0). Whatever else ends it fades with the last values it had.
+		_fill = 1.0
+		_color = UIPalette.faction_color_of_code(state.owner)
+		_contested = false
 	if immediate:
 		_alpha = 1.0 if _wanted else 0.0
 	_push()
@@ -132,8 +144,7 @@ func _process(delta: float) -> void:
 func _ensure_mesh() -> void:
 	if _mesh != null:
 		return
-	_material = ShaderMaterial.new()
-	_material.shader = RING_SHADER
+	_material = RING_MATERIAL.duplicate() as ShaderMaterial
 	_mesh = MeshInstance3D.new()
 	_mesh.name = "Disc"
 	_mesh.material_override = _material

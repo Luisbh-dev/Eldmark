@@ -68,6 +68,8 @@ class Fortress extends RefCounted:
 	var node: Node3D = null
 	var gate: FortGate = null
 	var banners: Array[MeshInstance3D] = []
+	# Server tick of the change that produced [member displayed] (-1 until one is shown).
+	var displayed_tick: int = -1
 	## On-screen state (the one in force at the last draw tick) and the version of the history that
 	## gave it; null until the first one is shown.
 	var displayed: FortressState = null
@@ -176,6 +178,7 @@ func advance(render_tick: float) -> void:
 			continue
 		var previous: FortressState = fortress.displayed
 		fortress.displayed = state
+		fortress.displayed_tick = fortress.timeline.change_tick_at(floori(render_tick))
 		_apply_to_scene(fortress, state)
 		state_changed.emit(fortress.net_id, state, previous)
 
@@ -344,6 +347,13 @@ func get_banner_color(net_id: int) -> Color:
 func has_banner_color(net_id: int) -> bool:
 	var fortress: Fortress = _fortresses.get(net_id)
 	return fortress != null and fortress.has_banner_color
+
+
+## Server tick of the change that produced the displayed state of [param net_id] (-1 if none is shown yet). With a draw tick that
+## goes back, the same change can be shown again: this tick tells a new change from a repeated one.
+func get_displayed_tick(net_id: int) -> int:
+	var fortress: Fortress = _fortresses.get(net_id)
+	return fortress.displayed_tick if fortress != null else -1
 
 
 ## Linked banner meshes of the fortress.

@@ -19,7 +19,10 @@ extends RefCounted
 ## capture starts and after the fort changes owner.
 ## [br][br]
 ## With [code]--video[/code] no still is saved: the engine records the video (see [code]run.py captura[/code]) and the script switches between
-## the cameras by what is happening (gate while it holds, courtyard during the capture, keep when the banners move).
+## the cameras by what is happening: the gate while it holds, then (with no reset: the captain dies after the gate has fallen and the bots
+## come in through the broken gate) the courtyard during the whole capture, contested stretch included, and the keep for a few seconds when
+## the fort changes owner. Each still also records the frame's draw calls (the cost of the effects in a real online client) in the
+## capture's [code]draw_calls[/code] field of meta.json.
 
 ## Where the character waits (far enough from the gate not to be shot at) and what the cameras look at.
 const WAIT_SPOT: Vector2 = Vector2(-44.0, -10.0)
@@ -35,7 +38,11 @@ const CAMERAS: Dictionary = {
 const GATE_WAIT_S: float = 240.0
 const CAPTURE_WAIT_S: float = 150.0
 const AFTER_CAPTURE_S: float = 9.0
+## Capture speed factor: the stills hurry it up, the video runs it at the real speed so the ring is seen filling.
 const CAPTURE_SPEED: int = 2
+const VIDEO_CAPTURE_SPEED: int = 1
+## Seconds the video stays on the keep after the fort changes owner before it goes back to the courtyard.
+const KEEP_CUT_S: float = 3.2
 ## Bands of the gate's health for the strip, in the order they happen.
 const GATE_STEPS: Array[String] = ["100", "066", "033", "000"]
 ## Seconds after the capture starts and after the owner changes at which the banners are shot.
@@ -53,6 +60,7 @@ var _hits: int = 0
 var _last_health: int = -1
 var _last_shot_ms: int = 0
 var _last_trace_ms: int = 0
+var _max_draw_calls: int = 0
 var _rings: Dictionary = {"vacio": 0, "llenando": 0, "disputado": 0}
 
 
@@ -78,6 +86,7 @@ func run(drv: Variant) -> void:
 	_use_camera("")
 	d.release_all()
 	d.set_hud_visible(true)
+	d.note("captura: draw calls máximos en un fotograma de las capturas fijas: %d" % _max_draw_calls)
 
 
 # --- Cameras ----------------------------------------------------------------------------------
@@ -112,6 +121,7 @@ func _still(camera_name: String, rel: String, desc: String) -> void:
 	_use_camera(camera_name)
 	await d.frames(4)
 	await d.shot(rel, desc, "cámara fija «%s», sin interfaz" % camera_name)
+	_record_draw_calls()
 
 
 # A shot with the game camera and the interface on (what a player sees), for the Spanish and English comparisons.
@@ -122,7 +132,17 @@ func _still_hud(rel: String, desc: String) -> void:
 	d.set_hud_visible(true)
 	await d.frames(5)
 	await d.shot(rel, desc, "cámara del juego, con interfaz")
+	_record_draw_calls()
 	d.set_hud_visible(false)
+
+
+# Stores the draw calls of the frame just shot in the last record of the driver (ART-17: fewer than 2000 in a real online client).
+func _record_draw_calls() -> void:
+	if d.records.is_empty():
+		return
+	var calls: int = int(Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME))
+	d.records[d.records.size() - 1]["draw_calls"] = calls
+	_max_draw_calls = maxi(_max_draw_calls, calls)
 
 
 # Steps into the capture circle (the client is of the opposite realm to the bots that capture) until the capture is contested,
@@ -207,13 +227,15 @@ func _watch_gate() -> void:
 # The fort is reset (the gate comes back whole), the captain is killed so that the circle is active and the capture is
 # watched until the fort changes owner.
 func _courtyard() -> void:
-	d.cmd(NetProtocol.DEBUG_FORT_RESET)
-	await d.wait_healing(1.6)
-	await _still("puerta", "captura/puerta_reparada.png", "la puerta repuesta tras el reinicio del fuerte")
+	if not _video:
+		d.cmd(NetProtocol.DEBUG_FORT_RESET)
+		await d.wait_healing(1.6)
+		await _still("puerta", "captura/puerta_reparada.png", "la puerta repuesta tras el reinicio del fuerte")
 	await d.tp(YARD_SPOT.x, YARD_SPOT.y, d.yaw_to(YARD_SPOT.x, YARD_SPOT.y, -8.5, 0.0), 4.0, NAN, 0.8)
 	if _video:
+		# No reset in the video: the gate stays broken and the bots walk in through it to take the circle.
 		_use_camera("patio")
-	d.cmd(NetProtocol.DEBUG_FORT_CAPTURE_SPEED, PackedByteArray([CAPTURE_SPEED]))
+	d.cmd(NetProtocol.DEBUG_FORT_CAPTURE_SPEED, PackedByteArray([VIDEO_CAPTURE_SPEED if _video else CAPTURE_SPEED]))
 	d.cmd(NetProtocol.DEBUG_FORT_KILL_CAPTAIN)
 	var start_owner: int = _state().owner if _state() != null else 0
 	var end: int = Time.get_ticks_msec() + int(CAPTURE_WAIT_S * 1000.0)
@@ -241,8 +263,6 @@ func _courtyard() -> void:
 			await _still("patio", "captura/anillo_vacio.png", "círculo de captura recién activo, todavía vacío")
 		if state.phase == FortressState.Phase.CAPTURING and capture_at == 0:
 			capture_at = now
-			if _video:
-				_use_camera("torre")
 		if state.phase == FortressState.Phase.CAPTURING and progress >= next_fill:
 			_rings["llenando"] += 1
 			next_fill += 0.26
@@ -279,8 +299,8 @@ func _courtyard() -> void:
 			if since >= 1.2 and not hud_captured_done:
 				hud_captured_done = true
 				await _still_hud("captura/hud_capturado.png", "interfaz justo tras la captura (aviso y panel)")
-			if _video and since > 4.0:
-				_use_camera("puerta")
+			if _video and since > KEEP_CUT_S:
+				_use_camera("patio")
 			if since >= AFTER_CAPTURE_S:
 				return
 		await d.step()

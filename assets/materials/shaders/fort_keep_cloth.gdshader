@@ -9,6 +9,8 @@
 //                     the tip (pennant) or from the bottom (hanging)
 //   contest_color     attacker color
 //   wind_strength     0 = still cloth; 1 = normal wind
+//   lowering          0..1: the hangings (the ones whose progress_axis runs downwards) slide down
+//                     LOWER_METRES while a capture is under way. The pennant on the roof does not move.
 //
 // The vertex color carries the wind: alpha is the weight (0 where the cloth is fastened, 1 at the
 // free tip) and RGB the encoded sway direction (0..1 -> -1..1, in model space).
@@ -25,12 +27,15 @@ uniform vec2 progress_axis = vec2(1.0, 0.0);
 uniform float wind_amplitude : hint_range(0.0, 1.0) = 0.35;
 uniform float wind_speed : hint_range(0.0, 6.0) = 1.7;
 uniform float roughness : hint_range(0.0, 1.0) = 0.95;
+// Metres the hangings slide down at lowering = 1 (the client's capture presentation drives it).
+const float LOWER_METRES = 2.0;
 
 instance uniform vec4 faction_color : source_color = vec4(0.741, 0.714, 0.651, 1.0);
 instance uniform vec4 contest_color : source_color = vec4(0.741, 0.714, 0.651, 1.0);
 instance uniform float emblem_index = -1.0;
 instance uniform float capture_progress = 0.0;
 instance uniform float wind_strength = 1.0;
+instance uniform float lowering = 0.0;
 
 void vertex() {
 	float w = COLOR.a * wind_strength;
@@ -43,6 +48,8 @@ void vertex() {
 	dir = length(dir) > 0.1 ? normalize(dir) : NORMAL;
 	VERTEX += dir * wave * w * wind_amplitude;
 	VERTEX.y -= 0.08 * w * wind_amplitude * (0.5 + 0.5 * sin(phase * 1.3));
+	// Only the hangings (progress_axis downwards) go down; the pennant stays on the roof.
+	VERTEX.y -= LOWER_METRES * clamp(lowering, 0.0, 1.0) * step(0.5, progress_axis.y);
 }
 
 void fragment() {

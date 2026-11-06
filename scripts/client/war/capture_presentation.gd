@@ -5,7 +5,7 @@ extends Node
 ## [br]- the [GateDamageView]: the gate goes through three damage states, throws splinters and dust at each hit and falls;
 ## [br]- the [CaptureRing] on the ground at the capture circle: it fills with the capturing realm's color, blinks if contested
 ## and is hidden outside the VULNERABLE and CAPTURING phases;
-## [br]- the [b]banners[/b]: they go down when the capture starts and come back up with the new color (the one
+## [br]- the [b]banners[/b] (their cloth only): they go down when the capture starts and come back up with the new color (the one
 ## [FortressView] paints at the change of owner) when it ends, with an ease in and out;
 ## [br]- the [b]horn[/b] ([method horn_group]): exactly one per client at each change of owner, with no position, through
 ## the [AudioDirector]. The realm that captures hears its [code]horn_fort_won[/code], the one that loses hears its
@@ -17,9 +17,16 @@ extends Node
 
 ## User argument that disables the presentation (the quality bench's "before" captures).
 const DISABLE_ARG: String = "--no-capture-presentation"
-## Seconds the banners take to go down or up, and the fraction of their own height they go down by.
+## Seconds the banners take to go down or up, the travel (m) of a mast's cloth and the least height (m) its lower edge keeps above
+## the foot of the mast.
 const BANNER_SECONDS: float = 1.1
-const BANNER_DROP: float = 0.55
+const BANNER_TRAVEL: float = 2.0
+const GROUND_CLEARANCE: float = 0.3
+## Name of the nodes that are cloth (the masts' wood is named differently and does not move).
+const CLOTH_NODE: StringName = &"Estandarte"
+## Instance parameter of the keep's cloth shader that slides its hangings, and the property that reads it.
+const LOWERING_PARAMETER: StringName = &"lowering"
+const LOWERING_PROPERTY: String = "instance_shader_parameters/lowering"
 ## Priority bonus (m) so that the horn never loses its voice.
 const HORN_PRIORITY: float = 1000.0
 
@@ -31,6 +38,8 @@ var _own_realm: int = NetProtocol.Realm.NONE
 var _gate_damage: GateDamageView = null
 var _rings: Dictionary[int, CaptureRing] = {}
 var _horns: int = 0
+# Per fort: server tick of the last change of owner that got its horn.
+var _horn_tick: Dictionary[int, int] = {}
 # Banners: current lowering (0 up, 1 down) and where it is heading, per fortress.
 var _lowering: Dictionary[int, float] = {}
 var _lowering_target: Dictionary[int, float] = {}
@@ -144,7 +153,12 @@ func _on_state_changed(net_id: int, state: FortressState, previous: FortressStat
 	else:
 		_lowering_target[net_id] = 0.0
 	if state.owner != previous.owner:
-		_play_horn(horn_group(_own_realm, previous.owner, state.owner))
+		# A draw tick that jumps back across a change of owner shows the old state again and then the new one again: only a
+		# change newer than the last one that sounded gets its horn.
+		var change_tick: int = _view.get_displayed_tick(net_id)
+		if change_tick > _horn_tick.get(net_id, -1) or change_tick < 0:
+			_horn_tick[net_id] = maxi(change_tick, _horn_tick.get(net_id, -1))
+			_play_horn(horn_group(_own_realm, previous.owner, state.owner))
 
 
 func _play_horn(group: StringName) -> void:
@@ -168,26 +182,44 @@ func _advance_banners(delta: float) -> void:
 		_apply_lowering(net_id)
 
 
-# Puts the banners of a fort at the lowering it has now (eased), remembering where each one hangs when it is up.
+# Puts the banners of a fort at the lowering it has now (eased). Only the cloths move: the wooden masts (they also carry the
+# faction color, so the fort view links them) and the pennant on the keep's roof stay where they are. The keep's cloth is a
+# single mesh with the hangings and the pennant, so its shader slides the hangings (instance parameter [code]lowering[/code]);
+# the cloth of a mast is a mesh of its own and moves as a node, a fixed travel capped so its lower edge stays above the ground.
 func _apply_lowering(net_id: int) -> void:
 	if not is_instance_valid(_view):
 		return
 	var amount: float = smoothstep(0.0, 1.0, _lowering.get(net_id, 0.0))
-	for mesh: MeshInstance3D in _view.get_banners(net_id):
-		if not is_instance_valid(mesh):
+	for mesh: MeshInstance3D in cloths_in(_view.get_banners(net_id)):
+		if mesh.get(LOWERING_PROPERTY) != null:
+			mesh.set_instance_shader_parameter(LOWERING_PARAMETER, amount)
 			continue
 		var key: int = mesh.get_instance_id()
 		if not _banner_base.has(key):
 			_banner_base[key] = mesh.position
-			_banner_drop[key] = _drop_of(mesh)
+			_banner_drop[key] = drop_for(mesh)
 		mesh.position = _banner_base[key] + _banner_drop[key] * amount
 
 
-# Local vector that takes a banner mesh down by a fraction of its own height (straight down in the world).
-func _drop_of(mesh: MeshInstance3D) -> Vector3:
-	var height: float = (mesh.global_transform * mesh.get_aabb()).size.y if mesh.is_inside_tree() else mesh.get_aabb().size.y
-	var world_drop := Vector3(0.0, -height * BANNER_DROP, 0.0)
+## The meshes of [param meshes] that are cloth. The fort view links every banner mesh that carries the faction color, and a mast's
+## wooden material declares it too, so the masts are filtered out by name here.
+static func cloths_in(meshes: Array[MeshInstance3D]) -> Array[MeshInstance3D]:
+	var cloths: Array[MeshInstance3D] = []
+	for mesh: MeshInstance3D in meshes:
+		if is_instance_valid(mesh) and mesh.name == CLOTH_NODE:
+			cloths.append(mesh)
+	return cloths
+
+
+## Local vector that takes the cloth mesh [param mesh] down: [constant BANNER_TRAVEL] metres, capped so that its lower edge ends
+## [constant GROUND_CLEARANCE] above the base of what it hangs from (the parent's origin, the foot of the mast).
+static func drop_for(mesh: MeshInstance3D) -> Vector3:
+	var inside: bool = mesh.is_inside_tree()
+	var box: AABB = (mesh.global_transform * mesh.get_aabb()) if inside else mesh.get_aabb()
 	var parent: Node3D = mesh.get_parent() as Node3D
+	var floor_y: float = parent.global_position.y if parent != null and parent.is_inside_tree() else 0.0
+	var travel: float = clampf(box.position.y - floor_y - GROUND_CLEARANCE, 0.0, BANNER_TRAVEL)
+	var world_drop := Vector3(0.0, -travel, 0.0)
 	if parent != null and parent.is_inside_tree():
 		return parent.global_transform.basis.inverse() * world_drop
 	return world_drop

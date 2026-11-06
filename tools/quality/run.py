@@ -51,6 +51,8 @@ sys.path.insert(0, str(HERE))
 import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí, y se cargan al usarlos)
 
 AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
+# What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
+TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
@@ -444,6 +446,24 @@ def area_video(ctx):
     (video / "video.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+# captura video: seconds cut off the start and the end of the recording.
+CAPTURA_HEAD_S = 4.5
+CAPTURA_TAIL_S = 1.5
+
+
+def media_seconds(path):
+    """Duration of a media file in seconds (ffprobe), or None if it cannot be read."""
+    probe = shutil.which("ffprobe")
+    if not probe:
+        return None
+    done = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                          capture_output=True, text=True, check=False)
+    try:
+        return float(done.stdout.strip())
+    except ValueError:
+        return None
+
+
 def area_captura(ctx):
     """ART-17: a siege by bots seen from outside the gate and from the courtyard (sc_captura.gd): stills and a video with sound."""
     bots = swarms(ctx, ctx.bots(8))
@@ -460,7 +480,13 @@ def area_captura(ctx):
             driver(ctx, "sc_captura.gd", "captura_video", realm="solmarch", name="Testigo", resolution=ctx.args.movie_resolution,
                         godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], extra=["--video", *before], timeout=3600)
         if avi.exists() and ctx.args.mp4 and shutil.which("ffmpeg"):
-            subprocess.run([shutil.which("ffmpeg"), "-y", "-loglevel", "error", "-ss", "1.5", "-i", str(avi), "-c:v", "libx264",
+            # Cut the first seconds (the game camera with the interface while the scenario takes its cameras) and the last ones
+            # (the menu the client falls back to when it quits).
+            trim = ["-ss", str(CAPTURA_HEAD_S)]
+            length = media_seconds(avi)
+            if length is not None and length > CAPTURA_HEAD_S + CAPTURA_TAIL_S + 5:
+                trim += ["-t", "%.2f" % (length - CAPTURA_HEAD_S - CAPTURA_TAIL_S)]
+            subprocess.run([shutil.which("ffmpeg"), "-y", "-loglevel", "error", *trim, "-i", str(avi), "-c:v", "libx264",
                             "-crf", str(ctx.args.crf), "-pix_fmt", "yuv420p", "-c:a", "aac", str(video / "captura.mp4")], check=False)
         elif not avi.exists():
             _FAILED.append("captura_video")
@@ -559,7 +585,7 @@ def main(argv):
     ctx.bots = lambda default: default if args.bots is None else args.bots
     if not (ROOT / "override.cfg").exists():
         print("[banco] aviso: no hay override.cfg en la raíz del proyecto; las ventanas se abrirán en la pantalla principal.")
-    areas = AREAS[:6] if args.area == "todo" else (args.area,)
+    areas = TODO_AREAS if args.area == "todo" else (args.area,)
     try:
         for area in areas:
             print("\n[banco] === %s ===" % area)

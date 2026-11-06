@@ -5,8 +5,8 @@ extends Node
 ## changes owner or the gate is repaired. Everything comes from the replicated state ([signal FortressView.state_changed]) and
 ## is visual only: the collision and the gate scene ([FortGate], shared with the server) are not touched.
 ## [br][br]
-## [b]States[/b] ([enum Stage], from [method stage_for]): [code]WHOLE[/code] above [constant SPLINTERED_BELOW] of the health,
-## [code]SPLINTERED[/code] from there down to [constant SHATTERED_BELOW] (raw wood patches, shards and cracks),
+## [b]States[/b] ([enum Stage], from [method stage_for]): [code]WHOLE[/code] strictly above [constant SPLINTERED_BELOW] of the health,
+## [code]SPLINTERED[/code] from there down to [constant SHATTERED_BELOW] (included) (raw wood patches, shards and cracks),
 ## [code]SHATTERED[/code] below that (holes through the planks and hanging boards) and [code]FALLEN[/code] at 0 (the leaves hang
 ## open and planks and beams lie on the ground).
 ## [br][br]
@@ -19,7 +19,7 @@ extends Node
 
 enum Stage { WHOLE, SPLINTERED, SHATTERED, FALLEN }
 
-## Fractions of the health under which the gate is splintered and shattered.
+## Fractions of the health: the gate is splintered at or below the first and shattered strictly below the second.
 const SPLINTERED_BELOW: float = 0.66
 const SHATTERED_BELOW: float = 0.33
 ## Node of the gate under which the damage scene is instanced, and the damage scene's groups of meshes.
@@ -65,7 +65,7 @@ func _ready() -> void:
 	_ensure_pools()
 
 
-## Stage of a gate with [param health] of [param max_health]: whole above 66 %, splintered up to 33 %, shattered above 0 and
+## Stage of a gate with [param health] of [param max_health]: whole above 66 %, splintered from 66 % down to 33 % (both included), shattered below 33 % down to just above 0 and
 ## fallen at 0 (or with no maximum known).
 static func stage_for(health: int, max_health: int) -> int:
 	if max_health <= 0 or health <= 0:
@@ -73,7 +73,7 @@ static func stage_for(health: int, max_health: int) -> int:
 	var fraction: float = float(health) / float(max_health)
 	if fraction > SPLINTERED_BELOW:
 		return Stage.WHOLE
-	if fraction > SHATTERED_BELOW:
+	if fraction >= SHATTERED_BELOW:
 		return Stage.SPLINTERED
 	return Stage.SHATTERED
 
@@ -145,11 +145,13 @@ func play_collapse(net_id: int) -> void:
 	if gate == null:
 		return
 	var normal: Vector3 = _side_normal(gate)
+	# The dust row sits on the camera's side of the gate, in the gate's own space (the normal is a world vector).
+	var side: float = signf((gate.global_transform.basis.inverse() * normal).x) if gate.is_inside_tree() else signf(normal.x)
 	for z: float in [-1.6, -0.8, 0.0, 0.8, 1.6]:
 		var kick: DustKick = _dust.acquire() as DustKick if _dust != null else null
 		if kick != null:
 			kick.set_ground_color(DUST_COLOR)
-			kick.play_landing(_world(gate, Vector3(normal.x * 0.4, 0.05, z)), 1.0)
+			kick.play_landing(_world(gate, Vector3(side * 0.4, 0.05, z)), 1.0)
 	if _splinters != null:
 		for height: float in [0.9, 2.2, 3.5]:
 			_splinters.spawn(_world(gate, Vector3(0.0, height, _rng.randf_range(-1.0, 1.0))) + normal * 0.2, normal, Vector3.ZERO)
