@@ -6,15 +6,23 @@ extends RefCounted
 ## [code]dump_escapes.gd[/code]). [code]tests/test_l10n_catalog.gd[/code] checks that the engine still reads them
 ## that way and [code]tools/i18n/test_i18n.py[/code] checks that the extractor decodes them the same, so the two
 ## agree through the file. This script is not part of the game.
+## [br][br]
+## Keep the real backslashes: some editors and tools turn a backslash-u sequence into the character when a
+## file is written, which would silently stop this fixture from guarding it. Check with [code]od -c[/code] after
+## editing.
 
 const CASES: Array[String] = [
 	"plain text",
 	"tab\there and new\nline",
 	"quote \" and backslash \\ and apostrophe \'",
 	'single "quotes" inside',
-	"unicode é Ñ € «»",
+	"literal bmp é Ñ € «»",
+	"literal astral 😀 end",
+	"bmp \u00e9 \u00f1 \u20ac \u00ab\u00bb end",
 	"astral \U01F600 end",
-	"surrogate pair 😀 end",
+	"pair \ud83d\ude00 end",
+	"upper hex \u00E9 \U0000E9 end",
+	r"raw é kept \u00e9 stays",
 	r"raw \n \t \" stays",
 	"""triple
 	quoted with \t tab and "quotes" """,
