@@ -8,7 +8,7 @@ extends RefCounted
 ## [br][br]
 ## Captures ([code]progreso/[/code]): [code]hud_barra_xp[/code], [code]hud_ganancia_hueco[/code],
 ## [code]hud_ganancia_captura[/code], [code]subida_nivel_propia_NN[/code], [code]subida_nivel_aliado_NN[/code],
-## [code]informe_batalla_captura[/code], [code]brujula_companeros[/code], [code]minimapa_companero_borde[/code] and
+## [code]informe_batalla_captura[/code], [code]subida_nivel_captura_NN[/code] (own level up with the capture panel in its tall state), [code]brujula_companeros[/code], [code]minimapa_companero_borde[/code] and
 ## [code]mapa_m_companeros[/code]. The same file names before and after the feature, so that
 ## compare_before_after.py pairs them.
 
@@ -195,6 +195,8 @@ func _capture() -> void:
 	await d.tp(CIRCLE.x, CIRCLE.y, -90.0, 6.0, NAN, 0.8)
 	var end: int = Time.get_ticks_msec() + 300000
 	var paid: bool = false
+	var level_shot: bool = false
+	var capture_panel: CapturePanel = d.hud.get_war_hud().get_capture_panel()
 	_spar.set_mode("fight")
 	while Time.get_ticks_msec() < end and not paid:
 		d.heal()
@@ -211,6 +213,13 @@ func _capture() -> void:
 			_spar.step(enemy["pos"])
 		else:
 			_spar.stop()
+		# A level up while the capture panel is in its tall state (progress bar, present row and gate): the title must clear it.
+		if not level_shot and capture_panel != null and capture_panel.is_progress_shown() and capture_panel.is_presence_shown() 				and Vector2(here.x, here.z).distance_to(CIRCLE) <= 3.0:
+			level_shot = true
+			_spar.stop()
+			var progress: ClientProgress = d.client.get_progress()
+			d.cmd(NetProtocol.DEBUG_XP_ADD, _u32(progress.get_xp_to_next() - progress.get_xp_in_level() + 5))
+			await _strip("progreso/subida_nivel_captura", "own level up while capturing", 4)
 		for i: int in range(mark, _gains.size()):
 			if _gains[i]["kind"] == "xp" and int(_gains[i]["source"]) == ProgressMessages.XpSource.CAPTURE 					and int(_gains[i]["gained"]) >= 300:
 				paid = true
@@ -255,8 +264,8 @@ func _nearest_hollow(max_dist: float) -> Dictionary:
 
 # --- Helpers ------------------------------------------------------------------------------------
 
-func _strip(prefix: String, what: String) -> void:
-	for i: int in STRIP_FRAMES:
+func _strip(prefix: String, what: String, frames: int = STRIP_FRAMES) -> void:
+	for i: int in frames:
 		d.heal()
 		await d.wait(STRIP_GAP_S)
 		await d.shot("%s_%02d.png" % [prefix, i + 1], "%s, frame %d" % [what, i + 1], "tira tras el comando")

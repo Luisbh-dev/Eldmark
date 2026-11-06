@@ -351,6 +351,19 @@ def area_progreso(ctx):
             release(helper)
 
 
+def area_nivel_video(ctx):
+    """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
+    video = ctx.out / "video"
+    video.mkdir(parents=True, exist_ok=True)
+    avi = video / "subida_nivel.avi"
+    with server(ctx, "nivel_video", bots=[]):
+        driver(ctx, "sc_nivel_video.gd", "nivel_video", name="Cronista", resolution=ctx.args.movie_resolution,
+               godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], timeout=900)
+    if not avi.exists():
+        print("[banco] no se grabó el vídeo (%s)" % avi)
+        _FAILED.append("nivel_video")
+
+
 def area_interfaz(ctx):
     online = [s for s in ("hud", "marcador", "reino") if ctx.want(s)]
     if online:
@@ -364,6 +377,8 @@ def area_interfaz(ctx):
                 driver(ctx, "sc_realm.gd", "realm", realm=None, name="Elector")
     if "progreso" in ctx.steps:
         area_progreso(ctx)
+    if "nivel_video" in ctx.steps:
+        area_nivel_video(ctx)
     if ctx.want("titulo"):
         driver(ctx, "sc_front.gd", "front", realm=None, name=None, connect=False, extra=["--front"], timeout=300)
     if ctx.want("galeria"):
