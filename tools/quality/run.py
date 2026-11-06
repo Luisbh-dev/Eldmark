@@ -24,6 +24,7 @@ Main options:
   --seconds N           video: duration of the script (by default 60)
   --movie-resolution    video: window size when recording (by default 1600x900, the one the engine uses for video)
   --mp4                 video: additionally converts the AVI to MP4 with ffmpeg if available
+  --before              captura: without the capture presentation (the "before" of a comparison)
   --sin-capsulas        mundo: the review cameras without the scale capsules
   --clean-raw           deletes the loose frames in raw/ when done (keeps the meta.json files the index uses)
   --godot <path>        Godot executable (or GODOT in the environment; otherwise the winget one or `godot` on the PATH)
@@ -446,16 +447,18 @@ def area_video(ctx):
 def area_captura(ctx):
     """ART-17: a siege by bots seen from outside the gate and from the courtyard (sc_captura.gd): stills and a video with sound."""
     bots = swarms(ctx, ctx.bots(8))
+    # --before: the clients run without the capture presentation, to record the "before" of a comparison.
+    before = ["--no-capture-presentation"] if ctx.args.before else []
     if ctx.want("capturas"):
         with server(ctx, "captura", extra=("--no-dummies",), bots=bots):
-            driver(ctx, "sc_captura.gd", "captura", name="Testigo", timeout=900)
+            driver(ctx, "sc_captura.gd", "captura", name="Testigo", timeout=900, extra=before)
     if ctx.want("video"):
         video = ctx.out / "video"
         video.mkdir(parents=True, exist_ok=True)
         avi = video / "captura.avi"
         with server(ctx, "captura_video", extra=("--no-dummies",), bots=bots):
             driver(ctx, "sc_captura.gd", "captura_video", name="Testigo", resolution=ctx.args.movie_resolution,
-                        godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], extra=["--video"], timeout=3600)
+                        godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], extra=["--video", *before], timeout=3600)
         if avi.exists() and ctx.args.mp4 and shutil.which("ffmpeg"):
             subprocess.run([shutil.which("ffmpeg"), "-y", "-loglevel", "error", "-ss", "1.5", "-i", str(avi), "-c:v", "libx264",
                             "-crf", str(ctx.args.crf), "-pix_fmt", "yuv420p", "-c:a", "aac", str(video / "captura.mp4")], check=False)
@@ -534,6 +537,7 @@ def build_parser():
     parser.add_argument("--movie-resolution", default="1600x900")
     parser.add_argument("--mp4", action="store_true")
     parser.add_argument("--crf", type=int, default=26, help="x264 quality of --mp4 (higher is smaller; 26 keeps a minute under 50 MB)")
+    parser.add_argument("--before", action="store_true", help="captura: the clients run without the capture presentation (ART-17)")
     parser.add_argument("--sin-capsulas", action="store_true")
     parser.add_argument("--clean-raw", action="store_true")
     parser.add_argument("--godot", default=None)

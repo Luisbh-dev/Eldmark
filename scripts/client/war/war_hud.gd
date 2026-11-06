@@ -6,6 +6,8 @@ extends Control
 ## [br][br]
 ## Children (created in [method bind]):
 ## [br]- [CapturePanel] (UI-18): the state of the fort when near it or fighting for it.
+## [br]- [CapturePresentation] (ART-17): the capture as an event in the world (gate damage, ring on the ground, banners and
+## horns). It is not interface: it draws in 3D and plays sound, and lives here because it hangs from the same client and fort view.
 ## [br]- [WarBanners] (UI-18, GUE-13): the war notices.
 ## [br]- [BossBar] (UI-18): the health of the nearest boss.
 ## [br]- [TelegraphMarks] (UI-18): the danger zones of NPC attacks. It is a 3D node: since its
@@ -24,6 +26,7 @@ extends Control
 
 var _client: NetClient = null
 var _capture_panel: CapturePanel = null
+var _capture_presentation: CapturePresentation = null
 var _banners: WarBanners = null
 var _boss_bar: BossBar = null
 var _telegraph_marks: TelegraphMarks = null
@@ -58,6 +61,9 @@ func bind(client: NetClient, camera_rig: CameraRig = null) -> void:
 	_capture_panel.name = "CapturePanel"
 	add_child(_capture_panel)
 	_capture_panel.bind(view, client, own_realm)
+	_capture_presentation = CapturePresentation.new()
+	add_child(_capture_presentation)
+	_capture_presentation.bind(view, own_realm)
 	_banners = WarBanners.new()
 	_banners.name = "WarBanners"
 	add_child(_banners)
@@ -119,6 +125,10 @@ func get_top_clearance() -> float:
 
 func get_capture_panel() -> CapturePanel:
 	return _capture_panel
+
+
+func get_capture_presentation() -> CapturePresentation:
+	return _capture_presentation
 
 
 func get_banners() -> WarBanners:
