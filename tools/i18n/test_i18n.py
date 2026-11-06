@@ -938,6 +938,9 @@ class MigrateVerify(MigrationProject):
 			('L10n.bind(_check, "Only the email", &"", &"tooltip_text")', 'L10n.bind(_check, "Only the email", &"", &"placeholder_text")', "another property"),
 			("label.text = L10n.t(TEXT_ONLINE) % world", "label.text = L10n.t(TEXT_ONLINE) % other", "another value"),
 			("# the enter button", "# the exit button", "a comment changed"),
+			("quit.text = L10n.t(TEXT_QUIT)", 'quit.text = L10n.t(TEXT_QUIT, &"other")', "a constant wrapped with another context"),
+			("quit.text = L10n.t(TEXT_QUIT)", "quit.text = TEXT_QUIT", "a marked constant read without L10n.t"),
+			("quit.text = L10n.t(TEXT_QUIT)", "quit.text = L10n.t(_check.text.strip_edges())", "L10n.t around an expression"),
 		):
 			with self.subTest(why):
 				original = self.read("scripts/client/title.gd")
@@ -947,6 +950,15 @@ class MigrateVerify(MigrationProject):
 				self.write("scripts/client/title.gd", original)
 				self.assertEqual(code, 1, why)
 				self.assertIn("verify FAILED", err)
+
+	def test_verify_rejects_a_scope_file_that_loses_lines(self):
+		self.write("tools/i18n/l10n_scope.txt", "scripts/client/title.gd\nscripts/client/other.gd\n")
+		git(self.root, "add", "-A")
+		git(self.root, "commit", "-q", "-m", "scope")
+		self.write("tools/i18n/l10n_scope.txt", "scripts/client/title.gd\n")
+		code, _, err = self.run_tool(["verify", "--base", "HEAD"])
+		self.assertEqual(code, 1)
+		self.assertIn("only adds files to the scope", err)
 
 	def test_verify_rejects_a_catalog_that_rewrites_an_existing_entry(self):
 		git(self.root, "add", "-A")

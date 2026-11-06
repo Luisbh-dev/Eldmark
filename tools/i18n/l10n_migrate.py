@@ -547,7 +547,11 @@ class Reverter:
 		self.problems = problems
 		self.counts: dict[str, int] = {}
 		self.const_ctx: dict[int, str] = {}
+		self.consts: dict[str, X.MarkedConst] = {}
+		self.wrapped_reads: set[int] = set()  # the tokens of marked constants that are the text of an L10n.t
+		self.expression_wraps = 0  # L10n.t around something that is not a marked constant
 		for const in X.marked_consts(self.a.src):
+			self.consts[const.name] = const
 			for s in const.strings:
 				self.const_ctx[s] = const.ctx
 
@@ -635,6 +639,13 @@ class Reverter:
 			return True
 		if name == "mark":
 			return False
+		if len(first) == 1 and a.toks[first[0]].kind == "id" and a.toks[first[0]].text in self.consts:
+			const = self.consts[a.toks[first[0]].text]
+			if name == "t" and ctx != const.ctx:
+				self.error(i, f"L10n.t({const.name}) uses the context {ctx!r} but the constant is marked with {const.ctx!r}")
+			self.wrapped_reads.add(first[0])
+		elif name == "t":
+			self.expression_wraps += 1
 		out.extend(self.revert(first[0], first[-1] + 1))
 		self.counts["wrap"] = self.counts.get("wrap", 0) + 1
 		return True
@@ -662,6 +673,17 @@ def verify_gd(ref: str, old_text: str, new_text: str, es: dict[tuple[str, str], 
 	old_comments = [c for c in old_comments if not (not c.startswith("##") and _allowed_comment(c))]
 	new_comments = [c for c in new_comments if not (not c.startswith("##") and _allowed_comment(c))]
 	problems.extend(f"{p} (in the base)" for p in base_problems)
+	# A constant that this change marks shows English unless every read is wrapped (what `apply` does).
+	toks = reverter.a.toks
+	for name, const in reverter.consts.items():
+		if name in base_reverter.consts:
+			continue
+		for i, tok in enumerate(toks):
+			if tok.kind == "id" and tok.text == name and i != const.decl + 1 and i not in reverter.wrapped_reads 					and not (i > 0 and reverter.a.is_op(i - 1, ".")):
+				problems.append(f"{ref}:{reverter.a.line(i)}: {name} is marked but read without L10n.t: a Spanish player would see English")
+	if reverter.expression_wraps > base_reverter.expression_wraps:
+		problems.append(f"{ref}: L10n.t wraps an expression that is not a marked constant: a mechanical change wraps only "
+				"the reads of the constants it marks")
 	if problems:
 		return problems, reverter.counts
 	a = [(k, v) for k, v, _ in old_toks]
@@ -792,6 +814,11 @@ def verify_change(root: Path, base: str, head: str | None, allow: list[str]) -> 
 				problems.append(f"{ES_PATH}: the existing entry {entry.label()} changed or went away: a mechanical "
 						"migration only adds entries")
 	for ref, status in sorted(files.items()):
+		if ref == SCOPE_PATH:
+			kept = set((git_text(root, base, ref) or "").splitlines())
+			if not kept <= set(read_new(ref).splitlines()):
+				problems.append(f"{ref}: a mechanical migration only adds files to the scope, it does not remove lines")
+			continue
 		if ref in ALWAYS_ALLOWED or any(fnmatch.fnmatch(ref, pattern) for pattern in allow):
 			continue
 		suffix = Path(ref).suffix
