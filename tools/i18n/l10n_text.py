@@ -19,6 +19,7 @@ import i18nlib as L  # noqa: E402
 import l10n_extract as X  # noqa: E402
 
 IGNORE_RE = re.compile(r"^\s*l10n-ignore\b")
+IGNORE_REASON_RE = re.compile(r"^\s*l10n-ignore:\s*\S")
 
 # Calls whose arguments are log text for developers: never interface text.
 LOG_CALLS: frozenset[str] = frozenset({
@@ -65,8 +66,12 @@ ID_PROPERTIES: frozenset[str] = frozenset({
 
 # Sinks: properties that show their value (assigned with `=`) and calls with the position of the text argument.
 TEXT_PROPERTIES: frozenset[str] = frozenset({"text", "tooltip_text", "placeholder_text", "title", "window_title"})
+# The ones that are also sinks when the script assigns them to its own node, without the dot.
+OWN_TEXT_PROPERTIES: frozenset[str] = frozenset({"text", "tooltip_text", "placeholder_text"})
 SINK_CALLS: dict[str, int] = {
 	"add_item": 0,
+	"set_text": 0,
+	"set_tooltip_text": 0,
 	"set_item_text": 1,
 	"set_tab_title": 1,
 	"draw_string": 2,
@@ -155,7 +160,10 @@ class Analysis:
 		self.ref = ref
 		self.src = X.GdSource(ref, text)
 		self.toks = self.src.toks
-		self.line_ignored: set[int] = {line for line, rest in self.src.trailing.items() if IGNORE_RE.match(rest)}
+		# Only an ignore with a reason counts; one without it is a finding of its own.
+		self.line_ignored: set[int] = {line for line, rest in self.src.trailing.items() if IGNORE_REASON_RE.match(rest)}
+		self.ignore_without_reason: list[int] = [line for line, rest in sorted(self.src.trailing.items())
+				if IGNORE_RE.match(rest) and not IGNORE_REASON_RE.match(rest)]
 		self.marked_spans: list[tuple[int, int]] = []  # token ranges inside L10n calls
 		self.excluded: set[int] = set()  # string tokens that are not text
 		self.in_marked_const: set[int] = set()
@@ -178,6 +186,15 @@ class Analysis:
 	def is_id(self, index: int, text: str | None = None) -> bool:
 		return 0 <= index < len(self.toks) and self.toks[index].kind == "id" \
 			and (text is None or self.toks[index].text == text)
+
+	def is_statement_start(self, index: int) -> bool:
+		"""The token begins a statement: the first of its line, or after a `:` or `;` (`if x: text = "a"`)."""
+		if index == 0:
+			return True
+		prev = self.toks[index - 1]
+		if self.src.line(prev) < self.line(index):
+			return not (prev.kind == "op" and prev.text in ",([{+-*/%=&|.")
+		return prev.kind == "op" and prev.text in (":", ";")
 
 	def adjacent(self, a: int, b: int) -> bool:
 		return self.toks[a].end == self.toks[b].start
@@ -405,8 +422,9 @@ def _sink_expressions(a: Analysis) -> list[tuple[str, list[int]]]:
 	for i, tok in enumerate(toks):
 		if tok.kind != "id":
 			continue
-		# `.text = expr` (and `+=`).
-		if tok.text in TEXT_PROPERTIES and i > 0 and a.is_op(i - 1, "."):
+		# `.text = expr` (and `+=`), and the same on the node of the script itself (`text = expr`).
+		own = tok.text in OWN_TEXT_PROPERTIES and a.is_statement_start(i)
+		if tok.text in TEXT_PROPERTIES and ((i > 0 and a.is_op(i - 1, ".")) or own):
 			j = i + 1
 			if a.is_op(j, "+") and a.is_op(j + 1, "="):
 				j += 1
@@ -439,6 +457,10 @@ def analyze_findings(ref: str, text: str, migrated: bool = True) -> tuple[Analys
 		finding = Finding(a.line(index), kind, message, **extra)
 		findings.append(finding)
 
+	# 0. An ignore needs its reason.
+	for line in a.ignore_without_reason:
+		findings.append(Finding(line, "ignore-reason", "'# l10n-ignore' needs a reason: '# l10n-ignore: <reason>'"))
+
 	# 1. Literals that look like visible text.
 	for i, tok in enumerate(toks):
 		if tok.kind != "str" or not a.is_text_candidate(i):
@@ -453,8 +475,17 @@ def analyze_findings(ref: str, text: str, migrated: bool = True) -> tuple[Analys
 	for sink, idxs in _sink_expressions(a):
 		for j in idxs:
 			tok = toks[j]
-			if tok.kind == "str":
-				if not a.is_text_candidate(j) or j in reported:
+			if tok.kind == "id" and tok.text == L10N_CALL and j + 3 < len(toks) and a.is_op(j + 1, ".") 					and toks[j + 2].text == "mark" and a.is_op(j + 3, "(") and a.line(j) not in a.line_ignored 					and not any(s < j <= e and toks[s + 2].text != "mark" for s, e in a.marked_spans):
+				add("sink-mark", j, f"{sink} shows L10n.mark(...) without L10n.t: a Spanish player would see English",
+						sink=sink)
+			elif tok.kind == "str":
+				stringname = j > 0 and a.is_op(j - 1, "&") and a.adjacent(j - 1, j)
+				if stringname:
+					if j in a.in_marked_const or a.in_l10n_call(j) or a.line(j) in a.line_ignored:
+						continue
+				elif not a.is_text_candidate(j):
+					continue
+				if j in reported:
 					continue
 				value = a.value(j)
 				if has_letter(value):

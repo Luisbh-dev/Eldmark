@@ -668,6 +668,18 @@ class ScanRules(unittest.TestCase):
 		self.assertClean('const T: String = "OK"  # l10n\nfunc f():\n\tlabel.text = L10n.t(T)\n')
 		self.assertFlags('const T: String = "OK"  # l10n\nfunc f():\n\tlabel.text = T\n', "without L10n.t")
 
+	def test_an_ignore_needs_a_reason_and_the_sinks_without_a_dot_are_found(self):
+		self.assertFlags('func f():\n\tvar a: String = "Hola mundo"  # l10n-ignore\n', "needs a reason")
+		self.assertFlags('func f():\n\tvar a: String = "Hola mundo"  # l10n-ignore:\n', "needs a reason")
+		self.assertFlags('func f():\n\tvar a: String = "Hola mundo"  # l10n-ignore:   \n', "needs a reason")
+		self.assertFlags('func f():\n\ttooltip_text = "ok"\n', "tooltip_text is fed")
+		self.assertFlags('func f():\n\tif x: text = "ok"\n', ".text is fed")
+		self.assertFlags('func f():\n\t_status.set_text("ok")\n', "set_text( is fed")
+		self.assertFlags('func f():\n\t_status.text = L10n.mark("Hello world")\n', "without L10n.t")
+		self.assertFlags('func f():\n\t_status.text = &"Hello world"\n', ".text is fed")
+		self.assertClean('func f():\n\tvar text: String = ""\n\ttext = L10n.t("OK")\n\t_status.text = L10n.t(L10n.mark("Hello world"))\n')
+		self.assertClean('func f():\n\tvar a: String = "Hola mundo"  # l10n-ignore: a test word\n\tsomething.set_text(L10n.t("OK"))\n')
+
 	def test_a_table_of_short_capitals_is_found(self):
 		self.assertFlags('const C: Array[String] = ["N", "NE", "E", "SE"]\n', "short capitals")
 		self.assertClean('const C: Array[String] = ["N", "NE", "E", "SE"]  # l10n ctx=compass\n')
