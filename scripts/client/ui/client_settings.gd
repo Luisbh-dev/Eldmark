@@ -203,7 +203,7 @@ static func format_value(id: StringName, value: Variant) -> String:
 		return str(value)
 	match int(spec["kind"]):
 		Kind.BOOL:
-			return L10n.t("Yes" if bool(value) else "No", &"answer")
+			return L10n.t("Yes", &"answer") if bool(value) else L10n.t("No", &"answer")
 		Kind.CHOICE:
 			var index: int = (spec["values"] as Array).find(value)
 			return item_text(spec, index) if index >= 0 else str(value)
@@ -286,7 +286,10 @@ static func _build_schema() -> Array[Dictionary]:
 	# The language options: "Español" and "English" are endonyms; the notes in the other two say what
 	# "Automatic" means and that the English text is still incomplete, until the final review (UI-39).
 	var language: Dictionary = _choice(TAB_INTERFACE, LANGUAGE, L10n.mark("Language"), LANGUAGE_AUTO,
-			LANGUAGE_VALUES, [L10n.mark("Automatic (Spanish)", &"language"),
+			LANGUAGE_VALUES, [
+					# TRANSLATORS: "Automatic" language option. Until the final review of the translation, it means Spanish.
+					L10n.mark("Automatic (Spanish)", &"language"),
+					# TRANSLATORS: language option. The English text is still incomplete in some screens.
 					L10n.mark("English (incomplete)", &"language"), "Español"])
 	language["item_ctx"] = &"language"
 	language["raw_items"] = [2]  # l10n-ignore: endonym, shown as it is in every language

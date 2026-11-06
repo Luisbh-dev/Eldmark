@@ -28,11 +28,6 @@ const SCREENS: Array[StringName] = [
 const L10N_REFRESH_ON_OPEN: Dictionary = {
 	&"settings_confirm": "UIConfirmDialog is modal: it translates its texts when it opens",
 }
-## Screens whose texts are not migrated yet: they only have the Spanish snapshot, and get the pseudo check
-## when their increment migrates them (docs/localization.md section 12.2).
-const PSEUDO_PENDING: Array[StringName] = [
-	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
-]
 ## Option items that are shown as they are in every language (endonyms): pseudolocalization skips them.
 const ENDONYMS: Array[String] = ["Español"]
 
@@ -167,8 +162,6 @@ func _free_screens() -> void:
 
 func test_every_visible_text_goes_through_l10n_and_refreshes_in_pseudo() -> void:
 	for id: StringName in SCREENS:
-		if PSEUDO_PENDING.has(id):
-			continue
 		var root: Node = _build(id)
 		await wait_process_frames(1)
 		L10n.force("pseudo")

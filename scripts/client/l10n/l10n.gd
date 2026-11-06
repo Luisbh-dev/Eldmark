@@ -300,12 +300,14 @@ static func format_decimal(value: float, decimals: int = 2) -> String:
 
 ## [param ratio] as a percentage (0.75 gives "75%" or "75 %").
 static func format_percent(ratio: float) -> String:
+	# TRANSLATORS: a percentage; {value} is a whole number.
 	var template: String = _decorate(_lookup("{value}%", NUMBER_CTX))
 	return _substitute(template, {"value": _group_thousands(roundi(ratio * 100.0))})
 
 
 ## A multiplier ("x1.25" or "x1,25").
 static func format_multiplier(value: float) -> String:
+	# TRANSLATORS: a multiplier, such as x1.25.
 	return _substitute(_decorate(_lookup("x{value}", NUMBER_CTX)), {"value": _decimal_text(value, 2)})
 
 
@@ -332,6 +334,7 @@ static func format_duration(seconds: float) -> String:
 
 ## [param text] between the quotation marks of the language (“…” or «…»).
 static func quote(text: String) -> String:
+	# TRANSLATORS: quotation marks around {text}.
 	return tf("“{text}”", {"text": text}, &"quote")
 
 
@@ -344,6 +347,7 @@ static func escape_bbcode(text: String) -> String:
 
 static func _group_thousands(value: int) -> String:
 	var digits: String = str(absi(value))
+	# TRANSLATORS: the character that separates groups of thousands in numbers.
 	var separator: String = _lookup(",", THOUSANDS_CTX)
 	var out: String = ""
 	var count: int = 0
@@ -357,6 +361,7 @@ static func _group_thousands(value: int) -> String:
 
 static func _decimal_text(value: float, decimals: int) -> String:
 	var text: String = ("%." + str(maxi(decimals, 0)) + "f") % value
+	# TRANSLATORS: the character that separates the decimals in numbers.
 	return text.replace(".", _lookup(".", DECIMAL_CTX))
 
 

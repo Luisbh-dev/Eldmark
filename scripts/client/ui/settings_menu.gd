@@ -146,10 +146,12 @@ func _build() -> void:
 	buttons.add_theme_constant_override(&"separation", 10)
 	get_content().add_child(buttons)
 	_restore_tab_button = Button.new()
+	# TRANSLATORS: button that resets only the settings of the open tab.
 	L10n.bind(_restore_tab_button, "Restore tab")
 	_restore_tab_button.pressed.connect(restore_current_tab)
 	buttons.add_child(_restore_tab_button)
 	_restore_all_button = Button.new()
+	# TRANSLATORS: button that resets the settings of every tab, and the confirm button of its dialog.
 	L10n.bind(_restore_all_button, "Restore all")
 	_restore_all_button.pressed.connect(restore_all)
 	buttons.add_child(_restore_all_button)

@@ -354,7 +354,7 @@ The server loads `scripts/shared`, so shared code stays neutral about language, 
 | Today (shared) | After | Increment |
 |---|---|---|
 | `NetProtocol.result_text` (REJECT texts) | The client's `RejectText` translates by `Result`. The server keeps an English operator text for its logs and for clients that do not know a code. | L2c (client), L4b (server) |
-| `NameRules.reason_text`, `rules_summary` | `NameRules` returns reason codes and limits. Text in `NameRuleText` (client). | L1b (client), L4b (server) |
+| `NameRules.reason_text`, `rules_summary`; the Spanish `error` of `ClientConfig.parse_address` | `NameRules` returns reason codes and limits, and `parse_address` returns an error `code` and the text it refers to (`arg`). Text in `NameRuleText` (client), with the limits taken from the rules and plural forms for "N letters". The shared helpers and the `error` log line stay until L4b and L8a. | L1b (client), L4b (server) |
 | `NetProtocol.realm_display_name` "Ninguno", `RealmCatalog` names, `WarEvents.realm_label` "los Huecos" | `RealmText` (client) renders realm names (context `realm`) and picks the Hollow variant of a template. The shared functions stay for logs until L8b. | L1b (realm select), L5b (war) |
 | `WarEvents._TEXTS` | The ids stay in shared code. The templates move to `WarEventText` (client), with English placeholder names (`{realm}`, `{fort}`). | L5b |
 | `ChatText` reasons | Codes. Text in the client. | L5a |
@@ -588,12 +588,15 @@ Builds `locale/eldmark.pot` from:
 | `L10n.tf(msgid, params, ctx)` | 0 | — | 2 |
 | `L10n.tfn(msgid, plural, n, params, ctx)` | 0 | 1 | 4 |
 | `L10n.bind(node, msgid, ctx, property)` | 1 | — | 2 |
+| `L10n.format_unit(msgid, value)` | 0 | — | fixed: `number` |
+
+A context may be a literal or a constant of the same file (`NUMBER_CTX`); a literal `msgid` with any other context argument is an error, so a lookup can never end up under a context the template does not know. Inside `l10n.gd` itself the calls are not qualified (`tf(...)`, `_lookup(...)`), and the extractor reads them there. A ternary is not read: write one `L10n.t` per branch.
 
 - `# l10n` constants (with `fields=`) and `TRANSLATORS:` comments;
 - the text properties of the `.tscn` files and the fields of 8.1 in the `.tres` files, **only for the paths listed in `tools/i18n/l10n_scope.txt`**. Code calls are explicit marking, so they are extracted from all of `scripts/client`; scenes and resources have no explicit marking, so they wait until their increment adds them to the scope. Otherwise the 12 Spanish texts of `realm_select.tscn` and all of `data/` would enter the template as Spanish `msgid`s in L1b;
 - the server message templates and the formatting entries.
 
-String literals are decoded exactly as GDScript does (`\n`, `\t`, `\"`, `\\`, `\uXXXX`, `\UXXXXXX`, raw strings), with a self-test that compares against Godot's own reading of a fixture file. `--check` exits with code 1 when the versioned template is out of date. The same input always gives the same bytes.
+String literals are decoded exactly as GDScript does (`\n`, `\t`, `\"`, `\\`, `\uXXXX`, `\UXXXXXX`, surrogate pairs, raw strings). The self-test compares against Godot's own reading of a fixture: `tools/i18n/fixtures/escapes.gd` holds the literals, `escapes.expected.json` holds what the engine read from them (written by `dump_escapes.gd`), the self-tests check the extractor against that file and `tests/test_l10n_catalog.gd` checks the engine against it. The CI job needs no Godot, and an engine upgrade that reads an escape differently still fails the suite. `--check` exits with code 1 when the versioned template is out of date. The same input always gives the same bytes.
 
 ### 10.2 `l10n_po.py`: keeping `es.po` in step (L1b)
 
@@ -777,6 +780,12 @@ The recommended order is the one of the table. After L1c, the front end (L2), th
 - **Risks:** an engine fact that differs on the CI's Linux runner (the runtime test shows it); the tab node names change, which touches tests and the bench; the hand-written `es.po` must match exactly what the extractor produces in L1b (the strict mode and the catalog test check it).
 
 ### L1b: template, `es.po` tool and the realm choice (TEC-55, M)
+
+**Done (6 November 2026).** What came out different from the plan:
+
+- The hand-written `es.po` of L1a and the extractor agreed on every `msgid`, context, reference and translator comment once three things were fixed in the **code** (nothing a player sees changed): the volume labels table of `audio_buses.gd` had no `# l10n` marker; `format_value` chose between "Yes" and "No" with a ternary inside one `L10n.t` call (now one call per branch, which is also how the extractor wants it); and the `# TRANSLATORS:` comments existed only in `es.po` (they now sit in the code, next to the string). The section headings that the hand-written `es.po` carried (`# --- Audio ---`) are gone: `--update` writes the entries in the order of the template.
+- The realm choice is `scenes/ui/realm_select.tscn` with `bind_scene`, except the three realm buttons (names from `RealmText`) and the name field's hint, which carries the limits of `NameRules` and so is composed in `_refresh_texts()`. Address errors are in `NameRuleText` too, from the new `code` and `arg` of `ClientConfig.parse_address`.
+- The screen tests keep the Spanish snapshots of four states of the screen (`realm_select`, `_counts`, `_rejected` and `_errors`, taken before the migration) and give them the pseudo check. The loadout template selector inside the screen is hidden there because its texts belong to the combat catalog (L3a).
 
 - **Scope:**
   - `l10n_extract.py` (10.1) with escape decoding and its self-tests, and `locale/eldmark.pot` generated from L1a's code;

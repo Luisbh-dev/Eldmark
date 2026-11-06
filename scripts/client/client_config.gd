@@ -345,16 +345,28 @@ func is_online() -> bool:
 	return mode != Mode.OFFLINE
 
 
+## Codes of the errors of [method parse_address] ([code]code[/code] in its result), turned into text by
+## [NameRuleText.address_error].
+const ADDRESS_EMPTY: StringName = &"empty"
+const ADDRESS_MALFORMED: StringName = &"malformed"
+const ADDRESS_NO_HOST: StringName = &"no_host"
+const ADDRESS_BAD_PORT: StringName = &"bad_port"
+
+
 ## Parses a server address: [code]host[/code], [code]host:port[/code],
 ## [code][::1][/code] or [code][::1]:port[/code] (an IPv6 without brackets, with several ':', is taken
-## whole as the host). Returns [code]{"host": String, "port": int, "error": String}[/code]:
-## [code]port[/code] is 0 if absent or not valid and [code]error[/code] (in Spanish) is empty if
-## everything is valid. With an invalid port the host is still returned.
+## whole as the host). Returns [code]{"host": String, "port": int, "error": String, "code": StringName,
+## "arg": String}[/code]: [code]port[/code] is 0 if absent or not valid; [code]code[/code] is empty if
+## everything is valid or one of the [code]ADDRESS_*[/code] constants, with the text it refers to in
+## [code]arg[/code] ([NameRuleText.address_error] writes the sentence for the player); [code]error[/code] is
+## the same error as a Spanish log line (it becomes English with the developer text, L8a). With an invalid
+## port the host is still returned.
 static func parse_address(text: String) -> Dictionary:
 	var clean: String = text.strip_edges()
-	var result: Dictionary = {"host": "", "port": 0, "error": ""}
+	var result: Dictionary = {"host": "", "port": 0, "error": "", "code": &"", "arg": ""}
 	if clean.is_empty():
 		result["error"] = "Escribe la dirección del servidor"
+		result["code"] = ADDRESS_EMPTY
 		return result
 	var host: String = clean
 	var port_text: String = ""
@@ -362,6 +374,8 @@ static func parse_address(text: String) -> Dictionary:
 		var close: int = clean.find("]")
 		if close < 0:
 			result["error"] = "Dirección mal escrita: «%s»" % clean
+			result["code"] = ADDRESS_MALFORMED
+			result["arg"] = clean
 			return result
 		host = clean.substr(1, close - 1)
 		var rest: String = clean.substr(close + 1)
@@ -372,6 +386,8 @@ static func parse_address(text: String) -> Dictionary:
 		port_text = clean.get_slice(":", 1)
 	if host.strip_edges().is_empty():
 		result["error"] = "Dirección sin servidor: «%s»" % clean
+		result["code"] = ADDRESS_NO_HOST
+		result["arg"] = clean
 		return result
 	result["host"] = host.strip_edges()
 	if not port_text.is_empty():
@@ -379,6 +395,8 @@ static func parse_address(text: String) -> Dictionary:
 			result["port"] = port_text.to_int()
 		else:
 			result["error"] = "Puerto no válido «%s»" % port_text
+			result["code"] = ADDRESS_BAD_PORT
+			result["arg"] = port_text
 	return result
 
 
