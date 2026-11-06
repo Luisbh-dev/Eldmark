@@ -30,6 +30,7 @@ msgid "Name"
 msgstr "Nombre"
 
 #: scenes/ui/realm_select.tscn
+#: scripts/client/ui/title_screen.gd
 msgid "Quit"
 msgstr "Salir"
 
@@ -493,6 +494,7 @@ msgid "Restore tab"
 msgstr "Restaurar pestaña"
 
 #: scripts/client/ui/settings_menu.gd
+#: scripts/client/ui/title_screen.gd
 msgid "Settings"
 msgstr "Ajustes"
 
@@ -506,6 +508,74 @@ msgstr "Cancelar"
 msgctxt "button"
 msgid "Close"
 msgstr "Cerrar"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Back"
+msgstr "Volver"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Checking the server…"
+msgstr "Comprobando el servidor…"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Create account"
+msgstr "Crear cuenta"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Email"
+msgstr "Correo"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Enter your email and we will send you a link to choose a new password."
+msgstr "Escribe tu correo y te enviaremos un enlace para elegir otra contraseña."
+
+#: scripts/client/ui/title_screen.gd
+msgid "Forgot your password?"
+msgstr "¿Has olvidado la contraseña?"
+
+#: scripts/client/ui/title_screen.gd
+msgid "If an account exists, we have sent you a link"
+msgstr "Si existe una cuenta, te hemos enviado un enlace"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Log in"
+msgstr "Entrar"
+
+#: scripts/client/ui/title_screen.gd
+msgid "No connection to the server"
+msgstr "Sin conexión con el servidor"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Online · %s"
+msgstr "En línea · %s"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Password"
+msgstr "Contraseña"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Remember email"
+msgstr "Recordar correo"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Send link"
+msgstr "Enviar enlace"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Under maintenance"
+msgstr "En mantenimiento"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Under maintenance until %s"
+msgstr "En mantenimiento hasta las %s"
+
+#: scripts/client/ui/title_screen.gd
+msgid "email@example.com"
+msgstr "correo@ejemplo.com"
+
+#: scripts/client/ui/title_screen.gd
+msgid "password"
+msgstr "contraseña"
 
 #: scripts/client/ui/ui_confirm_dialog.gd
 msgctxt "button"

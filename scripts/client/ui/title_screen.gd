@@ -21,14 +21,14 @@ signal settings_requested
 ## Pressed "Salir" (Quit).
 signal quit_requested
 
-const TEXT_TITLE: String = "Eldmark"
-const TEXT_ONLINE: String = "En línea · %s"
-const TEXT_MAINTENANCE: String = "En mantenimiento"
-const TEXT_MAINTENANCE_UNTIL: String = "En mantenimiento hasta las %s"
-const TEXT_OFFLINE: String = "Sin conexión con el servidor"
-const TEXT_CHECKING: String = "Comprobando el servidor…"
-const TEXT_FORGOT_HELP: String = "Escribe tu correo y te enviaremos un enlace para elegir otra contraseña."
-const TEXT_FORGOT_SENT: String = "Si existe una cuenta, te hemos enviado un enlace"
+const TEXT_TITLE: String = "Eldmark"  # l10n-ignore: the name of the game
+const TEXT_ONLINE: String = "Online · %s"  # l10n
+const TEXT_MAINTENANCE: String = "Under maintenance"  # l10n
+const TEXT_MAINTENANCE_UNTIL: String = "Under maintenance until %s"  # l10n
+const TEXT_OFFLINE: String = "No connection to the server"  # l10n
+const TEXT_CHECKING: String = "Checking the server…"  # l10n
+const TEXT_FORGOT_HELP: String = "Enter your email and we will send you a link to choose a new password."  # l10n
+const TEXT_FORGOT_SENT: String = "If an account exists, we have sent you a link"  # l10n
 
 var _status_label: Label = null
 var _news: VBoxContainer = null
@@ -57,7 +57,7 @@ func _init() -> void:
 	title.add_theme_font_size_override(&"font_size", 56)
 	column.add_child(title)
 	column.move_child(title, 0)
-	_status_label = make_label(TEXT_CHECKING, &"DimLabel")
+	_status_label = make_label(L10n.t(TEXT_CHECKING), &"DimLabel")
 	_status_label.name = "Estado"
 	_status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(_status_label)
@@ -72,22 +72,22 @@ func _init() -> void:
 	_login_box.name = "Sesion"
 	_login_box.add_theme_constant_override(&"separation", ROW_SEPARATION)
 	column.add_child(_login_box)
-	_email_edit = make_line_edit("correo@ejemplo.com")
+	_email_edit = make_line_edit(L10n.t("email@example.com"))
 	_email_edit.name = "Correo"
-	add_row(_login_box, "Correo", _email_edit)
-	_password_edit = make_line_edit("contraseña", true, 128)
+	add_row(_login_box, L10n.t("Email"), _email_edit)
+	_password_edit = make_line_edit(L10n.t("password"), true, 128)
 	_password_edit.name = "Contrasena"
-	add_row(_login_box, "Contraseña", _password_edit)
+	add_row(_login_box, L10n.t("Password"), _password_edit)
 	_remember_check = CheckBox.new()
 	_remember_check.name = "Recordar"
-	_remember_check.text = "Recordar correo"
+	L10n.bind(_remember_check, "Remember email")
 	_login_box.add_child(_remember_check)
-	_enter_button = make_button("Entrar", 200.0)
+	_enter_button = make_button(L10n.t("Log in"), 200.0)
 	_enter_button.name = "Entrar"
-	_register_button = make_button("Crear cuenta", 160.0, &"GhostButton")
+	_register_button = make_button(L10n.t("Create account"), 160.0, &"GhostButton")
 	_register_button.name = "CrearCuenta"
 	add_button_row(_login_box, [_register_button], [_enter_button])
-	_forgot_button = make_button("¿Has olvidado la contraseña?", 0.0, &"GhostButton")
+	_forgot_button = make_button(L10n.t("Forgot your password?"), 0.0, &"GhostButton")
 	_forgot_button.name = "Olvidada"
 	_login_box.add_child(_forgot_button)
 
@@ -96,20 +96,20 @@ func _init() -> void:
 	_forgot_box.visible = false
 	_forgot_box.add_theme_constant_override(&"separation", ROW_SEPARATION)
 	column.add_child(_forgot_box)
-	var help := make_label(TEXT_FORGOT_HELP, &"DimLabel")
+	var help := make_label(L10n.t(TEXT_FORGOT_HELP), &"DimLabel")
 	help.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_forgot_box.add_child(help)
-	_forgot_email = make_line_edit("correo@ejemplo.com")
+	_forgot_email = make_line_edit(L10n.t("email@example.com"))
 	_forgot_email.name = "CorreoRecuperar"
-	add_row(_forgot_box, "Correo", _forgot_email)
-	_forgot_back = make_button("Volver", 120.0, &"GhostButton")
-	_forgot_send = make_button("Enviar enlace", 180.0)
+	add_row(_forgot_box, L10n.t("Email"), _forgot_email)
+	_forgot_back = make_button(L10n.t("Back"), 120.0, &"GhostButton")
+	_forgot_send = make_button(L10n.t("Send link"), 180.0)
 	add_button_row(_forgot_box, [_forgot_back], [_forgot_send])
 
 	column.add_child(HSeparator.new())
-	_settings_button = make_button("Ajustes", 140.0, &"GhostButton")
+	_settings_button = make_button(L10n.t("Settings"), 140.0, &"GhostButton")
 	_settings_button.name = "Ajustes"
-	_quit_button = make_button("Salir", 140.0, &"GhostButton")
+	_quit_button = make_button(L10n.t("Quit"), 140.0, &"GhostButton")
 	_quit_button.name = "Salir"
 	add_button_row(column, [_settings_button], [_quit_button])
 
@@ -157,7 +157,7 @@ func set_status(status: Dictionary) -> void:
 	for child: Node in _news.get_children():
 		child.queue_free()
 	if status.is_empty():
-		_status_label.text = TEXT_OFFLINE
+		_status_label.text = L10n.t(TEXT_OFFLINE)
 		return
 	_status_label.text = status_text(status)
 	var news: Variant = status.get("news", [])
@@ -176,13 +176,13 @@ static func status_text(status: Dictionary) -> String:
 	if str(status.get("status", "")) == "maintenance":
 		var until: Variant = status.get("maintenance_at")
 		if until is float or until is int:
-			return TEXT_MAINTENANCE_UNTIL % PlatformErrors.format_date(int(until)).get_slice(" ", 1)
-		return TEXT_MAINTENANCE
-	var world_name: String = "Eld"
+			return L10n.t(TEXT_MAINTENANCE_UNTIL) % PlatformErrors.format_date(int(until)).get_slice(" ", 1)
+		return L10n.t(TEXT_MAINTENANCE)
+	var world_name: String = "Eld"  # l10n-ignore: the default name of the world
 	var worlds: Variant = status.get("worlds", [])
 	if worlds is Array and not (worlds as Array).is_empty() and (worlds as Array)[0] is Dictionary:
 		world_name = str(((worlds as Array)[0] as Dictionary).get("name", world_name))
-	return TEXT_ONLINE % world_name
+	return L10n.t(TEXT_ONLINE) % world_name
 
 
 func get_status_text() -> String:
@@ -243,7 +243,7 @@ func try_forgot() -> bool:
 ## The platform has received the recovery request: the usual message and back to the login.
 func show_forgot_sent() -> void:
 	close_forgot()
-	set_notice(TEXT_FORGOT_SENT, false)
+	set_notice(L10n.t(TEXT_FORGOT_SENT), false)
 
 
 func get_email_edit() -> LineEdit:

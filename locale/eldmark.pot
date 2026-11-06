@@ -27,6 +27,7 @@ msgid "Name"
 msgstr ""
 
 #: scenes/ui/realm_select.tscn
+#: scripts/client/ui/title_screen.gd
 msgid "Quit"
 msgstr ""
 
@@ -490,6 +491,7 @@ msgid "Restore tab"
 msgstr ""
 
 #: scripts/client/ui/settings_menu.gd
+#: scripts/client/ui/title_screen.gd
 msgid "Settings"
 msgstr ""
 
@@ -502,6 +504,74 @@ msgstr ""
 #: scripts/client/ui/settings_menu.gd
 msgctxt "button"
 msgid "Close"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Back"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Checking the server…"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Create account"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Email"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Enter your email and we will send you a link to choose a new password."
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Forgot your password?"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "If an account exists, we have sent you a link"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Log in"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "No connection to the server"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Online · %s"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Password"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Remember email"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Send link"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Under maintenance"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "Under maintenance until %s"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "email@example.com"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgid "password"
 msgstr ""
 
 #: scripts/client/ui/ui_confirm_dialog.gd

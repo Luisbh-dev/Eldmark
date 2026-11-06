@@ -16,3 +16,4 @@ scenes/ui/realm_select.tscn
 scripts/client/realm_select.gd
 scripts/client/l10n/realm_text.gd
 scripts/client/l10n/name_rule_text.gd
+scripts/client/ui/title_screen.gd
