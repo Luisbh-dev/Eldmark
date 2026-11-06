@@ -73,12 +73,12 @@ func test_title_status_news_and_the_recovery_panel() -> void:
 	_mount(title)
 	title.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok", "load": "low"}],
 			"news": [{"title": "Pruebas cerradas", "body": "El sábado", "date": 1800000000}]})
-	assert_eq(title.get_status_text(), "En línea · Eld")
+	assert_eq(title.get_status_text(), "Online · Eld")
 	assert_true(TitleScreen.status_text({"status": "maintenance", "maintenance_at": 1800000000})
-			.begins_with("En mantenimiento hasta las "))
-	assert_eq(TitleScreen.status_text({"status": "maintenance", "maintenance_at": null}), "En mantenimiento")
+			.begins_with("Under maintenance until "))
+	assert_eq(TitleScreen.status_text({"status": "maintenance", "maintenance_at": null}), "Under maintenance")
 	title.set_status({})
-	assert_eq(title.get_status_text(), "Sin conexión con el servidor")
+	assert_eq(title.get_status_text(), "No connection to the server")
 	var forgot: Array[String] = []
 	title.forgot_requested.connect(func(email: String) -> void: forgot.append(email))
 	title.get_email_edit().text = "ana@eldmark.test"
@@ -92,7 +92,7 @@ func test_title_status_news_and_the_recovery_panel() -> void:
 	assert_eq(forgot, ["ana@eldmark.test"])
 	title.show_forgot_sent()
 	assert_false(title.is_forgot_open())
-	assert_eq(title.get_notice_text(), "Si existe una cuenta, te hemos enviado un enlace")
+	assert_eq(title.get_notice_text(), "If an account exists, we have sent you a link")
 
 
 # --- Create account and texts -----------------------------------------------------------------
