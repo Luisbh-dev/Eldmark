@@ -45,7 +45,7 @@ var _syncing: bool = false
 func _init() -> void:
 	# Creates the window's title bar and content column.
 	super()
-	L10n.bind(self, "Settings", &"", &"window_title")
+	L10n.bind(self, "Settings", &"window_title", &"window_title")
 	custom_minimum_size = Vector2(WINDOW_WIDTH, 0.0)
 
 

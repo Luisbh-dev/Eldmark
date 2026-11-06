@@ -27,16 +27,17 @@ msgid "Name"
 msgstr ""
 
 #: scenes/ui/realm_select.tscn
-#: scripts/client/ui/title_screen.gd
-msgid "Quit"
-msgstr ""
-
-#: scenes/ui/realm_select.tscn
 msgid "Server"
 msgstr ""
 
 #: scenes/ui/realm_select.tscn
 msgid "address or address:port"
+msgstr ""
+
+#: scenes/ui/realm_select.tscn
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Quit"
 msgstr ""
 
 #: scripts/client/audio/audio_buses.gd
@@ -491,11 +492,6 @@ msgid "Restore tab"
 msgstr ""
 
 #: scripts/client/ui/settings_menu.gd
-#: scripts/client/ui/title_screen.gd
-msgid "Settings"
-msgstr ""
-
-#: scripts/client/ui/settings_menu.gd
 #: scripts/client/ui/ui_confirm_dialog.gd
 msgctxt "button"
 msgid "Cancel"
@@ -506,8 +502,9 @@ msgctxt "button"
 msgid "Close"
 msgstr ""
 
-#: scripts/client/ui/title_screen.gd
-msgid "Back"
+#: scripts/client/ui/settings_menu.gd
+msgctxt "window_title"
+msgid "Settings"
 msgstr ""
 
 #: scripts/client/ui/title_screen.gd
@@ -516,10 +513,6 @@ msgstr ""
 
 #: scripts/client/ui/title_screen.gd
 msgid "Create account"
-msgstr ""
-
-#: scripts/client/ui/title_screen.gd
-msgid "Email"
 msgstr ""
 
 #: scripts/client/ui/title_screen.gd
@@ -547,10 +540,6 @@ msgid "Online · %s"
 msgstr ""
 
 #: scripts/client/ui/title_screen.gd
-msgid "Password"
-msgstr ""
-
-#: scripts/client/ui/title_screen.gd
 msgid "Remember email"
 msgstr ""
 
@@ -572,6 +561,26 @@ msgstr ""
 
 #: scripts/client/ui/title_screen.gd
 msgid "password"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Back"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Settings"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "field"
+msgid "Email"
+msgstr ""
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "field"
+msgid "Password"
 msgstr ""
 
 #: scripts/client/ui/ui_confirm_dialog.gd

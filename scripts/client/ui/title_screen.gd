@@ -72,11 +72,11 @@ func _init() -> void:
 	_email_edit = make_line_edit("")
 	L10n.bind(_email_edit, "email@example.com", &"", &"placeholder_text")
 	_email_edit.name = "Correo"
-	L10n.bind(add_row(_login_box, "", _email_edit).get_child(0), "Email")
+	L10n.bind(add_row(_login_box, "", _email_edit).get_child(0), "Email", &"field")
 	_password_edit = make_line_edit("", true, 128)
 	L10n.bind(_password_edit, "password", &"", &"placeholder_text")
 	_password_edit.name = "Contrasena"
-	L10n.bind(add_row(_login_box, "", _password_edit).get_child(0), "Password")
+	L10n.bind(add_row(_login_box, "", _password_edit).get_child(0), "Password", &"field")
 	_remember_check = CheckBox.new()
 	_remember_check.name = "Recordar"
 	L10n.bind(_remember_check, "Remember email")
@@ -105,19 +105,19 @@ func _init() -> void:
 	_forgot_email = make_line_edit("")
 	L10n.bind(_forgot_email, "email@example.com", &"", &"placeholder_text")
 	_forgot_email.name = "CorreoRecuperar"
-	L10n.bind(add_row(_forgot_box, "", _forgot_email).get_child(0), "Email")
+	L10n.bind(add_row(_forgot_box, "", _forgot_email).get_child(0), "Email", &"field")
 	_forgot_back = make_button("", 120.0, &"GhostButton")
-	L10n.bind(_forgot_back, "Back")
+	L10n.bind(_forgot_back, "Back", &"button")
 	_forgot_send = make_button("", 180.0)
 	L10n.bind(_forgot_send, "Send link")
 	add_button_row(_forgot_box, [_forgot_back], [_forgot_send])
 
 	column.add_child(HSeparator.new())
 	_settings_button = make_button("", 140.0, &"GhostButton")
-	L10n.bind(_settings_button, "Settings")
+	L10n.bind(_settings_button, "Settings", &"button")
 	_settings_button.name = "Ajustes"
 	_quit_button = make_button("", 140.0, &"GhostButton")
-	L10n.bind(_quit_button, "Quit")
+	L10n.bind(_quit_button, "Quit", &"button")
 	_quit_button.name = "Salir"
 	add_button_row(column, [_settings_button], [_quit_button])
 

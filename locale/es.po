@@ -30,17 +30,18 @@ msgid "Name"
 msgstr "Nombre"
 
 #: scenes/ui/realm_select.tscn
-#: scripts/client/ui/title_screen.gd
-msgid "Quit"
-msgstr "Salir"
-
-#: scenes/ui/realm_select.tscn
 msgid "Server"
 msgstr "Servidor"
 
 #: scenes/ui/realm_select.tscn
 msgid "address or address:port"
 msgstr "dirección o dirección:puerto"
+
+#: scenes/ui/realm_select.tscn
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Quit"
+msgstr "Salir"
 
 #: scripts/client/audio/audio_buses.gd
 msgid "Ambience volume"
@@ -494,11 +495,6 @@ msgid "Restore tab"
 msgstr "Restaurar pestaña"
 
 #: scripts/client/ui/settings_menu.gd
-#: scripts/client/ui/title_screen.gd
-msgid "Settings"
-msgstr "Ajustes"
-
-#: scripts/client/ui/settings_menu.gd
 #: scripts/client/ui/ui_confirm_dialog.gd
 msgctxt "button"
 msgid "Cancel"
@@ -509,9 +505,10 @@ msgctxt "button"
 msgid "Close"
 msgstr "Cerrar"
 
-#: scripts/client/ui/title_screen.gd
-msgid "Back"
-msgstr "Volver"
+#: scripts/client/ui/settings_menu.gd
+msgctxt "window_title"
+msgid "Settings"
+msgstr "Ajustes"
 
 #: scripts/client/ui/title_screen.gd
 msgid "Checking the server…"
@@ -520,10 +517,6 @@ msgstr "Comprobando el servidor…"
 #: scripts/client/ui/title_screen.gd
 msgid "Create account"
 msgstr "Crear cuenta"
-
-#: scripts/client/ui/title_screen.gd
-msgid "Email"
-msgstr "Correo"
 
 #: scripts/client/ui/title_screen.gd
 msgid "Enter your email and we will send you a link to choose a new password."
@@ -550,10 +543,6 @@ msgid "Online · %s"
 msgstr "En línea · %s"
 
 #: scripts/client/ui/title_screen.gd
-msgid "Password"
-msgstr "Contraseña"
-
-#: scripts/client/ui/title_screen.gd
 msgid "Remember email"
 msgstr "Recordar correo"
 
@@ -576,6 +565,26 @@ msgstr "correo@ejemplo.com"
 #: scripts/client/ui/title_screen.gd
 msgid "password"
 msgstr "contraseña"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Back"
+msgstr "Volver"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Settings"
+msgstr "Ajustes"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "field"
+msgid "Email"
+msgstr "Correo"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "field"
+msgid "Password"
+msgstr "Contraseña"
 
 #: scripts/client/ui/ui_confirm_dialog.gd
 msgctxt "button"

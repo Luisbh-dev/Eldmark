@@ -194,6 +194,7 @@ unique_name_in_owner = true
 custom_minimum_size = Vector2(140, 48)
 layout_mode = 2
 text = "Quit"
+metadata/l10n_ctx = "button"
 
 [node name="Spacer" type="Control" parent="Center/Panel/Column/Buttons"]
 layout_mode = 2
