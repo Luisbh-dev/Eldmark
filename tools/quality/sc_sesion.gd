@@ -3,7 +3,7 @@ extends RefCounted
 ##
 ## Loading phases, the game menu, a movement strip that opens a window with W held, leaving in combat, the
 ## "stuck" channel and a killed server. The captures are named after ids, not after titles, so the Spanish and
-## English runs line up. Pass [code]--kill-pid=N[/code] (the server process) to end with the killed-server
+## English runs line up. Pass [code]--kill-pid=N[/code] (the server process) to capture only the killed-server
 ## screen. The steps that need a feature check for it, so the same file captures the "before" of a tree that
 ## does not have it yet.
 
@@ -21,14 +21,15 @@ func run(drv: Variant) -> void:
 	if not await d.enter_world():
 		return
 	await d.wait(2.5)
+	if _kill_pid > 0:
+		await _server_down()
+		return
 	await d.shot("sesion/hud_reposo.png", "HUD at rest in the Vado Gris camp", "before touching anything")
 	await _menu()
 	await _movement_strip()
 	if _has_ui_root():
 		await _unstuck()
 		await _leave_in_combat()
-	if _kill_pid > 0:
-		await _server_down()
 
 
 func _has_ui_root() -> bool:
