@@ -124,14 +124,18 @@ func _hollow() -> void:
 				far = from_middle
 				target = r
 	var spot: Vector2 = Vector2(14.0, -14.0)
+	var face: Vector2 = Vector2.ZERO
 	if not target.is_empty():
 		var tp_pos: Vector3 = target["pos"]
-		var out: Vector2 = Vector2(tp_pos.x, tp_pos.z).normalized()
-		spot = d.open_spot([Vector2(tp_pos.x, tp_pos.z) + out * 3.0, Vector2(tp_pos.x, tp_pos.z) + out * 2.5 + Vector2(out.y, -out.x) * 2.0,
-				Vector2(tp_pos.x, tp_pos.z) + out * 2.5 - Vector2(out.y, -out.x) * 2.0, Vector2(tp_pos.x, tp_pos.z) + out * 4.0], 4.0)
+		# Towards the middle of the courtyard: the other way is the palisade, and the walkway above it.
+		var inward: Vector2 = -Vector2(tp_pos.x, tp_pos.z).normalized()
+		var side: Vector2 = Vector2(inward.y, -inward.x)
+		var base: Vector2 = Vector2(tp_pos.x, tp_pos.z)
+		face = base
+		spot = d.open_spot([base + inward * 3.0, base + inward * 2.5 + side * 2.0, base + inward * 2.5 - side * 2.0, base + inward * 4.0], 4.0)
 	else:
 		d.note("no se vio ningún Hueco al empezar")
-	await d.tp(spot.x, spot.y, d.yaw_to(spot.x, spot.y, 0.0, 0.0), 5.0, NAN, 0.5)
+	await d.tp(spot.x, spot.y, d.yaw_to(spot.x, spot.y, face.x, face.y), 5.0, NAN, 0.5)
 	var mark: int = _gains.size()
 	var end: int = Time.get_ticks_msec() + 200000
 	_spar.set_mode("fight")
