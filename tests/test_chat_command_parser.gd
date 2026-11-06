@@ -165,3 +165,8 @@ func test_command_table_is_consistent() -> void:
 			assert_true(parsed.kind != Kind.UNKNOWN, "\"/%s\" is recognized" % command_name)
 		assert_false(String(spec["help"]).is_empty(), "%s has help" % spec["id"])
 		assert_true(String(spec["usage"]).begins_with("/"), "%s has usage" % spec["id"])
+
+
+func test_stuck_command_has_a_canonical_and_a_spanish_name() -> void:
+	for text: String in ["/stuck", "/atascado", "/STUCK", "/Atascado  "]:
+		assert_eq(ChatCommandParser.parse(text).kind, Kind.STUCK, text)
