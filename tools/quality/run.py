@@ -451,13 +451,13 @@ def area_captura(ctx):
     before = ["--no-capture-presentation"] if ctx.args.before else []
     if ctx.want("capturas"):
         with server(ctx, "captura", extra=("--no-dummies",), bots=bots):
-            driver(ctx, "sc_captura.gd", "captura", name="Testigo", timeout=900, extra=before)
+            driver(ctx, "sc_captura.gd", "captura", realm="solmarch", name="Testigo", timeout=900, extra=before)
     if ctx.want("video"):
         video = ctx.out / "video"
         video.mkdir(parents=True, exist_ok=True)
         avi = video / "captura.avi"
         with server(ctx, "captura_video", extra=("--no-dummies",), bots=bots):
-            driver(ctx, "sc_captura.gd", "captura_video", name="Testigo", resolution=ctx.args.movie_resolution,
+            driver(ctx, "sc_captura.gd", "captura_video", realm="solmarch", name="Testigo", resolution=ctx.args.movie_resolution,
                         godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], extra=["--video", *before], timeout=3600)
         if avi.exists() and ctx.args.mp4 and shutil.which("ffmpeg"):
             subprocess.run([shutil.which("ffmpeg"), "-y", "-loglevel", "error", "-ss", "1.5", "-i", str(avi), "-c:v", "libx264",

@@ -13,7 +13,7 @@ extends SceneTree
 ## [br]- [code]fort_gate_damage_shattered.tres[/code]: holes through the planks with their torn rims and hanging boards (under 33 %);
 ## [br]- [code]fort_gate_damage_rubble.tres[/code]: planks, beams and splinters on the ground (the gate fallen).
 ## The pieces are in the gate's local frame (origin: center of the opening at ground level, plane x = 0, outside toward -X,
-## height 4.3 m, half width 2 m) and on both faces. Vertex colors give each piece its tone; the materials are plain.
+## height 4.3 m, half width 2 m) and on both faces. Vertex colors (sRGB) give each piece its tone; the materials are plain.
 
 const CUSTOM_DIR: String = "res://assets/models/environment/custom"
 const MATERIAL_DIR: String = "res://assets/materials/props"
@@ -24,9 +24,9 @@ const HALF_WIDTH: float = 2.0
 const FACE: float = 0.07
 
 ## Palette (vertex colors): raw wood under the weathered gray, the dark of a hole and old planks fallen on the ground.
-const FRESH: Color = Color(0.86, 0.66, 0.40)
-const DARK: Color = Color(0.045, 0.035, 0.03)
-const AGED: Color = Color(0.46, 0.35, 0.25)
+const FRESH: Color = Color(0.90, 0.68, 0.40)
+const DARK: Color = Color(0.07, 0.05, 0.04)
+const AGED: Color = Color(0.40, 0.30, 0.21)
 
 var _rng: RandomNumberGenerator = RandomNumberGenerator.new()
 var _failed: bool = false
@@ -67,11 +67,13 @@ func _build_splintered() -> ArrayMesh:
 	var dark := SurfaceTool.new()
 	dark.begin(Mesh.PRIMITIVE_TRIANGLES)
 	# Where the blows landed: (z, y, size).
-	var spots: Array[Vector3] = [Vector3(-1.05, 2.55, 0.62), Vector3(0.95, 1.65, 0.7), Vector3(-0.25, 3.45, 0.5),
-			Vector3(0.45, 0.85, 0.55), Vector3(-1.45, 1.05, 0.42), Vector3(1.4, 3.1, 0.45)]
+	var spots: Array[Vector3] = [Vector3(-1.05, 2.55, 1.05), Vector3(0.95, 1.65, 1.15), Vector3(-0.25, 3.4, 0.85),
+			Vector3(0.45, 0.85, 0.9), Vector3(-1.45, 1.05, 0.7), Vector3(1.4, 3.05, 0.75)]
 	for face: float in [-1.0, 1.0]:
 		for spot: Vector3 in spots:
 			_patch(fresh, face, spot.x, spot.y, spot.z, 0.035, FRESH)
+			# A dark gash in the middle of the raw wood, so that it reads from afar.
+			_patch(dark, face, spot.x, spot.y, spot.z * 0.5, 0.05, DARK)
 			var spikes: int = 3 + _rng.randi() % 3
 			for i: int in spikes:
 				var angle: float = _rng.randf() * TAU
@@ -80,7 +82,8 @@ func _build_splintered() -> ArrayMesh:
 				_spike(fresh, start, dir, _rng.randf_range(0.22, 0.5), _rng.randf_range(0.03, 0.06), FRESH.lightened(0.08))
 		# Cracks running between the patches.
 		for i: int in spots.size() - 1:
-			_crack(dark, face, Vector2(spots[i].x, spots[i].y), Vector2(spots[i + 1].x, spots[i + 1].y), 0.02)
+			if Vector2(spots[i].x, spots[i].y).distance_to(Vector2(spots[i + 1].x, spots[i + 1].y)) < 2.2:
+				_crack(dark, face, Vector2(spots[i].x, spots[i].y), Vector2(spots[i + 1].x, spots[i + 1].y), 0.035)
 	return _commit([fresh, dark])
 
 
@@ -90,7 +93,7 @@ func _build_shattered() -> ArrayMesh:
 	fresh.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var dark := SurfaceTool.new()
 	dark.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var holes: Array[Vector3] = [Vector3(-0.8, 1.9, 1.0), Vector3(0.9, 2.95, 0.85), Vector3(0.25, 0.95, 0.75)]
+	var holes: Array[Vector3] = [Vector3(-0.8, 1.9, 1.5), Vector3(0.9, 2.95, 1.3), Vector3(0.25, 0.95, 1.15)]
 	for face: float in [-1.0, 1.0]:
 		for hole: Vector3 in holes:
 			# Rim of raw wood, hole behind it a little larger, and the hole itself.
@@ -141,12 +144,16 @@ func _build_rubble() -> ArrayMesh:
 
 # A jagged patch in the YZ plane, on the face [param face] (-1 outside, +1 inside), extruded [param depth] m.
 func _patch(st: SurfaceTool, face: float, z: float, y: float, size: float, depth: float, color: Color) -> void:
-	var count: int = 11
+	# Taller than wide: the planks are vertical, so what breaks is a strip of them.
+	var count: int = 15
 	var ring: Array[Vector2] = []
+	var sway: float = _rng.randf_range(-0.25, 0.25)
 	for i: int in count:
-		var angle: float = TAU * float(i) / float(count)
-		var radius: float = size * 0.5 * (_rng.randf_range(0.55, 0.8) if i % 2 == 0 else _rng.randf_range(0.9, 1.15))
-		ring.append(Vector2(z + cos(angle) * radius * 1.1, y + sin(angle) * radius))
+		var angle: float = TAU * float(i) / float(count) + _rng.randf_range(-0.12, 0.12)
+		var radius: float = size * 0.5 * _rng.randf_range(0.62, 1.12)
+		var across: float = cos(angle) * radius * 0.62
+		var along: float = sin(angle) * radius * 1.3
+		ring.append(Vector2(z + across + along * sway, y + along))
 	var x0: float = face * FACE
 	var x1: float = face * (FACE + depth)
 	var n_out: Vector3 = Vector3(face, 0.0, 0.0)
@@ -276,6 +283,7 @@ func _material(file_name: String, roughness: float) -> Material:
 	var material := StandardMaterial3D.new()
 	material.resource_name = file_name
 	material.vertex_color_use_as_albedo = true
+	material.vertex_color_is_srgb = true
 	material.albedo_color = Color.WHITE
 	material.roughness = roughness
 	material.cull_mode = BaseMaterial3D.CULL_DISABLED
