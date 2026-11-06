@@ -21,6 +21,9 @@ extends Control
 signal confirmed
 ## The player canceled (button, Esc or [method cancel]).
 signal canceled
+## It opened or closed ([UIRoot] follows them to keep its window stack).
+signal opened
+signal closed
 
 const MIN_WIDTH: float = 380.0
 
@@ -87,7 +90,7 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _open and event.is_action_pressed(&"ui_cancel"):
+	if _open and not UIRoot.owns_cancel(self) and event.is_action_pressed(&"ui_cancel"):
 		cancel()
 		get_viewport().set_input_as_handled()
 
@@ -112,6 +115,7 @@ func open(title: String, message: String, confirm_text: String = "", cancel_text
 		if is_instance_valid(_camera_rig):
 			_camera_rig.set_ui_cursor_release(true, self)
 		UISounds.play(UISounds.OPEN)
+		opened.emit()
 	if is_inside_tree():
 		(_cancel_button if _focus_cancel else _confirm_button).grab_focus()
 
@@ -168,3 +172,4 @@ func _close() -> void:
 	visible = false
 	if is_instance_valid(_camera_rig):
 		_camera_rig.set_ui_cursor_release(false, self)
+	closed.emit()

@@ -19,6 +19,11 @@ extends Control
 ## The table is a [Tree] (fast and scrollable with hundreds of rows). The measurements, colors and texts
 ## are provisional. Client only.
 
+## It opened or closed ([UIRoot] follows them to keep its window stack: the scoreboard takes neither the cursor nor the
+## movement, but it is a window that is open).
+signal opened
+signal closed
+
 const WIDTH: float = 900.0
 const HEIGHT: float = 600.0
 const FONT_SIZE: int = 15
@@ -120,6 +125,7 @@ func open() -> void:
 	_open = true
 	visible = true
 	refresh(true)
+	opened.emit()
 
 
 func close() -> void:
@@ -128,6 +134,7 @@ func close() -> void:
 	_open = false
 	_held_by_key = false
 	visible = false
+	closed.emit()
 
 
 func is_open() -> bool:

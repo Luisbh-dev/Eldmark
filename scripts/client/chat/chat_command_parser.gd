@@ -18,6 +18,8 @@ extends RefCounted
 ## [br]- [code]/r texto[/code] [code]/responder[/code]: whisper to the last correspondent
 ## ([constant Kind.REPLY]; resolved by whoever holds the history: [ChatBox]).
 ## [br]- [code]/ayuda [comando][/code]: the list of commands or the detail of one ([constant Kind.HELP]).
+## [br]- [code]/atascado[/code] and its canonical name [code]/stuck[/code] (MUN-41, docs/localization.md section 9): the
+## stuck command ([constant Kind.STUCK]); the chat box hands it to whoever channels it ([UnstuckChannel]).
 ## [br]- [code]/invitar nombre[/code], [code]/salir[/code], [code]/expulsar nombre[/code],
 ## [code]/lider nombre[/code]: parties (SOC-06 and SOC-08).
 ## [br]- Since phase 5 (docs/platform.md §9, P7b), those handled by the server ([constant Kind.SERVER]): [code]/ignorar nombre[/code], [code]/designorar nombre[/code] and [code]/reportar
@@ -50,6 +52,8 @@ enum Kind {
 	KICK,
 	## [code]/lider nombre[/code].
 	LEADER,
+	## [code]/atascado[/code] or [code]/stuck[/code]: asks to be taken to a safe point (MUN-41).
+	STUCK,
 	## A command that does not exist.
 	UNKNOWN,
 	## A command that exists but is misused: [member Command.error] explains how.
@@ -92,6 +96,8 @@ const COMMANDS: Array[Dictionary] = [
 			"help": "Vuelves a recibir los mensajes de un jugador que ignorabas."},
 	{"id": &"report", "names": ["reportar"], "usage": "/reportar nombre categoría [comentario]",
 			"help": "Reporta a un jugador a la moderación (categorías: lenguaje, acoso, trampas, bot, nombre, otro)."},
+	{"id": &"stuck", "names": ["atascado", "stuck"], "usage": "/atascado",
+			"help": "Si te quedas atrapado, te lleva a un punto seguro de tu reino tras 10 s sin combatir."},
 	{"id": &"help", "names": ["ayuda"], "usage": "/ayuda [comando]",
 			"help": "Lista los comandos o explica uno."},
 ]
@@ -173,6 +179,8 @@ static func parse(line: String) -> Command:
 			_parse_with_name(command, spec, rest, Kind.LEADER)
 		&"leave":
 			command.kind = Kind.LEAVE
+		&"stuck":
+			command.kind = Kind.STUCK
 		&"ignore", &"unignore", &"report":
 			_parse_with_name(command, spec, rest, Kind.SERVER)
 			if command.kind == Kind.SERVER:

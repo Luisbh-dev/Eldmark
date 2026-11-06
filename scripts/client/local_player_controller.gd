@@ -97,8 +97,9 @@ func set_bot(brain: BotBrain) -> void:
 ## Suspends (or restores) the device's game input on behalf of [param holder]: while any
 ## holder has it suspended, the character does not move or use buttons even if keys are pressed, and the view
 ## follows the camera's (which the requester usually has with the cursor free). Each requester counts only
-## once. Used by the chat box while the player types (SOC-05). The input of a bot or a demo
-## is not affected.
+## once. Used by the chat box while the player types (SOC-05) and, through [UIRoot], by the windows that block movement
+## (UI-47: the settings, the menu, the dialogs, the inventory...). The input of a bot or a demo
+## is not affected. A text field with focus does the same on its own ([method is_text_input_focused]).
 func set_input_blocked(blocked: bool, holder: Object) -> void:
 	var key: int = holder.get_instance_id()
 	if blocked:
@@ -113,6 +114,15 @@ func is_input_blocked() -> bool:
 		if not is_instance_id_valid(key):
 			_input_blockers.erase(key)
 	return not _input_blockers.is_empty()
+
+
+## true if a text field ([LineEdit] or [TextEdit]) has keyboard focus: what is typed must not move the character, so the
+## device input is neutral, with or without a holder asking for it.
+func is_text_input_focused() -> bool:
+	if not is_inside_tree():
+		return false
+	var focus: Control = get_viewport().gui_get_focus_owner()
+	return focus is LineEdit or focus is TextEdit
 
 
 ## Last generated inputs (at most [constant HISTORY_SIZE]), from the oldest to the
@@ -166,7 +176,7 @@ func build_input(tick: int) -> PlayerInput:
 ## so that the next [method build_input] adds them and no short tap is lost.
 ## With a bot or a demo it does nothing, because their input does not depend on the device.
 func accumulate_presses() -> void:
-	if _bot != null or _demo != null or is_input_blocked():
+	if _bot != null or _demo != null or is_input_blocked() or is_text_input_focused():
 		return
 	var cursor_free: bool = _cursor_was_free
 	if is_instance_valid(_camera_rig):
@@ -216,7 +226,7 @@ func _device_input() -> PlayerInput:
 	input.buttons = buttons & ~_suppressed_buttons
 	# With input suspended (typing in chat) the character stays still with no buttons; mouse
 	# buttons that are held stay suppressed until released (above).
-	if is_input_blocked():
+	if is_input_blocked() or is_text_input_focused():
 		input.move = Vector2.ZERO
 		input.buttons = 0
 	# Aim shoulder (docs/abilities.md, section 3.2): a level that describes the view, not a

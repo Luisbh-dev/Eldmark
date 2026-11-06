@@ -521,3 +521,78 @@ func test_combat_swarms_fight_each_other_with_the_rewind_of_a_real_client() -> v
 			assert_eq(int(entry.get("malformed_packets", -1)), 0, "nor malformed packets")
 		if index == 0:
 			assert_eq(known, 9, "each bot of the first swarm got to know the 3 enemies")
+
+
+# --- Killing the server in a match (UI-06) ---------------------------------------------------------
+
+## First free UDP port of the session-flow lane (27100 to 27199), so this test never meets another suite's server.
+func _lane_port() -> int:
+	for port: int in range(27100, 27200):
+		var probe := PacketPeerUDP.new()
+		var error: Error = probe.bind(port)
+		probe.close()
+		if error == OK:
+			return port
+	return -1
+
+
+## A client with a window in this process loses its dedicated server (the process is killed, nothing is said): within 5 s the
+## connection-lost screen is up with Retry and Back, never a still image, and Back leads to the realm choice.
+func test_killing_the_dedicated_server_in_a_match_leads_to_retry_and_back_in_under_five_seconds() -> void:
+	var port: int = _lane_port()
+	if not assert_true(port > 0, "a free port in the lane's range"):
+		return
+	var log_name: String = "np_kill_server"
+	var server_pid: int = NetHarness.launch_process(PackedStringArray(["--server", "--port=%d" % port,
+			"--zone=%s" % LIGHT_ZONE, "--quit-after-ticks=%d" % (3600 * 3)]), log_name)
+	if not assert_true(server_pid > 0, "the server launches"):
+		return
+	_pids.append(server_pid)
+	var started_msec: int = Time.get_ticks_msec()
+	var log_path: String = _build_path("%s.log" % log_name)
+	var listening: bool = await _wait_for(func() -> bool:
+		var text: String = FileAccess.get_file_as_string(log_path)
+		return text.contains("escuchando en el puerto UDP") or not OS.is_process_running(server_pid), started_msec)
+	if not assert_true(listening and OS.is_process_running(server_pid), "the server is listening"):
+		return
+	var saved_config: ClientConfig = OnlineMain.config
+	var saved_hook: Callable = OnlineMain.quit_hook
+	var saved_interactive: bool = OnlineMain.force_interactive
+	var config := ClientConfig.new()
+	config.mode = ClientConfig.Mode.ONLINE
+	config.address = "127.0.0.1"
+	config.port = port
+	config.realm = NetProtocol.Realm.VARDHEIM
+	config.display_name = "Ana"
+	OnlineMain.config = config
+	OnlineMain.quit_hook = func(_code: int) -> void: pass
+	OnlineMain.force_interactive = true
+	var online: OnlineMain = (load("res://scenes/client/online_main.tscn") as PackedScene).instantiate() as OnlineMain
+	tree.root.add_child(online)
+	var in_world: bool = await _wait_for(func() -> bool:
+		var client: NetClient = online.get_client()
+		return client != null and client.get_state() == NetClient.State.IN_WORLD and online.get_hud() != null,
+				Time.get_ticks_msec())
+	if assert_true(in_world, "the client gets into the match"):
+		await tree.create_timer(1.0).timeout
+		var notice: ConnectionNotice = online.get_connection_notice()
+		OS.kill(server_pid)
+		var killed_msec: int = Time.get_ticks_msec()
+		var shown: bool = await _wait_for(func() -> bool: return notice.is_showing(), Time.get_ticks_msec())
+		var elapsed_ms: int = Time.get_ticks_msec() - killed_msec
+		assert_true(shown, "the connection-lost screen appears")
+		assert_true(elapsed_ms < 5000, "in under 5 s (%d ms)" % elapsed_ms)
+		assert_true(notice.get_retry_button().visible, "with Retry")
+		assert_true(notice.get_back_button().visible, "and Back")
+		notice.get_back_button().pressed.emit()
+		var back: bool = await _wait_for(func() -> bool:
+			var screen: RealmSelect = online.get_realm_select()
+			return screen != null and screen.is_visible_in_tree(), Time.get_ticks_msec())
+		assert_true(back, "Back leads to the realm choice, a screen with a way out")
+	if is_instance_valid(online):
+		tree.root.remove_child(online)
+		online.free()
+	OnlineMain.config = saved_config
+	OnlineMain.quit_hook = saved_hook
+	OnlineMain.force_interactive = saved_interactive
+	await wait_process_frames(2)

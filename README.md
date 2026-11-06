@@ -137,7 +137,8 @@ Keys are bound to physical key positions, so WASD works on any keyboard layout. 
 | Health potion / stamina potion | R / T |
 | Interact (hold to revive a downed ally or finish a downed enemy) | E |
 | Swap camera shoulder / zoom | V / mouse wheel |
-| Free the cursor while held (also shows the names of map markers) / release the cursor until you click | Alt / Esc |
+| Free the cursor while held (also shows the names of map markers) | Alt |
+| Close the top window; with none open, the game menu (continue, settings, stuck, disconnect, quit) | Esc |
 | Chat / party invite accept, decline | Enter / Y, N |
 | Map window / scoreboard | M / Tab |
 | Zoom the minimap (the two keys right of 0: `=` and `-` on a US layout) | = / - |
@@ -145,7 +146,7 @@ Keys are bound to physical key positions, so WASD works on any keyboard layout. 
 | Settings / controls help bar | F10 / F1 |
 | Debug panels / network ghost (client) | F3 / F4 |
 
-In the map window, the mouse wheel zooms, dragging with the left or middle button pans and a double click shows the whole zone again. Chat commands (`/r`, `/ignorar`, `/reportar`, ...) are in Spanish for now. The `--demo` flag plays a scripted route and combat for recording captures; see [getting started](docs/getting-started.md#offline-sandbox-and-startup-options).
+In the map window, the mouse wheel zooms, dragging with the left or middle button pans and a double click shows the whole zone again. Chat commands (`/r`, `/ignorar`, `/reportar`, `/atascado`, ...) are in Spanish for now (`/stuck` also works). The `--demo` flag plays a scripted route and combat for recording captures; see [getting started](docs/getting-started.md#offline-sandbox-and-startup-options).
 
 ## Project structure
 

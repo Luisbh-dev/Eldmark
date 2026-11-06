@@ -186,6 +186,9 @@ const MAX_TRACKED_DIFFS: int = 256
 ## Maximum health assumed until the snapshot's extra block has arrived.
 const DEFAULT_MAX_HEALTH: int = 1000
 ## Messages of [signal disconnected].
+## Seconds without a new snapshot, in the world, after which the connection counts as lost (UI-06). ENet only notices
+## a server that died after 3 to 8 s; this makes the "connection lost" screen appear within about 4 s.
+const SNAPSHOT_SILENCE_SECONDS: float = 4.0
 const TEXT_CONNECT_FAILED: String = "No se pudo conectar con el servidor %s:%d"
 const TEXT_CONNECTION_LOST: String = "Se perdió la conexión con el servidor"
 const TEXT_LEFT: String = "Has salido de la zona"
@@ -232,6 +235,7 @@ var _net_id: int = 0
 var _spawn_tick: int = 0
 var _own_teleport: int = 0
 var _last_notice_text: String = ""
+var _last_notice_code: int = -1
 var _rejected: bool = false
 var _reject_result: int = 0
 var _reject_text: String = ""
@@ -249,6 +253,8 @@ var _snapshots_late: int = 0
 var _snapshots_with_state: int = 0
 var _malformed_packets: int = 0
 var _newest_snapshot_local_tick: int = 0
+# Local tick of the own spawn: the silence is counted from here until the first snapshot arrives.
+var _spawn_local_tick: int = 0
 
 # Combat: own extra block from the last reconciled snapshot and queue of other entities' events.
 var _health: int = DEFAULT_MAX_HEALTH
@@ -475,6 +481,15 @@ func leave() -> void:
 		_state = State.LEAVING
 		return
 	_close_session(TEXT_LEFT)
+
+
+## Asks the server to take the player to the nearest safe point of their realm (UNSTUCK_REQUEST, MUN-41): a 10 s
+## channel out of combat that damage interrupts, with a 5 minute cooldown. The server answers with NOTICEs; see
+## [UnstuckChannel]. Returns false if there is no session in the world or it could not be sent.
+func send_unstuck() -> bool:
+	if _state != State.IN_WORLD:
+		return false
+	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, NetMessages.UnstuckRequest.new().encode()) == OK
 
 
 ## Sends a DEBUG_COMMAND ([constant NetProtocol.DEBUG_TELEPORT]...). The server only accepts it
@@ -847,6 +862,12 @@ func get_last_notice_text() -> String:
 	return _last_notice_text
 
 
+## [enum NetProtocol.NoticeCode] of the last server NOTICE (-1 if none has arrived): a server that is closing sends
+## [constant NetProtocol.NoticeCode.SHUTDOWN] before dropping the connection.
+func get_last_notice_code() -> int:
+	return _last_notice_code
+
+
 ## Session statistics (all since the own SPAWN unless stated otherwise):
 ## [br]- [code]local_ticks[/code], [code]spawn_tick[/code], [code]first_real_tick[/code],
 ## [code]predicted_tick[/code], [code]server_tick[/code] (last reconciled snapshot),
@@ -1044,6 +1065,9 @@ func write_report(path: String) -> Error:
 func _physics_process(_delta: float) -> void:
 	_local_tick += 1
 	_transport.poll(_local_tick)
+	if _state == State.IN_WORLD and _is_server_silent():
+		_close_session(TEXT_CONNECTION_LOST)
+		return
 	if _state == State.IN_WORLD:
 		_reconcile_latest()
 		var steps: int = _tick_sync.next_steps(_prediction.get_predicted_tick())
@@ -1064,6 +1088,13 @@ func _physics_process(_delta: float) -> void:
 	_inventory.tick(Time.get_ticks_msec())
 	_smoother.physics_step()
 	_transport.flush()
+
+
+# true if no new snapshot has arrived for [constant SNAPSHOT_SILENCE_SECONDS]: the server is gone even if ENet has not
+# timed out yet. Counted in local ticks, so a stall of this client does not look like a silent server.
+func _is_server_silent() -> bool:
+	var silent_ticks: int = _local_tick - maxi(_newest_snapshot_local_tick, _spawn_local_tick)
+	return silent_ticks > int(SNAPSHOT_SILENCE_SECONDS * float(Engine.physics_ticks_per_second))
 
 
 # Reconciles with the newest snapshot that has not already been reconciled (out-of-order ones do not count).
@@ -1549,6 +1580,7 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 				_malformed_packets += 1
 			else:
 				_last_notice_text = notice.text
+				_last_notice_code = notice.code
 				notice_received.emit(notice.code, notice.text)
 		NetProtocol.MSG_OBJECT_STATE:
 			_on_object_state(bytes)
@@ -1761,6 +1793,7 @@ func _on_own_spawn(spawn: NetMessages.EntitySpawn) -> void:
 	_prediction.start(spawn.spawn_tick, spawn.state, first_real_tick)
 	_projectile_world.set_local(spawn.net_id, spawn.realm,
 			StringName(_welcome.zone_id) if _welcome != null else &"", character, _prediction, _rtt_ticks)
+	_spawn_local_tick = _local_tick
 	_state = State.IN_WORLD
 	local_spawned.emit(character)
 

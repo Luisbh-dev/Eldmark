@@ -142,7 +142,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	if InputMap.has_action(&"open_map") and event.is_action_pressed(&"open_map") and _can_toggle():
 		toggle()
 		get_viewport().set_input_as_handled()
-	elif _open and InputMap.has_action(&"toggle_cursor") and event.is_action_pressed(&"toggle_cursor"):
+	elif _open and not UIRoot.owns_cancel(self) and InputMap.has_action(&"toggle_cursor") \
+			and event.is_action_pressed(&"toggle_cursor"):
 		close()
 		get_viewport().set_input_as_handled()
 
@@ -459,7 +460,11 @@ func _clamp_center() -> void:
 
 
 func _can_toggle() -> bool:
-	return is_instance_valid(_client)
+	if not is_instance_valid(_client):
+		return false
+	# Not over the game menu, which is modal.
+	var ui: UIRoot = UIRoot.find(self)
+	return ui == null or not ui.is_game_menu_open()
 
 
 func _realm() -> int:

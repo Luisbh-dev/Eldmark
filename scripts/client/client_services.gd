@@ -17,6 +17,10 @@ extends Node
 ## is loaded afterwards) receive the player's shadows and grass distance on entering the tree,
 ## but only if the player has set them: without them it costs nothing. F10 ([code]open_settings[/code])
 ## opens and closes the window; settings are saved when it is closed and on exit.
+## [br][br]
+## [b]Interface manager.[/b] It also builds the [UIRoot] (UI-03): the layers, the window stack and the game menu. The
+## settings window and its dialog live on its windows layer and are registered in its stack, so Esc and the cursor treat
+## them like any other window once a session begins.
 
 ## Layer of the UI windows (above the HUD, below the tooltip).
 const UI_LAYER: int = 80
@@ -24,6 +28,7 @@ const NODE_NAME: String = "ClientServices"
 
 var _audio: AudioDirector = null
 var _settings: ClientSettings = null
+var _ui_root: UIRoot = null
 var _layer: CanvasLayer = null
 var _menu: SettingsMenu = null
 var _confirm: UIConfirmDialog = null
@@ -54,10 +59,9 @@ func _ready() -> void:
 	add_child(_audio)
 	AudioBuses.reset_volumes()
 
-	_layer = CanvasLayer.new()
-	_layer.name = "WindowLayer"
-	_layer.layer = UI_LAYER
-	add_child(_layer)
+	_ui_root = UIRoot.new()
+	add_child(_ui_root)
+	_layer = _ui_root.get_layer(UIRoot.Layer.WINDOWS)
 	_menu = SettingsMenu.new()
 	_layer.add_child(_menu)
 	# The dialog goes after the window so it draws over it: "Restore all" opens it from inside the window.
@@ -65,6 +69,9 @@ func _ready() -> void:
 	_layer.add_child(_confirm)
 
 	_menu.setup(_settings, _confirm)
+	_ui_root.register_window(_menu, UIRoot.POLICY_WINDOW)
+	_ui_root.register_window(_confirm, UIRoot.POLICY_WINDOW)
+	_ui_root.set_settings_menu(_menu)
 	_settings.apply_all(get_tree(), true)
 	_settings.changed.connect(_on_setting_changed)
 	get_tree().node_added.connect(_on_node_added)
@@ -88,6 +95,11 @@ func _unhandled_input(event: InputEvent) -> void:
 ## This client's audio director.
 func get_audio() -> AudioDirector:
 	return _audio
+
+
+## The interface manager ([UIRoot]): layers, window stack and game menu.
+func get_ui_root() -> UIRoot:
+	return _ui_root
 
 
 ## The settings in use.

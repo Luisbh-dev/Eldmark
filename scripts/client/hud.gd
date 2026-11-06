@@ -151,6 +151,7 @@ func _ready() -> void:
 	_death.opened.connect(_hint_respawn_map)
 	_death.opened.connect(_on_death_opened)
 	_death.closed.connect(_on_death_closed)
+	_register_window(_death, UIRoot.POLICY_SCREEN)
 	_death.get_template_selector().template_chosen.connect(_on_template_chosen)
 	_setup_ability_hud()
 	_update_crosshair()
@@ -503,6 +504,8 @@ func _setup_world_map() -> void:
 			_war_hud.get_map() if is_instance_valid(_war_hud) else null, _world)
 	_world_map.opened.connect(_on_map_opened)
 	_world_map.respawn_option_chosen.connect(_on_map_option_chosen)
+	# The map frees the cursor but does not stop the character: you read it while you keep moving (UI-47).
+	_register_window(_world_map, UIRoot.POLICY_VIEW)
 
 
 # Creates (again, if there already was one) the zone scoreboard: the last child, above everything else.
@@ -514,6 +517,7 @@ func _setup_scoreboard() -> void:
 	_scoreboard.name = "Scoreboard"
 	add_child(_scoreboard)
 	_scoreboard.bind(_client)
+	_register_window(_scoreboard, UIRoot.POLICY_PASSIVE)
 
 
 # Creates (again, if there already were some) the game hints: right above the death screen (undimmed: the
@@ -548,6 +552,22 @@ func _setup_chat() -> void:
 	add_child(_chat)
 	move_child(_chat, _death.get_index())
 	_chat.bind(_client, _camera_rig, _client.get_controller())
+	_register_window(_chat, UIRoot.POLICY_WINDOW)
+	var ui: UIRoot = UIRoot.find(self)
+	if ui != null:
+		_chat.stuck_handler = ui.request_unstuck
+		var unstuck: UnstuckChannel = ui.get_unstuck()
+		if not unstuck.refused.is_connected(_on_unstuck_refused):
+			unstuck.refused.connect(_on_unstuck_refused)
+
+
+# The stuck command was refused here (in combat, running, cooling down): the reason, in the chat.
+func _on_unstuck_refused(reply: int) -> void:
+	var ui: UIRoot = UIRoot.find(self)
+	var cooldown: float = ui.get_unstuck().get_cooldown_left() if ui != null else 0.0
+	var text: String = UnstuckChannel.refusal_text(reply, cooldown)
+	if is_instance_valid(_chat) and not text.is_empty():
+		_chat.add_system_text(text)
 
 
 # Creates (again, if there already was one) the party interface: on the left, below the death screen, with
@@ -579,6 +599,15 @@ func _setup_social_menu() -> void:
 	add_child(_social_menu)
 	move_child(_social_menu, _death.get_index())
 	_social_menu.setup(_client, _chat, _camera_rig)
+	_register_window(_social_menu, UIRoot.POLICY_WINDOW)
+
+
+# Puts [param window] in the interface manager's stack with [param policy] (UI-03), if this scene has one. The HUD alone
+# (tests, the gallery) has none and the windows keep binding the camera by hand.
+func _register_window(window: Node, policy: int) -> void:
+	var ui: UIRoot = UIRoot.find(self)
+	if ui != null and is_instance_valid(window):
+		ui.register_window(window, policy)
 
 
 # --- Inventory and character (phase 5) ----------------------------------------------------------
@@ -612,6 +641,8 @@ func _setup_inventory() -> void:
 	_character_window.bind_camera(_camera_rig)
 	_split_dialog.bind_camera(_camera_rig)
 	_destroy_dialog.bind_camera(_camera_rig)
+	for window: Node in [_inventory_window, _character_window, _split_dialog, _destroy_dialog]:
+		_register_window(window, UIRoot.POLICY_WINDOW)
 	var inventory: ClientInventory = _client.get_inventory()
 	_inventory_window.bind(inventory, _client.get_progress(), _split_dialog, _destroy_dialog)
 	_character_window.bind(inventory, _client.get_progress(), _inventory_window)
@@ -629,6 +660,10 @@ func _add_below_death(control: Control) -> void:
 
 func _can_toggle_inventory_windows() -> bool:
 	if not is_instance_valid(_inventory_window) or not is_instance_valid(_character_window) or _death.is_open():
+		return false
+	# Not over the game menu, which is modal.
+	var ui: UIRoot = UIRoot.find(self)
+	if ui != null and ui.is_game_menu_open():
 		return false
 	return not (is_instance_valid(_chat) and _chat.is_open())
 
