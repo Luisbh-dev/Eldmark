@@ -7,8 +7,8 @@
 #      50 gold and a potion); it leaves;
 #   2. the same account enters again and the bot SEES what was saved (the gold, the potion) in a new session;
 #   3. a third bot is connected when the container is stopped with "docker stop" (SIGTERM): the zone must announce
-#      the shutdown, save and release the character, deregister, exit with code 0 and leave a report with
-#      "closed": true.
+#      the shutdown (the bot receives the notice), save and release the character, deregister, exit with code 0 and
+#      leave a report with "closed": true; the zone reached "healthy" first and wrote user://logs/godot.log into its volume.
 #
 # Usage, from the root of the repository: tools/ci/zone_container_check.sh <godot>
 #   godot  Godot executable that runs the bots from the project sources (already imported)
@@ -144,6 +144,16 @@ for _ in $(seq 1 120); do
 done
 [ "$LIVE" = "1" ] || fail "the zone never became live"
 ZONE_ID="$(compose ps -q zone-vado-gris)"
+# The image's HEALTHCHECK (report freshness; start period 90 s) is what remote_deploy.sh waits for.
+HEALTHY=0
+for _ in $(seq 1 60); do
+	if [ "$(docker inspect -f '{{.State.Health.Status}}' "$ZONE_ID")" = "healthy" ]; then
+		HEALTHY=1
+		break
+	fi
+	sleep 3
+done
+[ "$HEALTHY" = "1" ] || fail "the zone never became healthy (status: $(docker inspect -f '{{.State.Health.Status}}' "$ZONE_ID"))"
 # The platform received the zone's build id when it registered: it is the one of the exported server.
 EXPECTED_BUILD="$(tr -d '
 ' < exports/server/BUILD_ID 2> /dev/null || true)"
@@ -221,6 +231,11 @@ echo "docker stop (SIGTERM) with a bot inside"
 STOP_START="$(date +%s)"
 docker stop -t 45 "$ZONE_ID" > /dev/null
 echo "The container stopped in $(($(date +%s) - STOP_START)) s"
+# The bot ends by itself once the server cuts it off; give it time to write its report before killing it.
+for _ in $(seq 1 20); do
+	kill -0 "$BOT3" 2> /dev/null || break
+	sleep 1
+done
 kill "$BOT3" 2> /dev/null || true
 wait "$BOT3" 2> /dev/null || true
 
@@ -231,6 +246,14 @@ for expected in "[entrypoint] signal received" "Cierre del servidor: apareció e
 	"Servidor cerrado" "[entrypoint] the server exited with code 0"; do
 	grep -qF "$expected" "$WORK/zone-container.log" || fail "the zone log lacks \"$expected\""
 done
+if grep -qE "Could not create directory|Failed to open log file" "$WORK/zone-container.log"; then
+	fail "the zone cannot write its Godot logs (user:// is not writable)"
+fi
+# The log volume is owned by the unprivileged user: godot.log must be in it after the stop.
+LOG_VOLUME="$(docker inspect -f '{{range .Mounts}}{{if eq .Destination "/home/eldmark/.local/share/godot"}}{{.Name}}{{end}}{{end}}' "$ZONE_ID")"
+[ -n "$LOG_VOLUME" ] || fail "the zone has no log volume"
+docker run --rm --entrypoint sh -v "$LOG_VOLUME:/v:ro" "$(docker inspect -f '{{.Config.Image}}' "$ZONE_ID")" \
+	-c 'find /v -path "*logs/godot.log" -size +0 | grep -q .' || fail "user://logs/godot.log is not in the log volume"
 docker cp "$ZONE_ID:/run/eldmark/report.json" "$WORK/zone-report.json"
 "$PYTHON" -I - "$WORK/zone-report.json" << 'PY'
 import json, sys
@@ -245,6 +268,14 @@ if report.get("players", {}).get("at_stop", 0) < 1:
 PY
 [ "$(psql "select count(*) from character_leases where character_id = $CHARACTER_ID and zone_instance_id is null and released_at is not null")" = "1" ] \
 	|| fail "the character is not released after the stop"
+[ -f "$WORK/bot3.json" ] || fail "the connected bot wrote no report"
+"$PYTHON" -I - "$WORK/bot3.json" << 'PY'
+import json, sys
+
+third = json.load(open(sys.argv[1], encoding="utf8"))
+if "cerrando" not in third.get("disconnect_text", ""):
+    sys.exit("the connected bot did not get the shutdown notice: disconnect_text=%r" % third.get("disconnect_text"))
+PY
 VERSION3="$(psql "select save_version from character_progress where character_id = $CHARACTER_ID")"
 [ "$VERSION3" -gt "$VERSION2" ] || fail "no final save at the stop (save_version $VERSION2 -> $VERSION3)"
 [ "$(psql "select status from zone_instances limit 1")" = "stopped" ] \

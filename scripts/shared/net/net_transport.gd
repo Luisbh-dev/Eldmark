@@ -117,7 +117,7 @@ var _guard: GuardedEnetPeer = null
 var _is_server: bool = false
 # The connection goes over DTLS (host or connect_to with TLSOptions).
 var _dtls: bool = false
-# Test hook (ENV_CLIENT_STARTS_DISCONNECT): the client starts the disconnect, as it did before.
+# Test hook (ENV_CLIENT_STARTS_DISCONNECT): the client starts the disconnect, as plain-UDP clients did before.
 var _client_starts_disconnect: bool = false
 var _now_tick: int = 0
 # Increases on every close(): stops event delivery if a listener closes the transport.
@@ -342,7 +342,9 @@ func complete_auth(peer_id: int) -> Error:
 ## Over plain UDP the same rule avoids a crash of the engine: the exported [i]release[/i] Linux server (4.7.2) dies
 ## with SIGBUS when it handles a DISCONNECT that the client started (it does not with a disconnect it started
 ## itself). [constant ENV_CLIENT_STARTS_DISCONNECT] brings the old behavior back for the canary of CI
-## (tools/ci/smoke_server.sh --canary), which tells when an engine update fixes it.
+## (tools/ci/engine_canary.sh), which tells when an engine update fixes it. Every other way a plain-UDP client
+## ends the connection (close, leaving the tree, the forced fallback) resets its ENet peer first, so no DISCONNECT
+## is sent and the server times the peer out.
 func disconnect_after_flush(peer_id: int) -> void:
 	if _enet == null or not _is_known(peer_id) or _closing.has(peer_id):
 		return
@@ -500,12 +502,24 @@ func _teardown() -> void:
 		_sample_wire_stats()
 		if _mp != null:
 			_mp.multiplayer_peer = null
+		_reset_plain_client_peers()
 		if _guard != null:
 			# Also closes the ENet peer and releases its signals (otherwise they would stay referenced).
 			_guard.close()
 		else:
 			_enet.close()
 	_reset_state()
+
+
+# A plain-UDP client must not send a DISCONNECT: the exported release Linux server crashes handling it (see
+# disconnect_after_flush). Resetting the peers drops the connection silently; the server times them out.
+func _reset_plain_client_peers() -> void:
+	if _enet == null or _is_server or _dtls or _client_starts_disconnect:
+		return
+	if _enet.get_connection_status() == MultiplayerPeer.CONNECTION_DISCONNECTED:
+		return
+	for packet_peer: ENetPacketPeer in _enet.host.get_peers():
+		packet_peer.reset()
 
 
 func _reset_state() -> void:
@@ -615,7 +629,7 @@ func _force_pending_disconnects() -> void:
 			_closing.erase(peer_id)
 			continue
 		if not _is_server and not _client_starts_disconnect and _is_known(peer_id):
-			# With DTLS, the client closes the whole connection (see disconnect_after_flush).
+			# The client closes the whole connection (see disconnect_after_flush); plain UDP resets the peer first.
 			var was_mp_connected: bool = _mp_connected.has(peer_id)
 			_forget_peer(peer_id)
 			_queue_disconnect(peer_id, was_mp_connected)
@@ -640,6 +654,7 @@ func _close_enet_keeping_events() -> void:
 	_sample_wire_stats()
 	if _mp != null:
 		_mp.multiplayer_peer = null
+	_reset_plain_client_peers()
 	_enet.close()
 	_enet = null
 

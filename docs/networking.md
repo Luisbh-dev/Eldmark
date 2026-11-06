@@ -487,7 +487,7 @@ server to cut (`NetTransport.disconnect_after_flush`), and closes everything its
   release server, so plain UDP is for local and test servers only (production zones are DTLS-only: the platform does not
   hand out any other).
 - **How we notice.** `tools/ci/engine_canary.sh` (a step of `export.yml` that never fails the run) sets
-  `ELDMARK_CLIENT_STARTS_DISCONNECT=1`, which brings the old behavior back, and reports as a warning if the server still dies
+  `ELDMARK_CLIENT_STARTS_DISCONNECT=1`, which makes the client start the disconnect over plain UDP as it did before the rule, and reports as a warning if the server still dies
   and as a notice if it survives (an engine update fixed it: remove the variable and the canary). The smoke test also runs
   over plain UDP with the rule in place (`PLAIN=1 tools/ci/smoke_server.sh`), and `tests/test_dtls_loopback.gd` checks that the
   client's ENet peer stays connected after `disconnect_after_flush`.

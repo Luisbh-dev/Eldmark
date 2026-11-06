@@ -19,7 +19,6 @@ if [ "${1:-}" = "--healthcheck" ]; then
 	now="$(date +%s)"
 	modified="$(stat -c %Y "$REPORT")"
 	[ $((now - modified)) -lt "$MAX_REPORT_AGE_S" ] || exit 1
-	# After the shutdown the report says closed: the container is going away, not unhealthy.
 	exit 0
 fi
 

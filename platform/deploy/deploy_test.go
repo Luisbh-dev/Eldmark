@@ -691,7 +691,7 @@ func TestCheckSecrets(t *testing.T) {
 func TestZoneImageFiles(t *testing.T) {
 	dockerfile := string(readFile(t, "zone.Dockerfile"))
 	for _, want := range []string{"FROM debian:bookworm-slim", "--uid 10001", "USER eldmark:eldmark", "HEALTHCHECK",
-		"ENTRYPOINT [\"/usr/local/bin/zone-entrypoint.sh\"]", "exports/server", "EXPOSE 24600/udp"} {
+		"ENTRYPOINT [\"/usr/local/bin/zone-entrypoint.sh\"]", "exports/server", "/home/eldmark/.local/share/godot", "chown -R eldmark:eldmark /home/eldmark", "EXPOSE 24600/udp"} {
 		if !strings.Contains(dockerfile, want) {
 			t.Errorf("zone.Dockerfile lacks %q", want)
 		}

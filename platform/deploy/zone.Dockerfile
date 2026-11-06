@@ -18,8 +18,9 @@ RUN apt-get update \
 	&& apt-get install -y --no-install-recommends ca-certificates \
 	&& rm -rf /var/lib/apt/lists/* \
 	&& useradd --system --uid 10001 --user-group --create-home --home-dir /home/eldmark --shell /usr/sbin/nologin eldmark \
-	&& mkdir -p /opt/eldmark /run/eldmark \
-	&& chown eldmark:eldmark /run/eldmark
+	&& mkdir -p /opt/eldmark /run/eldmark /home/eldmark/.local/share/godot \
+	&& chown eldmark:eldmark /run/eldmark \
+	&& chown -R eldmark:eldmark /home/eldmark
 
 COPY ${SERVER_DIR}/ /opt/eldmark/
 COPY platform/deploy/zone-entrypoint.sh /usr/local/bin/zone-entrypoint.sh

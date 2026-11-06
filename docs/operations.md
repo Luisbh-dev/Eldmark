@@ -96,6 +96,8 @@ docker compose --env-file staging.env run --rm platform migrate up
 docker compose --env-file staging.env --profile zonas up -d
 ```
 
+**First deploy: GHCR access.** Packages pushed to GHCR are private the first time. Before the first `compose pull`, either make the three packages (`eldmark-zone`, `eldmark-platform`, `eldmark-ops`) public in the GitHub package settings, or run `docker login ghcr.io -u <user>` on the VPS with a token that only has `read:packages` (the credentials stay in the VPS user's `~/.docker/config.json`). Otherwise the pull fails with `unauthorized`.
+
 **With `deploy.yml`** (switched off): *Actions > Deploy > Run workflow*, with `publish` ticked, the `export_run_id` of a green Export run and a `tag` (never `latest`). It pushes `ghcr.io/<owner>/eldmark-{zone,platform,ops}:<tag>`, copies the compose file and runs `tools/ci/remote_deploy.sh` on the VPS over SSH. That script writes `images.env` with the new tags (keeping the previous one as `images.env.previous`), pulls, applies the migrations, recreates what changed and waits for the zones to be healthy. A zone whose image changed gets SIGTERM, so the players receive the shutdown notice and nothing is lost.
 
 **Rolling back:**
@@ -131,8 +133,8 @@ Daily dumps, the weekly restore test and point-in-time recovery are in [platform
 Godot 4.7.2 dies with SIGBUS (exit code 135) when it handles a DISCONNECT that a **plain-UDP** client started. A core dump from the
 runner puts the main thread in the engine, in a loop that follows a pointer that is not canonical, always at the same address; it
 is not a file or alignment problem and it is not in our scripts. It does not happen over DTLS (production), in the debug export,
-in the editor or on Windows, nor when the server starts the disconnect. The game never triggers it: the client waits for the server
-to cut ([networking.md section 3](networking.md#who-starts-the-disconnect-an-engine-crash-tec-12)). What this means for you:
+in the editor or on Windows, nor when the server starts the disconnect. The client avoids it: it waits for the server
+to cut, and every other plain-UDP close resets the ENet peer first so no DISCONNECT goes out (the second part is not yet verified against the release server, only the `peer_disconnect_later` path has a canary) ([networking.md section 3](networking.md#who-starts-the-disconnect-an-engine-crash-tec-12)). What this means for you:
 plain UDP is for local and test servers; do not run a release server without a certificate on a machine that strangers can reach,
 because a raw ENet DISCONNECT from anyone takes it down. `tools/ci/engine_canary.sh` runs on every CI run and tells (as a notice)
 when an engine update fixes it.

@@ -3,7 +3,9 @@
 #
 # The exported RELEASE Linux server of Godot 4.7.2 dies with SIGBUS (exit code 135) when it handles a DISCONNECT that a
 # client over plain UDP started; over DTLS, or when the server starts the disconnect, it does not. NetTransport avoids
-# it (the client waits for the server to cut), so the game never triggers it. This script brings the old behavior back
+# it (the client waits for the server to cut; the other plain-UDP closes reset the ENet peer so no DISCONNECT goes
+# out), so the game should not trigger it. Only the client-started disconnect of peer_disconnect_later is exercised here;
+# the peer_disconnect_now path (close) is covered by the reset, not yet by a canary. This script brings the old behavior back
 # (ELDMARK_CLIENT_STARTS_DISCONNECT=1) and reports what the server does:
 #   - it dies from a signal (exit code 128 or more: 135 SIGBUS in most runs, 139 SIGSEGV in some): the bug is still there (a warning; the workaround stays);
 #   - it ends well: the engine no longer has it (a notice: the workaround and this canary can be removed).
