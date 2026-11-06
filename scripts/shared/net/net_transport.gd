@@ -361,6 +361,13 @@ func disconnect_after_flush(peer_id: int) -> void:
 	_closing[peer_id] = _now_tick + FORCE_DISCONNECT_TICKS
 
 
+## Test hook: when [param enabled], a plain-UDP client sends the ENet DISCONNECT on [method close] (and starts the
+## disconnect in [method disconnect_after_flush]), as ENV_CLIENT_STARTS_DISCONNECT does. Tests that need the server to notice an
+## abrupt leave at once use it; the game never does (see [method disconnect_after_flush]).
+func set_client_starts_disconnect(enabled: bool) -> void:
+	_client_starts_disconnect = enabled
+
+
 ## Receives what has arrived, delivers signals and advances the simulator. Called once at the
 ## start of the owner's physics tick [param now_tick].
 func poll(now_tick: int) -> void:

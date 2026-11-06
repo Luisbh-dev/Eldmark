@@ -397,6 +397,7 @@ func test_leaving_while_loading_cancels_the_prepared_progress() -> void:
 	if not assert_true(loading, "WELCOME and LOADING"):
 		return
 	assert_not_null(_progress().get_prepared(peer_id[0]), "prepared before the WELCOME")
+	client.transport.set_client_starts_disconnect(true)
 	client.transport.close()
 	var released: bool = await _run_until(func() -> bool: return not _releases().is_empty())
 	assert_true(released, "it is released")
