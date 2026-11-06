@@ -24,6 +24,9 @@ const BakedMultiMeshScript: GDScript = preload("res://scripts/world/baked_multim
 const ZoneRootScript: GDScript = preload("res://scripts/world/zone_root.gd")
 const WallLightTagScript: GDScript = preload("res://scripts/world/wall_light_tag.gd")
 
+## Radius (m) around a camp's tents where the grass stays thin (the trodden ground); farther out it thins less.
+const TRODDEN_CAMP_RADIUS: float = 10.0
+
 const ZONE_DIR: String = "res://scenes/world/zones/vado_gris"
 const DATA_DIR: String = ZONE_DIR + "/terrain"
 const TERRAIN_ASSETS_PATH: String = ZONE_DIR + "/vado_gris_terrain_assets.tres"
@@ -373,7 +376,8 @@ func _paint(x: float, z: float, h: float, slope: float) -> Vector3i:
 	var trodden: float = maxf(wall_band * (1.0 - smoothstep(150.0, 175.0, absf(x))), camp)
 	if trodden > 0.05:
 		base = T_GRAVEL if n2 > 0.1 else T_DIRT
-		overlay = T_DRY if z < 0.0 else T_GRASS
+		# Grass in both halves (V6-01..V6-03): the dry layer made Vardheim's camps read as ochre earth.
+		overlay = T_GRASS
 		blend = clampf(1.0 - trodden + n * 0.9 + 0.3, 0.0, 1.0)
 
 	# Fort plateau: earth and gravel.
@@ -898,8 +902,12 @@ func _place_grass() -> void:
 			# Next to the roads, a thicker edge of tufts.
 			if road < 4.5:
 				keep = maxf(keep, 0.7)
-			if Layout.camp_distance(cx, cz) < Layout.CAMP_RADIUS:
+			# Only the trodden disc around the tents is bare; the rest of the camp radius keeps most of the grass.
+			var camp_d: float = Layout.camp_distance(cx, cz)
+			if camp_d < TRODDEN_CAMP_RADIUS:
 				keep *= 0.3
+			elif camp_d < Layout.CAMP_RADIUS:
+				keep *= 0.55
 			if _in_ruins(cx, cz, 0.5):
 				keep *= 0.35
 			if _grass_rng.randf() > (keep * 0.6 if not _in_play_area(cx, cz) else keep):
@@ -916,7 +924,7 @@ func _place_grass() -> void:
 				var h: float = _ground(x, z)
 				if is_nan(h) or h > 40.0 or _ground_slope(x, z) > 32.0:
 					continue
-				var dryness: float = clampf(0.5 + _layout.paint_noise(x, z) * 1.3 + smoothstep(-20.0, 150.0, -z) * 0.4 - smoothstep(-20.0, 150.0, z) * 0.6, 0.0, 1.0)
+				var dryness: float = clampf(0.5 + _layout.paint_noise(x, z) * 1.3 + smoothstep(-20.0, 150.0, -z) * 0.15 - smoothstep(-20.0, 150.0, z) * 0.6, 0.0, 1.0)
 				var center: float = 1.0 - smoothstep(30.0, 110.0, absf(z))
 				var dry_chance: float = clampf(dryness * 0.55 + center * 0.12, 0.0, 0.7)
 				var mesh_id: int = _grass_variant(z, dry_chance)
@@ -1097,7 +1105,7 @@ func _add_environment() -> void:
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
 	# Low ambient: the directional light is provided by the sun. With the sky clearing in the west and the
 	# dark clouds in the east, the ambient already brings a color gradient, not a uniform gray.
-	environment.ambient_light_energy = 0.55
+	environment.ambient_light_energy = 0.8
 	environment.ambient_light_sky_contribution = 1.0
 	environment.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	environment.tonemap_mode = Environment.TONE_MAPPER_AGX
@@ -1105,7 +1113,7 @@ func _add_environment() -> void:
 	environment.tonemap_white = 6.0
 	environment.ssao_enabled = true
 	environment.ssao_radius = 1.6
-	environment.ssao_intensity = 1.6
+	environment.ssao_intensity = 1.0
 	# Screen-space light bounce: the inside of the fort and the foot of the walls do not stay black.
 	environment.ssil_enabled = true
 	environment.ssil_radius = 4.0
