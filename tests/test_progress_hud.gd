@@ -183,6 +183,24 @@ func test_repeated_gains_of_a_source_add_up_without_duplicating() -> void:
 	assert_eq(feed.get_total_xp(), 80)
 
 
+func test_a_capture_paying_by_the_second_is_not_shown_as_many_captures() -> void:
+	var feed: RewardFeed = _track(RewardFeed.new()) as RewardFeed
+	# 15 s in the circle: one objective merit (+10 XP) per second, each in its own flush, then the payout.
+	for i: int in 15:
+		feed.on_progress(_progress(10, ProgressMessages.XpSource.CAPTURE))
+		feed.on_wallet(_wallet(Currency.Code.MERITS, 1, EconomyReason.OBJECTIVE))
+		feed.advance(1.0)
+	feed.on_progress(_progress(300, ProgressMessages.XpSource.CAPTURE))
+	feed.on_wallet(_wallet(Currency.Code.GOLD, 20, EconomyReason.OBJECTIVE))
+	assert_eq(feed.get_line_count(), 1)
+	assert_eq(feed.get_line_text(0), "+450 XP +20 gold +15 merits · Capture", "no multiplier on a capture")
+	assert_false(feed.get_line_text(0).contains("×"))
+	# Kills still count.
+	feed.on_progress(_progress(10, ProgressMessages.XpSource.PVP))
+	feed.on_progress(_progress(10, ProgressMessages.XpSource.PVP))
+	assert_eq(feed.get_line_text(1), "+20 XP · Kill ×2")
+
+
 func test_gains_of_different_sources_are_different_lines_and_there_are_at_most_three() -> void:
 	var feed: RewardFeed = _track(RewardFeed.new()) as RewardFeed
 	feed.on_progress(_progress(10, ProgressMessages.XpSource.PVP))
@@ -319,7 +337,7 @@ func test_the_report_comes_four_seconds_after_the_capture_with_the_row_of_the_ta
 	var client: FakeClient = _client_with_board(rows)
 	var report: BattleReport = _track(BattleReport.new()) as BattleReport
 	report.bind(client)
-	report.add_gain(340, 22)
+	report.add_gain(340, 22, 15)
 	client.war_event.emit(_capture_event(VARDHEIM))
 	assert_true(report.is_pending(), "the war notice starts the countdown")
 	report.advance(BattleReport.DELAY_SECONDS - 0.5)
@@ -344,7 +362,7 @@ func test_the_report_comes_four_seconds_after_the_capture_with_the_row_of_the_ta
 	assert_eq(shown[3], cells[ScoreboardPanel.COLUMN_GATE], "damage to the gate")
 	assert_eq(shown[4], cells[ScoreboardPanel.COLUMN_CIRCLE], "time in the circle")
 	assert_eq(shown[5], cells[ScoreboardPanel.COLUMN_MERITS], "merits")
-	assert_eq(report.get_earned_text(), "+340 XP +22 gold", "what was earned in the cycle")
+	assert_eq(report.get_earned_text(), "+340 XP +22 gold +15 merits", "what was earned in the cycle (merits the wallet received, not the Tab cell)")
 	assert_eq(shown[4], "2:05", "the same formats as the table")
 	assert_eq(shown[3], "1.234")
 

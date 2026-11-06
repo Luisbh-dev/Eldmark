@@ -378,6 +378,7 @@ msgstr "+{amount} XP"
 msgid "+{amount} gold"
 msgstr "+{amount} de oro"
 
+#: scripts/client/progress/battle_report.gd
 #: scripts/client/progress/reward_feed.gd
 msgid "+{amount} merit"
 msgid_plural "+{amount} merits"

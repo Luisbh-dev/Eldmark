@@ -6,4 +6,4 @@ label	Daño a la puerta
 label	Tiempo en el círculo
 label	Méritos
 label	Obtenido
-label	+340 XP +22 de oro
+label	+340 XP +22 de oro +15 méritos

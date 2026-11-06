@@ -8,7 +8,8 @@ extends Control
 ## ProgressMessages.WalletUpdate.delta] and its [member ProgressMessages.WalletUpdate.reason]), both at most once
 ## every 10 ticks. They are added to one line per source ([method source_of_reason] puts a wallet reason under the
 ## XP source it belongs to), so a Hollow kill is a single line however many packets carry it, and a second kill
-## while the line is on screen adds to it (and to its count) instead of stacking another one. A message with
+## while the line is on screen adds to it (and to its count) instead of stacking another one. Only the lines of a
+## kill ([method is_counted_source]) show the count: a capture's XP arrives as one packet per second in the circle. A message with
 ## nothing gained (the full state on entering, a spend) adds nothing, so nothing is ever counted twice.
 ## [br][br]
 ## [b]Life.[/b] At most [constant MAX_LINES] lines; a line expires [constant LINE_SECONDS] s after its last gain (and
@@ -100,7 +101,10 @@ func on_progress(update: ProgressMessages.ProgressUpdate) -> void:
 		return
 	var line: Dictionary = _line_for(source_of_xp(update.source))
 	line["xp"] = int(line["xp"]) + update.gained
-	line["count"] = int(line["count"]) + 1
+	# Only a kill is one event per update. A capture pays 1 objective merit (+10 XP) every second the player stands in
+	# the circle, each in its own flush, so counting its updates would read as "Capture x15" for a single capture.
+	if is_counted_source(line["source"]):
+		line["count"] = int(line["count"]) + 1
 	_total_xp += update.gained
 	_touch(line)
 
@@ -114,6 +118,12 @@ func on_wallet(update: ProgressMessages.WalletUpdate) -> void:
 	var line: Dictionary = _line_for(source_of_reason(update.reason))
 	line[key] = int(line[key]) + update.delta
 	_touch(line)
+
+
+## true if one PROGRESS_UPDATE of [param source] is one event (a Hollow or a player killed), so that the line can count
+## them ("×2"). Not for a capture, whose XP trickles in once a second while the player stands in the circle.
+static func is_counted_source(source: StringName) -> bool:
+	return source == SOURCE_NPC or source == SOURCE_PVP
 
 
 ## The line source an XP source ([enum ProgressMessages.XpSource]) belongs to.

@@ -110,6 +110,8 @@ func _on_wallet(update: ProgressMessages.WalletUpdate) -> void:
 	_feed.on_wallet(update)
 	if update.delta > 0 and update.currency == Currency.Code.GOLD:
 		_report.add_gain(0, update.delta)
+	elif update.delta > 0 and update.currency == Currency.Code.MERITS:
+		_report.add_gain(0, 0, update.delta)
 
 
 func _on_combat_event(event: NetMessages.EntityEvent, _is_own: bool) -> void:

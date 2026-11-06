@@ -87,7 +87,7 @@ func _build_progress(id: StringName) -> Node:
 		var report := BattleReport.new()
 		holder.add_child(report)
 		var entry: Dictionary = {"kills": 5, "assists": 3, "deaths": 1, "gate_damage": 1234, "circle_seconds": 125, "merits": 17}
-		report.add_gain(340, 22)
+		report.add_gain(340, 22, 15)
 		report.show_report(BattleReport.Outcome.CAPTURED_BY_REALM, "Fuerte del Vado Gris", "Vardheim", entry)
 		return holder
 	var bar := XpBar.new()

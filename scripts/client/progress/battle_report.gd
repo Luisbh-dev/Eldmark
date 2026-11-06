@@ -2,12 +2,14 @@ class_name BattleReport
 extends PanelContainer
 ## The personal battle report (UI-72): about [constant DELAY_SECONDS] s after a fort is captured, lost or reset
 ## ([signal NetClient.war_event]), a small panel on the right of the screen tells the player what they did in that battle: kills,
-## assists, deaths, damage to the gate, time in the circle and merits, and what they earned in the cycle (XP and gold).
+## assists, deaths, damage to the gate, time in the circle and merits, and what they earned in the cycle (XP, gold and merits).
 ## [br][br]
 ## [b]The same figures as the Tab scoreboard.[/b] The six numbers are the player's own row of [ScoreboardState] at that moment,
 ## formatted with [method ScoreboardPanel.format_count] and [method ScoreboardPanel.format_time], so the report and the
 ## table never disagree. What was earned is summed from the XP and coins the server sent since the last report
-## ([method add_gain]); it starts again after each one. A player with nothing to report (no row, or all zeros) gets no
+## ([method add_gain]); it starts again after each one. The "Merits" cell of the table is the Tab's provisional
+## ScoreKeeper formula (kills, assists and seconds in the circle) until PRG-09; the merits in "Earned" are the ones
+## the wallet really received, so the two can differ. A player with nothing to report (no row, or all zeros) gets no
 ## report.
 ## [br][br]
 ## [b]Placement.[/b] On the right, below the kill feed and above the reward feed: out of the centre, so it covers neither the
@@ -45,6 +47,7 @@ var _pending_outcome: int = Outcome.RESET
 var _pending_realm: int = 0
 var _earned_xp: int = 0
 var _earned_gold: int = 0
+var _earned_merits: int = 0
 var _shown_count: int = 0
 var _title: Label = null
 var _earned_title: Label = null
@@ -155,10 +158,11 @@ func on_war_event(event: NetMessages.EntityEvent) -> void:
 	_delay_left = DELAY_SECONDS
 
 
-## What the player earned: XP and gold (from the progress and wallet messages), summed until the next report.
-func add_gain(xp: int, gold: int) -> void:
+## What the player earned: XP, gold and merits (from the progress and wallet messages), summed until the next report.
+func add_gain(xp: int, gold: int, merits: int = 0) -> void:
 	_earned_xp += maxi(xp, 0)
 	_earned_gold += maxi(gold, 0)
+	_earned_merits += maxi(merits, 0)
 
 
 ## Advances the countdown and the life of the report by [param delta] seconds.
@@ -180,7 +184,7 @@ func advance(delta: float) -> void:
 ## Shows the report for [param entry] (an entry of [method ScoreboardPanel.build_entries]) now, without the wait.
 ## Returns false (showing nothing) if there is nothing to report.
 func show_report(outcome: int, fort_name: String, realm_name: String, entry: Dictionary) -> bool:
-	if entry.is_empty() or not has_activity(entry, _earned_xp, _earned_gold):
+	if entry.is_empty() or not has_activity(entry, _earned_xp, _earned_gold, _earned_merits):
 		return false
 	_outcome = outcome
 	_fort_name = fort_name
@@ -188,6 +192,7 @@ func show_report(outcome: int, fort_name: String, realm_name: String, entry: Dic
 	_entry = entry.duplicate()
 	_entry["earned_xp"] = _earned_xp
 	_entry["earned_gold"] = _earned_gold
+	_entry["earned_merits"] = _earned_merits
 	_refresh_texts()
 	_show_left = HOLD_SECONDS
 	modulate.a = 1.0
@@ -195,12 +200,13 @@ func show_report(outcome: int, fort_name: String, realm_name: String, entry: Dic
 	_shown_count += 1
 	_earned_xp = 0
 	_earned_gold = 0
+	_earned_merits = 0
 	return true
 
 
-## true if there is something to tell: any figure of the row, or any XP or gold earned.
-static func has_activity(entry: Dictionary, earned_xp: int, earned_gold: int) -> bool:
-	if earned_xp > 0 or earned_gold > 0:
+## true if there is something to tell: any figure of the row, or any XP, gold or merits earned.
+static func has_activity(entry: Dictionary, earned_xp: int, earned_gold: int, earned_merits: int = 0) -> bool:
+	if earned_xp > 0 or earned_gold > 0 or earned_merits > 0:
 		return true
 	for key: String in ROWS:
 		if int(entry.get(key, 0)) > 0:
@@ -323,13 +329,16 @@ func _refresh_texts() -> void:
 	_earned_value.text = _earned_text()
 
 
-# "+300 XP +20 gold" of what was summed for this report (kept in [member _entry] when shown).
+# "+300 XP +20 gold +15 merits" of what was summed for this report (kept in [member _entry] when shown).
 func _earned_text() -> String:
 	var xp: int = int(_entry.get("earned_xp", 0))
 	var gold: int = int(_entry.get("earned_gold", 0))
+	var merits: int = int(_entry.get("earned_merits", 0))
 	var parts := PackedStringArray()
 	if xp > 0:
 		parts.append(L10n.tf("+{amount} XP", {"amount": L10n.format_int(xp)}))
 	if gold > 0:
 		parts.append(L10n.tf("+{amount} gold", {"amount": L10n.format_int(gold)}))
+	if merits > 0:
+		parts.append(L10n.tfn("+{amount} merit", "+{amount} merits", merits, {"amount": L10n.format_int(merits)}))
 	return " ".join(parts) if not parts.is_empty() else "-"
