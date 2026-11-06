@@ -6,7 +6,8 @@ extends RefCounted
 ## It is created by [MarkerSource].
 
 ## Marker kinds.
-enum Kind { FORT, GATE, CIRCLE, CAMP, PASS }
+## PARTY is a mate of the player's party (SOC-09): only the compass, the minimap and the map use it.
+enum Kind { FORT, GATE, CIRCLE, CAMP, PASS, PARTY }
 
 ## Stable identifier (to remember a marker between frames).
 var id: StringName = &""

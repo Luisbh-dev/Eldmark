@@ -380,6 +380,24 @@ func test_member_status_reaches_a_member_outside_the_interest_radius() -> void:
 	await wait_physics_frames(120)
 	var gained: int = _packets(ana, NetProtocol.MSG_PARTY_STATUS).size() - before
 	assert_true(gained >= 3 and gained <= 5, "in 2 s ~4 states arrive (%d)" % gained)
+	# SOC-09: out of Ana's snapshots and 190 m away, Bruno is still where he is on the compass, the minimap and the map.
+	var entries: Array[Dictionary] = PartyTracker.collect(ana)
+	assert_eq(entries.size(), 1, "the tracker gives Ana one mate")
+	assert_false(bool(entries[0]["drawn"]), "who is not drawn: the position comes from the PARTY_STATUS")
+	assert_true((entries[0]["position"] as Vector3).distance_to(far) < 1.0, "in his place, slid to the last update")
+	var here: Vector3 = ana.get_character().global_position
+	var bearing: float = Compass.bearing_to(here, far)
+	var compass: Compass = Compass.new()
+	_root.add_child(compass)
+	compass.update_view(deg_to_rad(-bearing), here, PartyTracker.markers(ana))
+	assert_eq(compass.get_visible_markers().size(), 1, "on the compass, at his heading")
+	assert_near(float(compass.get_visible_markers()[0]["x"]), Compass.WIDTH * 0.5, 1.0, "in the middle when Ana faces him")
+	compass.update_view(deg_to_rad(-bearing + 180.0), here, PartyTracker.markers(ana))
+	assert_eq(compass.get_edge_party().size(), 1, "and as an edge arrow when she faces away")
+	var no_icons: Array[Dictionary] = []
+	var on_minimap: Array[Dictionary] = Minimap.select_party(entries, here, 200.0 / 160.0, Vector2(100.0, 100.0), 100.0, no_icons)
+	assert_true(on_minimap.size() == 1 and bool(on_minimap[0]["rim"]), "on the minimap's ring")
+	compass.free()
 	# The server counts it in the report.
 	var report_path: String = NetHarness.build_path("test_party_loopback_report.json")
 	assert_eq(_server.write_report(report_path), OK, "the report is written")

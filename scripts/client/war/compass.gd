@@ -32,6 +32,8 @@ const MERGE_PX: float = 14.0
 ## Letters start to fade at this fraction of the tape's half-width and vanish at the edge.
 const FADE_FROM: float = 0.55
 const TOP_MARGIN: float = 4.0
+## Distance (px) from the tape's end to the center of the arrow for a party mate outside the arc.
+const EDGE_ARROW_INSET: float = 12.0
 const BACK_COLOR: Color = Color(0.04, 0.045, 0.06, 0.62)
 const TICK_COLOR: Color = Color(0.8, 0.78, 0.72, 0.75)
 const CARDINAL_COLOR: Color = Color(0.96, 0.92, 0.78, 1.0)
@@ -46,6 +48,8 @@ var _markers: Array[WorldMarker] = []
 var _heading: float = 0.0
 var _origin: Vector3 = Vector3.ZERO
 var _visible_markers: Array[Dictionary] = []
+## Party mates (SOC-09) outside the tape's arc: [code]{"marker": WorldMarker, "side": -1 or 1}[/code], nearest first.
+var _edge_party: Array[Dictionary] = []
 
 
 func _init() -> void:
@@ -79,6 +83,12 @@ func get_heading() -> float:
 ## on the tape (0 to [constant WIDTH]).
 func get_visible_markers() -> Array[Dictionary]:
 	return _visible_markers.duplicate()
+
+
+## Party mates outside the tape's arc, each with the side they are on (-1 left, 1 right): the compass draws an
+## arrow at that end of the icon row for them (SOC-09), merged into one per side.
+func get_edge_party() -> Array[Dictionary]:
+	return _edge_party.duplicate()
 
 
 ## The markers drawn in the icon row: those of [method get_visible_markers] with the ones that fall within
@@ -159,6 +169,7 @@ static func tape_x(relative: float) -> float:
 
 func _recompute() -> void:
 	_visible_markers.clear()
+	_edge_party.clear()
 	for marker: WorldMarker in _markers:
 		if marker.distance_from(_origin) < MIN_DISTANCE:
 			# Directly above the place there is no heading to mark.
@@ -167,8 +178,12 @@ func _recompute() -> void:
 		var x: float = tape_x(relative)
 		if is_finite(x):
 			_visible_markers.append({"marker": marker, "relative": relative, "x": x})
+		elif marker.kind == WorldMarker.Kind.PARTY:
+			_edge_party.append({"marker": marker, "side": 1 if relative > 0.0 else -1})
 	_visible_markers.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		return (a["marker"] as WorldMarker).distance_from(_origin) > (b["marker"] as WorldMarker).distance_from(_origin))
+	_edge_party.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return (a["marker"] as WorldMarker).distance_from(_origin) < (b["marker"] as WorldMarker).distance_from(_origin))
 
 
 func _draw() -> void:
@@ -206,6 +221,7 @@ func _draw() -> void:
 		MarkerIcons.draw(self, marker.kind, at, marker.color, 7.0)
 		if int(entry["merged"]) > 1:
 			draw_circle(at + Vector2(7.0, -6.0), 2.5, HEADING_COLOR)
+	_draw_edge_party()
 	# Needle: triangle on top, thread through the tape and plate with the numeric heading below.
 	var center_x: float = WIDTH * 0.5
 	draw_colored_polygon(PackedVector2Array([Vector2(center_x - 5.0, 0.0), Vector2(center_x + 5.0, 0.0),
@@ -219,3 +235,22 @@ func _draw() -> void:
 	var heading_size: Vector2 = font.get_string_size(heading_label, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE - 1)
 	draw_string(font, Vector2(center_x - heading_size.x * 0.5, plate.end.y - 5.0), heading_label,
 			HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE - 1, HEADING_COLOR)
+
+
+# Party mates outside the arc (SOC-09): one arrow per side at the end of the icon row, in the color of the nearest
+# one, with a dot if more than one is there.
+func _draw_edge_party() -> void:
+	var counts: Dictionary[int, int] = {}
+	var nearest: Dictionary[int, WorldMarker] = {}
+	for entry: Dictionary in _edge_party:
+		var side: int = int(entry["side"])
+		counts[side] = int(counts.get(side, 0)) + 1
+		if not nearest.has(side):
+			nearest[side] = entry["marker"]
+	for side: int in nearest:
+		var marker: WorldMarker = nearest[side]
+		var at: Vector2 = Vector2(EDGE_ARROW_INSET if side < 0 else WIDTH - EDGE_ARROW_INSET,
+				TAPE_HEIGHT + ICON_ROW_HEIGHT * 0.5)
+		MarkerIcons.draw_arrow(self, at, float(side) * PI * 0.5, marker.color, 6.0)
+		if counts[side] > 1:
+			draw_circle(at + Vector2(-float(side) * 7.0, -6.0), 2.5, HEADING_COLOR)

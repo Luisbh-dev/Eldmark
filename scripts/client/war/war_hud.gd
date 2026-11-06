@@ -166,8 +166,9 @@ func _update_compass() -> void:
 	if character == null or not is_instance_valid(character):
 		return
 	var here: Vector3 = character.global_position if character.is_inside_tree() else character.position
-	_compass.update_view(_camera_rig.get_yaw(), here,
-			MarkerSource.build(_map, _client.get_fortress_view()))
+	var markers: Array[WorldMarker] = MarkerSource.build(_map, _client.get_fortress_view())
+	markers.append_array(PartyTracker.markers(_client))
+	_compass.update_view(_camera_rig.get_yaw(), here, markers)
 
 
 # The baked map of the WELCOME zone (the default one if there is none yet).
