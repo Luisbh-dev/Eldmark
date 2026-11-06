@@ -53,7 +53,7 @@ AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "titulo", "galeria", "chat"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
@@ -343,6 +343,9 @@ def area_interfaz(ctx):
     if ctx.want("sesion_caida"):
         with server(ctx, "sesion_caida", bots=swarms(ctx, ctx.bots(2))) as server_proc:
             driver(ctx, "sc_sesion.gd", "sesion_caida", name="Sesionista", extra=["--kill-pid=%d" % server_proc.pid])
+    if ctx.want("sesion_carga"):
+        with server(ctx, "sesion_carga") as server_proc:
+            driver(ctx, "sc_sesion.gd", "sesion_carga", name="Sesionista", extra=["--kill-loading-pid=%d" % server_proc.pid])
     if online:
         with server(ctx, "interfaz", bots=swarms(ctx, ctx.bots(6))):
             if ctx.want("hud"):

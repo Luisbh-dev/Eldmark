@@ -188,6 +188,10 @@ const DEFAULT_MAX_HEALTH: int = 1000
 ## Seconds without a new snapshot, in the world, after which the connection counts as lost (UI-06). ENet only notices
 ## a server that died after 3 to 8 s; this makes the "connection lost" screen appear within about 4 s.
 const SNAPSHOT_SILENCE_SECONDS: float = 4.0
+## Seconds after sending CLIENT_READY, while waiting for the own SPAWN, after which a server that has said nothing counts as
+## lost: the server answers on its next tick, so this only fires for a dead one (the loading screen would otherwise wait for
+## ENet's 3 to 8 s). The wait for the zone to load, before CLIENT_READY, has no such limit: the server has nothing to say then.
+const SPAWN_SILENCE_SECONDS: float = 5.0
 ## Messages of [signal disconnected].
 const TEXT_CONNECT_FAILED: String = "No se pudo conectar con el servidor %s:%d"
 const TEXT_CONNECTION_LOST: String = "Se perdió la conexión con el servidor"
@@ -1065,7 +1069,7 @@ func write_report(path: String) -> Error:
 func _physics_process(_delta: float) -> void:
 	_local_tick += 1
 	_transport.poll(_local_tick)
-	if _state == State.IN_WORLD and _is_server_silent():
+	if (_state == State.IN_WORLD and _is_server_silent()) or (_state == State.READY_SENT and _is_spawn_overdue()):
 		_close_session(TEXT_CONNECTION_LOST)
 		return
 	if _state == State.IN_WORLD:
@@ -1095,6 +1099,11 @@ func _physics_process(_delta: float) -> void:
 func _is_server_silent() -> bool:
 	var silent_ticks: int = _local_tick - maxi(_newest_snapshot_local_tick, _spawn_local_tick)
 	return silent_ticks > int(SNAPSHOT_SILENCE_SECONDS * float(Engine.physics_ticks_per_second))
+
+
+# true if the SPAWN has not come SPAWN_SILENCE_SECONDS after CLIENT_READY (local ticks, like [method _is_server_silent]).
+func _is_spawn_overdue() -> bool:
+	return _local_tick - _ready_local_tick > int(SPAWN_SILENCE_SECONDS * float(Engine.physics_ticks_per_second))
 
 
 # Reconciles with the newest snapshot that has not already been reconciled (out-of-order ones do not count).

@@ -4,11 +4,13 @@ extends RefCounted
 ## Loading phases, the game menu, a movement strip that opens a window with W held, leaving in combat, the
 ## "stuck" channel and a killed server. The captures are named after ids, not after titles, so the Spanish and
 ## English runs line up. Pass [code]--kill-pid=N[/code] (the server process) to capture only the killed-server
-## screen. The steps that need a feature check for it, so the same file captures the "before" of a tree that
+## screen. Pass [code]--kill-loading-pid=N[/code] to kill the server while the zone is loading and capture what is left.
+## The steps that need a feature check for it, so the same file captures the "before" of a tree that
 ## does not have it yet.
 
 var d: Variant
 var _kill_pid: int = 0
+var _kill_loading_pid: int = 0
 var _phases_seen: Array[String] = []
 
 
@@ -17,7 +19,12 @@ func run(drv: Variant) -> void:
 	for a: String in OS.get_cmdline_user_args():
 		if a.begins_with("--kill-pid="):
 			_kill_pid = int(a.trim_prefix("--kill-pid="))
+		elif a.begins_with("--kill-loading-pid="):
+			_kill_loading_pid = int(a.trim_prefix("--kill-loading-pid="))
 	await _loading()
+	if _kill_loading_pid > 0:
+		await _server_down_while_loading()
+		return
 	if not await d.enter_world():
 		return
 	await d.wait(2.5)
@@ -54,7 +61,7 @@ func _loading() -> void:
 	var n: int = 0
 	var end: int = Time.get_ticks_msec() + 60000
 	while Time.get_ticks_msec() < end and n < 3:
-		await d.frames(3)
+		await d.frames(1)
 		var client: Variant = d.main.get_client()
 		if client != null and client.get_state() == NetClient.State.IN_WORLD and d.main.get_hud() != null:
 			break
@@ -63,9 +70,15 @@ func _loading() -> void:
 			continue
 		_phases_seen.append(key)
 		n += 1
-		# A little later, so that the progress of the loading phase has moved.
-		await d.wait(0.25)
+		if _kill_loading_pid > 0 and key == "loading":
+			return
+		# The loading phase waits a few frames so that its progress has moved; the others are over in a few frames, so they
+		# are photographed in the very frame in which they start.
+		if key == "loading":
+			await d.frames(6)
 		await d.shot("sesion/carga_%02d.png" % n, "loading screen, phase %d (%s)" % [n, key], "captured when the phase changes")
+		var at_shot: String = _phase_key()
+		d.note("carga_%02d: fase %s al pedir la captura, %s al hacerla" % [n, key, at_shot])
 
 
 func _menu() -> void:
@@ -149,6 +162,22 @@ func _leave_in_combat() -> void:
 	ui.request_disconnect()
 	await d.wait(2.0)
 	await d.shot("sesion/desconectar_en_combate_cuenta_atras.png", "leaving while in combat: the 15 s countdown", "menu, Disconnect")
+
+
+# The server goes away after the WELCOME, while the zone is still loading: the notice must be the only thing on screen.
+func _server_down_while_loading() -> void:
+	OS.kill(_kill_loading_pid)
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 9000:
+		await d.step()
+		var notice: Variant = d.main.get_connection_notice() if d.main.has_method("get_connection_notice") else null
+		if notice != null and notice.is_showing() and Time.get_ticks_msec() - t0 > 1500:
+			break
+	await d.wait(1.0)
+	var screen: Variant = d.main.get_loading_screen()
+	d.note("carga con servidor caido: aviso=%s pantalla de carga=%s tras %.1f s" % [
+			d.main.get_connection_notice().is_showing(), screen.is_showing(), float(Time.get_ticks_msec() - t0) / 1000.0])
+	await d.shot("sesion/carga_servidor_caido.png", "server killed while the zone loads: only the notice is left", "OS.kill of the server")
 
 
 func _server_down() -> void:

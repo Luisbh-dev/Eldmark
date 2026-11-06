@@ -438,23 +438,49 @@ func test_a_server_that_goes_silent_is_noticed_within_five_seconds_and_retry_con
 func test_a_server_that_closes_while_the_zone_loads_leaves_only_the_notice() -> void:
 	await _start_server()
 	_start_human()
-	var client_ready: bool = await _wait_until(func() -> bool:
-		return _online.get_client() != null and _online.get_client().get_state() == NetClient.State.WELCOMED)
-	assert_true(client_ready, "the WELCOME arrives and the zone is loading")
+	# A slow zone load: the polling of the thread is held from the WELCOME on, and the server closes meanwhile.
+	var closed: Array[bool] = [false]
+	var client: NetClient = _online.get_client()
+	client.welcomed.connect(func(_welcome: NetMessages.Welcome) -> void:
+		_online.set_process(false)
+		_server.stop("Mantenimiento")
+		closed[0] = true)
+	assert_true(await _wait_until(func() -> bool: return closed[0]), "the WELCOME arrives and the zone starts loading")
 	assert_true(_online.get_loading_screen().is_showing(), "with the loading screen up")
-	_server.stop("Mantenimiento")
 	var notice: ConnectionNotice = _online.get_connection_notice()
 	assert_true(await _wait_until(func() -> bool: return notice.is_showing()), "the notice appears")
+	# The load finishes now (as it would have in the thread meanwhile).
+	_online.set_process(true)
 	await wait_physics_frames(120)
 	assert_true(notice.is_showing(), "and stays")
 	assert_false(_online.get_loading_screen().is_showing(), "the loading screen is not left over it")
 	assert_null(_online.get_world(), "no zone is added to a dead session")
 	assert_eq(notice.get_kind(), ConnectionNotice.Kind.SHUTDOWN)
 	assert_eq(notice.get_detail_label().text, "Mantenimiento")
-	var loading_index: int = _online.get_loading_screen().get_index()
-	assert_true(notice.get_index() > loading_index, "and the notice is drawn above the loading screen")
+	assert_true(notice.get_index() > _online.get_loading_screen().get_index(), "and the notice is drawn above the loading screen")
 	notice.get_back_button().pressed.emit()
 	assert_true(await _wait_until(func() -> bool: return _online.get_realm_select() != null 			and _online.get_realm_select().is_visible_in_tree()), "Back leads to the realm choice")
+
+
+func test_a_server_that_dies_after_the_ready_message_is_noticed_within_five_seconds() -> void:
+	await _start_server()
+	_start_human()
+	assert_true(await _wait_until(func() -> bool:
+		return _online.get_client() != null and _online.get_client().get_state() == NetClient.State.WELCOMED, 1800),
+			"the WELCOME arrives")
+	# The server stops before it can answer CLIENT_READY with the SPAWN.
+	_server.set_physics_process(false)
+	assert_true(await _wait_until(func() -> bool:
+		return _online.get_client().get_state() == NetClient.State.READY_SENT, 1800), "CLIENT_READY goes out")
+	var notice: ConnectionNotice = _online.get_connection_notice()
+	var waited: int = 0
+	while not notice.is_showing() and waited < 900:
+		await tree.physics_frame
+		waited += 1
+	assert_true(notice.is_showing(), "the notice appears")
+	assert_true(waited <= 6 * 60, "within about 5 s (%d ticks)" % waited)
+	assert_false(_online.get_loading_screen().is_showing(), "with no loading screen over it")
+	assert_true(notice.get_back_button().visible, "and a way out")
 
 
 func test_an_informative_notice_is_not_the_detail_of_a_lost_connection() -> void:
