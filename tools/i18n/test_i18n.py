@@ -1015,6 +1015,31 @@ class RewriteTests(unittest.TestCase):
 		self.assertTrue(any("stands for 2 English texts" in n for n in notes))
 		self.assertTrue(any("looks Spanish and is not in locale/es.po" in n for n in notes))
 
+	def test_names_separators_and_fragments_are_not_text(self):
+		catalog = P.parse(PO_HEAD
+				+ 'msgid "Quit"\nmsgstr "Salir"\n\nmsgid "Settings"\nmsgstr "Ajustes"\n\n'
+				+ 'msgctxt "thousands_separator"\nmsgid ","\nmsgstr "."\n\nmsgctxt "decimal_separator"\nmsgid "."\nmsgstr ","\n\n'
+				+ 'msgid "Gate {n} %"\nmsgstr "Puerta {n} %"\n\nmsgid "Weight: {w}"\nmsgstr "Peso: {w}"\n')
+		code = ('func t():\n\tassert_not_null(menu.find_child("Salir", true, false))\n\tassert_true(menu.has_node("Ajustes"))\n'
+				+ '\tassert_eq(button.name, "Salir")\n\tassert_true(text.ends_with("."))\n\tassert_true(text.contains(","))\n'
+				+ '\tassert_eq(a.text, "Peso: Hierro más pesado")\n')
+		new, count, notes = RT.rewrite_text("tests/test_x.gd", code, RT.Rewriter(catalog))
+		self.assertEqual((new, count), (code, 0))
+		self.assertEqual(len(notes), 1, notes)
+		self.assertIn("only in part", notes[0])
+		real, count, _ = RT.rewrite_text("tests/test_x.gd", 'func t():\n\tassert_eq(a.text, "Salir")\n\tassert_eq(b.text, "Peso: 12")\n', RT.Rewriter(catalog))
+		self.assertEqual(count, 2)
+		self.assertIn('"Quit"', real)
+		self.assertIn('"Weight: 12"', real)
+
+	def test_scope_keeps_the_texts_of_code_that_is_not_migrated(self):
+		catalog = P.parse(PO_HEAD + '#: scripts/client/ui/a.gd\nmsgid "Settings"\nmsgstr "Ajustes"\n\n#: scripts/shared/b.gd\nmsgid "None"\nmsgstr "Ninguno"\n')
+		code = 'func t():\n\tassert_eq(a.text, "Ajustes")\n\tassert_eq(b.text, "Ninguno")\n'
+		new, count, _ = RT.rewrite_text("tests/test_x.gd", code, RT.Rewriter(catalog, ["scripts/client/ui/a.gd"]))
+		self.assertEqual(count, 1)
+		self.assertIn('"Settings"', new)
+		self.assertIn('"Ninguno"', new)
+
 	def test_the_command_line_rewrites_the_files_and_dry_run_does_not(self):
 		with tempfile.TemporaryDirectory() as tmp:
 			root = Path(tmp)

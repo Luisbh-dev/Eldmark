@@ -35,11 +35,16 @@ import l10n_extract as X  # noqa: E402
 import l10n_migrate as M  # noqa: E402
 import l10n_po as Lpo  # noqa: E402
 import l10n_pofile as P  # noqa: E402
+import l10n_text as T  # noqa: E402
 
 REPO_ROOT = X.REPO_ROOT
 ES_PATH = "locale/es.po"
 _MARKER = re.compile(r"\{[A-Za-z_][A-Za-z0-9_]*\}|%[-+ #0]*\d*(?:\.\d+)?[sdfxXcoeEgG]|%%")
 _SPANISH_HINT = re.compile(r"[áéíóúñÁÉÍÓÚÑ¿¡]")
+_LETTER = re.compile(r"[^\W\d_]")
+# Entries of the catalog that format numbers, durations and dates: their msgstr is a separator or a pattern,
+# never a text a test compares by accident.
+FORMAT_CONTEXTS: frozenset[str] = frozenset({"thousands_separator", "decimal_separator", "number", "duration", "date"})
 
 
 @dataclass
@@ -96,19 +101,27 @@ def fill(template: Template, values: list[str]) -> str | None:
 
 
 class Rewriter:
-	def __init__(self, catalog: P.PoFile):
+	def __init__(self, catalog: P.PoFile, scope: list[str] | None = None):
+		"""[scope]: when given, only the entries that a source file of the list references are used (so the
+		texts of code that is not migrated, like scripts/shared, are never rewritten)."""
 		self.exact: dict[str, list[P.Entry]] = {}
 		self.templates: list[Template] = []
 		for entry in catalog.live():
 			if entry.plural is not None or not entry.msgstr:
 				continue
+			if (entry.ctx or "") in FORMAT_CONTEXTS or not _LETTER.search(entry.msgstr):
+				continue
+			if scope is not None and not any(ref.split(":")[0] in scope for ref in entry.refs):
+				continue
 			self.exact.setdefault(entry.msgstr, []).append(entry)
 			template = compile_template(entry.msgid, entry.msgstr)
-			if template is not None:
+			if template is not None and _LETTER.search(_MARKER.sub("", entry.msgstr)):
 				self.templates.append(template)
 
 	def english(self, value: str) -> tuple[str | None, str]:
 		"""(English text, "") if [value] has one; (None, reason) if it must be edited by hand; (None, "") if untouched."""
+		if not _LETTER.search(value):
+			return None, ""
 		entries = self.exact.get(value)
 		if entries:
 			msgids = sorted({e.msgid for e in entries})
@@ -119,6 +132,9 @@ class Rewriter:
 		for template in self.templates:
 			match = template.regex.match(value)
 			if match:
+				if any(_SPANISH_HINT.search(g) or (" " in g and Lpo.looks_spanish(g)) for g in match.groups()):
+					# The captured part is Spanish text, so the template fits only half of the literal.
+					return None, f"{value!r} fits {template.msgstr!r} only in part (the captured text is Spanish)"
 				filled = fill(template, list(match.groups()))
 				if filled is not None:
 					hits.append((template, filled))
@@ -136,6 +152,30 @@ def message_index(name: str) -> int | None:
 	return L.ASSERT_MESSAGE_INDEX.get(name)
 
 
+def name_literals(src: X.GdSource, args: list[list[int]]) -> set[int]:
+	"""Token indexes of the literals of the arguments of an assertion that are names, not text: the name
+	arguments of `get_node`, `find_child`, `has_node`, `get_meta`... (T.NAME_CALLS), and every literal of an
+	assertion that reads `.name` or another id property (T.ID_PROPERTIES)."""
+	toks = src.toks
+	skipped: set[int] = set()
+	has_id_property = False
+	for j in (j for arg in args for j in arg):
+		tok = toks[j]
+		if tok.kind != "id":
+			continue
+		if tok.text in T.ID_PROPERTIES and j > 0 and toks[j - 1].text == ".":
+			has_id_property = True
+		if tok.text in T.NAME_CALLS and j + 1 < len(toks) and toks[j + 1].text == "(":
+			positions = T.NAME_CALLS[tok.text]
+			call_args, _ = src.split_args(j + 1)
+			for position in positions:
+				if position < len(call_args):
+					skipped.update(call_args[position])
+	if has_id_property:
+		skipped.update(j for arg in args for j in arg if toks[j].kind == "str")
+	return skipped
+
+
 def rewrite_text(ref: str, text: str, rewriter: Rewriter) -> tuple[str, int, list[str]]:
 	"""(new text, number of literals replaced, hand-edit notes) for one test file."""
 	src = X.GdSource(ref, text)
@@ -150,11 +190,12 @@ def rewrite_text(ref: str, text: str, rewriter: Rewriter) -> tuple[str, int, lis
 			continue
 		args, close = src.split_args(i + 1)
 		skip = message_index(tok.text)
+		skipped = name_literals(src, args)
 		for position, arg in enumerate(args):
 			if position == skip:
 				continue
 			for j in arg:
-				if toks[j].kind != "str" or (j > 0 and toks[j - 1].text in ("&", "^")):
+				if toks[j].kind != "str" or j in skipped or (j > 0 and toks[j - 1].text in ("&", "^")):
 					continue
 				value = src.string_at(j)
 				english, why = rewriter.english(value)
@@ -178,6 +219,8 @@ def main(argv: list[str] | None = None) -> int:
 	parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 	parser.add_argument("files", nargs="+", help="test files (paths or globs relative to the root)")
 	parser.add_argument("--dry-run", action="store_true", help="only report")
+	parser.add_argument("--scope", action="append", metavar="SOURCE", help="use only the catalog entries that these source "
+			"files reference (the migrated screens), so the texts of other code are never rewritten")
 	parser.add_argument("--root", type=Path, default=REPO_ROOT, help="repository root (for tests)")
 	for stream in (sys.stdout, sys.stderr):
 		if hasattr(stream, "reconfigure"):
@@ -188,7 +231,7 @@ def main(argv: list[str] | None = None) -> int:
 	if not refs:
 		print("error: no file matches", file=sys.stderr)
 		return 2
-	rewriter = Rewriter(P.parse_file(root / ES_PATH))
+	rewriter = Rewriter(P.parse_file(root / ES_PATH), args.scope)
 	total = 0
 	hand: list[str] = []
 	for ref in refs:
