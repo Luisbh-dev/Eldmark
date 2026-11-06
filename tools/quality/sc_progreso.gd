@@ -47,9 +47,10 @@ func run(drv: Variant) -> void:
 	await d.wait(2.0)
 	await d.shot("progreso/hud_barra_xp.png", "HUD en reposo en el campamento: el bloque inferior con la barra de XP (si existe)",
 			"online_driver + sc_progreso: sin tocar nada tras entrar")
+	# The Hollow first: the siege bots of the player's realm have not reached the fort yet, so the garrison is still there.
+	await _hollow()
 	await _party()
 	await _companions()
-	await _hollow()
 	await _level_up_own()
 	await _level_up_ally()
 	await _capture()
@@ -107,12 +108,11 @@ func _companions() -> void:
 # --- Gains --------------------------------------------------------------------------------------
 
 func _hollow() -> void:
-	# An organic cycle: no fort command is used from here on, because what a forced cycle causes pays nobody.
+	# An organic cycle: no fort command, because what a forced cycle causes pays nobody.
 	await d.ensure_alive()
 	d.release_all()
-	d.cmd(NetProtocol.DEBUG_FORT_RESET)
-	await d.wait_healing(3.5)
-	# The Hollow farthest from the Captain (who stands in the middle), approached from the wall side.
+	await d.wait(1.0)
+	# The Hollow farthest from the Captain (who stands in the middle), approached from the side of the wall.
 	var target: Dictionary = {}
 	var far: float = -1.0
 	for r: Dictionary in d.remotes():
@@ -121,13 +121,15 @@ func _hollow() -> void:
 			if from_middle > far:
 				far = from_middle
 				target = r
-	if target.is_empty():
-		await d.tp(-12.0, -6.0, -60.0, 5.0, NAN, 0.8)
-		d.note("no se vio ningún Hueco tras reiniciar el fuerte")
-		return
-	var tp_pos: Vector3 = target["pos"]
-	var outward: Vector2 = Vector2(tp_pos.x, tp_pos.z).normalized() * 3.2
-	await d.tp(tp_pos.x + outward.x, tp_pos.z + outward.y, d.yaw_to(tp_pos.x + outward.x, tp_pos.z + outward.y, tp_pos.x, tp_pos.z), 5.0, NAN, 0.5)
+	var spot: Vector2 = Vector2(14.0, -14.0)
+	if not target.is_empty():
+		var tp_pos: Vector3 = target["pos"]
+		var out: Vector2 = Vector2(tp_pos.x, tp_pos.z).normalized()
+		spot = d.open_spot([Vector2(tp_pos.x, tp_pos.z) + out * 3.0, Vector2(tp_pos.x, tp_pos.z) + out * 2.5 + Vector2(out.y, -out.x) * 2.0,
+				Vector2(tp_pos.x, tp_pos.z) + out * 2.5 - Vector2(out.y, -out.x) * 2.0, Vector2(tp_pos.x, tp_pos.z) + out * 4.0], 4.0)
+	else:
+		d.note("no se vio ningún Hueco al empezar")
+	await d.tp(spot.x, spot.y, d.yaw_to(spot.x, spot.y, 0.0, 0.0), 5.0, NAN, 0.5)
 	var mark: int = _gains.size()
 	var end: int = Time.get_ticks_msec() + 90000
 	_spar.set_mode("fight")
@@ -136,9 +138,7 @@ func _hollow() -> void:
 		d.heal()
 		if d.client.is_dead() or d.client.is_downed():
 			await d.ensure_alive()
-		var enemy: Dictionary = _hollow_by_id(target["id"])
-		if enemy.is_empty():
-			enemy = _nearest_hollow(30.0)
+		var enemy: Dictionary = _nearest_hollow(25.0)
 		if not enemy.is_empty():
 			_spar.step(enemy["pos"])
 		for i: int in range(mark, _gains.size()):
@@ -155,13 +155,6 @@ func _hollow() -> void:
 	await d.shot("progreso/hud_ganancia_hueco.png", "the frame where the Hollow kill XP arrives", "captura en el fotograma del PROGRESS_UPDATE de un Hueco")
 	await d.wait(1.0)
 	await d.shot("progreso/hud_ganancia_hueco_b.png", "a second after the Hollow kill", "un segundo después")
-
-
-func _hollow_by_id(id: Variant) -> Dictionary:
-	for r: Dictionary in d.remotes():
-		if r["id"] == id:
-			return r
-	return {}
 
 
 func _level_up_own() -> void:
@@ -189,6 +182,8 @@ func _capture() -> void:
 	# fights in the courtyard and stays alive inside the circle until the reward arrives.
 	await d.ensure_alive()
 	d.release_all()
+	d.cmd(NetProtocol.DEBUG_FORT_RESET)
+	await d.wait_healing(3.0)
 	var mark: int = _gains.size()
 	var war_mark: int = _war.size()
 	await d.tp(-8.5, 0.0, -90.0, 6.0, NAN, 0.8)
