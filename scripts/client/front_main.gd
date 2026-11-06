@@ -270,7 +270,9 @@ func _load_status() -> void:
 	if not is_inside_tree():
 		return
 	_title.set_status(result.data if result.ok else {})
-	print("[Eldmark] Plataforma %s: %s" % [config.platform_url, _title.get_status_text()])
+	# The raw status, not the text of the screen: the log does not depend on the language of the player.
+	var status: String = str((result.data as Dictionary).get("status", "online")) if result.ok else "offline"
+	print("[Eldmark] Plataforma %s: %s" % [config.platform_url, status])
 	if result.code == "client_outdated":
 		_title.set_notice(PlatformErrors.text_for(result))
 

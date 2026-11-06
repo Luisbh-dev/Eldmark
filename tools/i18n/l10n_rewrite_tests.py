@@ -182,7 +182,15 @@ def rewrite_text(ref: str, text: str, rewriter: Rewriter) -> tuple[str, int, lis
 	toks = src.toks
 	edits: list[tuple[int, int, str]] = []
 	notes: list[str] = []
+	locale = "en"  # the language of the test at this point: after with_locale("es") the Spanish asserts are right
 	for i, tok in enumerate(toks):
+		if tok.kind == "id" and tok.text == "func" and i + 1 < len(toks) and toks[i + 1].kind == "id":
+			locale = "en"
+		elif tok.kind == "id" and tok.text == "with_locale" and i + 2 < len(toks) and toks[i + 1].text == "(" \
+				and toks[i + 2].kind == "str" and not (i > 0 and toks[i - 1].text == "func"):
+			locale = src.string_at(i + 2)
+		if locale != "en":
+			continue
 		if tok.kind != "id" or not (tok.text.startswith("assert_") or tok.text == "fail") \
 				or i + 1 >= len(toks) or toks[i + 1].text != "(":
 			continue

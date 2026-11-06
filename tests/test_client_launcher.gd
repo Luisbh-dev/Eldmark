@@ -63,7 +63,7 @@ func test_the_title_starts_through_the_launcher_without_a_platform() -> void:
 	var code: int = OS.execute(OS.get_executable_path(), args, output, true)
 	var text: String = FileAccess.get_file_as_string(log_path)
 	assert_eq(code, 0, "the title screen process ends well: %s" % text.right(600))
-	assert_true(text.contains("Plataforma http://127.0.0.1:%d: No connection to the server" % port),
+	assert_true(text.contains("Plataforma http://127.0.0.1:%d: offline" % port),
 			"it asks for the status and there is no server: %s" % text.right(600))
 	assert_false(text.contains("SCRIPT ERROR"), "without script errors: %s" % text)
 	assert_false(text.contains("ERROR:"), "nor engine errors: %s" % text.right(600))

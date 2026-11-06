@@ -1077,6 +1077,14 @@ class RewriteTests(unittest.TestCase):
 		self.assertIn('"Quit"', real)
 		self.assertIn('"Weight: 12"', real)
 
+	def test_asserts_after_with_locale_es_are_left_in_spanish_until_the_next_function(self):
+		code = ('func a():\n\tassert_eq(x.text, "Ajustes")\n\twith_locale("es")\n\tassert_eq(x.text, "Ajustes")\n'
+				+ '\twith_locale("en")\n\tassert_eq(x.text, "Ajustes")\nfunc b():\n\twith_locale("es")\nfunc c():\n\tassert_eq(x.text, "Ajustes")\n')
+		new, count, _ = self.rewrite(code)
+		self.assertEqual(count, 3)
+		self.assertEqual(new.count('"Settings"'), 3)
+		self.assertEqual(new.count('"Ajustes"'), 1)
+
 	def test_scope_keeps_the_texts_of_code_that_is_not_migrated(self):
 		catalog = P.parse(PO_HEAD + '#: scripts/client/ui/a.gd\nmsgid "Settings"\nmsgstr "Ajustes"\n\n#: scripts/shared/b.gd\nmsgid "None"\nmsgstr "Ninguno"\n')
 		code = 'func t():\n\tassert_eq(a.text, "Ajustes")\n\tassert_eq(b.text, "Ninguno")\n'
