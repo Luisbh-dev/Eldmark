@@ -20,6 +20,7 @@ const SETTINGS_PATH: String = "user://test_l10n_screens.cfg"
 const SCREENS: Array[StringName] = [
 	&"settings_graphics", &"settings_audio", &"settings_camera", &"settings_interface",
 	&"settings_confirm",
+	&"progress_hud", &"battle_report",
 ]
 
 ## Screens that cannot be open while the language changes (modal dialogs): they translate when they open, so
@@ -58,6 +59,8 @@ func _remove_settings_file() -> void:
 
 # Builds screen [param id] in the tree and returns the node whose subtree holds its texts.
 func _build(id: StringName) -> Node:
+	if id == &"progress_hud" or id == &"battle_report":
+		return _build_progress(id)
 	var confirm: UIConfirmDialog = UIConfirmDialog.new()
 	tree.root.add_child(confirm)
 	_nodes.append(confirm)
@@ -71,6 +74,47 @@ func _build(id: StringName) -> Node:
 	menu.open()
 	menu.show_tab(StringName(String(id).trim_prefix("settings_")))
 	return menu
+
+
+# The progress screens (UI-71, UI-72): the XP bar, a feed with the three kinds of gain and the level title; and the
+# personal battle report after a capture.
+func _build_progress(id: StringName) -> Node:
+	var holder := Control.new()
+	holder.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	tree.root.add_child(holder)
+	_nodes.append(holder)
+	if id == &"battle_report":
+		var report := BattleReport.new()
+		holder.add_child(report)
+		var entry: Dictionary = {"kills": 5, "assists": 3, "deaths": 1, "gate_damage": 1234, "circle_seconds": 125, "merits": 17}
+		report.add_gain(340, 22)
+		report.show_report(BattleReport.Outcome.CAPTURED_BY_REALM, "Fuerte del Vado Gris", "Vardheim", entry)
+		return holder
+	var bar := XpBar.new()
+	holder.add_child(bar)
+	bar.set_state(7, 120, 400)
+	bar.set_state(7, 180, 400)
+	var feed := RewardFeed.new()
+	holder.add_child(feed)
+	var hollow := ProgressMessages.ProgressUpdate.new()
+	hollow.gained = 40
+	hollow.source = ProgressMessages.XpSource.NPC
+	feed.on_progress(hollow)
+	feed.on_wallet(ProgressMessages.WalletUpdate.make(Currency.Code.GOLD, 102, 2, EconomyReason.NPC_KILL))
+	var kill := ProgressMessages.ProgressUpdate.new()
+	kill.gained = 10
+	kill.source = ProgressMessages.XpSource.PVP
+	feed.on_progress(kill)
+	feed.on_wallet(ProgressMessages.WalletUpdate.make(Currency.Code.MERITS, 3, 1, EconomyReason.PVP_KILL))
+	var capture := ProgressMessages.ProgressUpdate.new()
+	capture.gained = 300
+	capture.source = ProgressMessages.XpSource.CAPTURE
+	feed.on_progress(capture)
+	feed.on_wallet(ProgressMessages.WalletUpdate.make(Currency.Code.GOLD, 122, 20, EconomyReason.OBJECTIVE))
+	var banner := LevelUpBanner.new()
+	holder.add_child(banner)
+	banner.show_level(8)
+	return holder
 
 
 func _snapshot(id: StringName) -> PackedStringArray:

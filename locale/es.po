@@ -351,3 +351,121 @@ msgstr "{hours} h {minutes} min"
 msgctxt "quote"
 msgid "“{text}”"
 msgstr "«{text}»"
+
+# --- Progress on the HUD (UI-71, UI-72, SOC-09) ---
+
+#: scripts/client/progress/xp_bar.gd
+msgid "Lv {level}"
+msgstr "Nv {level}"
+
+#: scripts/client/progress/xp_bar.gd
+msgid "{xp} / {next} XP"
+msgstr "{xp} / {next} XP"
+
+#: scripts/client/progress/xp_bar.gd
+msgid "Max level"
+msgstr "Nivel máximo"
+
+#: scripts/client/progress/level_up_banner.gd
+msgid "Level {level}"
+msgstr "Nivel {level}"
+
+#: scripts/client/progress/reward_feed.gd
+msgid "+{amount} XP"
+msgstr "+{amount} XP"
+
+#: scripts/client/progress/reward_feed.gd
+msgid "+{amount} gold"
+msgstr "+{amount} de oro"
+
+#: scripts/client/progress/reward_feed.gd
+msgid "+{amount} merit"
+msgid_plural "+{amount} merits"
+msgstr[0] "+{amount} mérito"
+msgstr[1] "+{amount} méritos"
+
+#. TRANSLATORS: one line of the reward feed. {rewards} are the amounts ("+40 XP +2 gold"), {source} where they came from.
+#: scripts/client/progress/reward_feed.gd
+msgid "{rewards} · {source}"
+msgstr "{rewards} · {source}"
+
+#. TRANSLATORS: the same line when several gains of one source were added up; {count} is how many.
+#: scripts/client/progress/reward_feed.gd
+msgid "{rewards} · {source} ×{count}"
+msgstr "{rewards} · {source} ×{count}"
+
+#. TRANSLATORS: where a reward came from: a Hollow (the neutral enemies) killed.
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Hollow"
+msgstr "Hueco"
+
+#. TRANSLATORS: where a reward came from: an enemy player taken down.
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Kill"
+msgstr "Baja"
+
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Capture"
+msgstr "Captura"
+
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Reward"
+msgstr "Recompensa"
+
+#. TRANSLATORS: title of the personal battle report when the player's own realm took the fort. {fort} is the fort's name.
+#: scripts/client/progress/battle_report.gd
+msgid "{fort}: captured by your realm"
+msgstr "{fort}: capturado por tu reino"
+
+#. TRANSLATORS: {realm} is the name of the realm (a proper noun), {fort} the fort's name.
+#: scripts/client/progress/battle_report.gd
+msgid "{fort}: captured by {realm}"
+msgstr "{fort}: capturado por {realm}"
+
+#: scripts/client/progress/battle_report.gd
+msgid "{fort}: free again"
+msgstr "{fort}: vuelve a quedar sin dueño"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Kills"
+msgstr "Bajas"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Assists"
+msgstr "Asistencias"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Deaths"
+msgstr "Muertes"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Gate damage"
+msgstr "Daño a la puerta"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Time in the circle"
+msgstr "Tiempo en el círculo"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Merits"
+msgstr "Méritos"
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Earned"
+msgstr "Obtenido"
+
+#: scripts/client/map/world_map.gd
+msgctxt "map_legend"
+msgid "Party members"
+msgstr "Compañeros de grupo"

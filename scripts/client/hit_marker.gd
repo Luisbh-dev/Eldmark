@@ -5,11 +5,12 @@ extends Control
 ## predicted: [CombatFeedback] only fires it on receiving the event.
 ## [br][br]
 ## Variants ([enum Kind]): normal hit (white), heavy hit (orange, larger), blocked (bluish gray,
-## smaller and with the mark cut short), parry (gold, with a ring) and death (red, the largest, with a four-pointed
-## cross). Quality (UI-12): the marks are thick (4 px, outlined), are born 40% larger and
+## smaller and with the mark cut short), parry (gold, with a ring), death (red, the largest, with a four-pointed
+## cross) and takedown (UI-71: the server's confirmation that the local player is the one who took the enemy down; gold, the
+## largest, with the cross and a ring, and it lasts longer so that it is not lost in the red of the killing blow it follows). Quality (UI-12): the marks are thick (4 px, outlined), are born 40% larger and
 ## shrink into place in 70 ms, so they read even in the middle of a melee.
 
-enum Kind { HIT, HEAVY, BLOCKED, KILL, PARRY }
+enum Kind { HIT, HEAVY, BLOCKED, KILL, PARRY, TAKEDOWN }
 
 ## Duration (s) of the marker of each variant.
 const DURATIONS: Dictionary[int, float] = {
@@ -18,6 +19,7 @@ const DURATIONS: Dictionary[int, float] = {
 	Kind.BLOCKED: 0.22,
 	Kind.KILL: 0.5,
 	Kind.PARRY: 0.32,
+	Kind.TAKEDOWN: 0.75,
 }
 ## Distance (px) from the center at which each mark starts and its length, per variant.
 const INNER_RADIUS: Dictionary[int, float] = {
@@ -26,6 +28,7 @@ const INNER_RADIUS: Dictionary[int, float] = {
 	Kind.BLOCKED: 9.0,
 	Kind.KILL: 14.0,
 	Kind.PARRY: 12.0,
+	Kind.TAKEDOWN: 16.0,
 }
 const TICK_LENGTH: Dictionary[int, float] = {
 	Kind.HIT: 10.0,
@@ -33,6 +36,7 @@ const TICK_LENGTH: Dictionary[int, float] = {
 	Kind.BLOCKED: 7.0,
 	Kind.KILL: 18.0,
 	Kind.PARRY: 12.0,
+	Kind.TAKEDOWN: 20.0,
 }
 const COLORS: Dictionary[int, Color] = {
 	Kind.HIT: Color(1.0, 1.0, 1.0, 1.0),
@@ -40,6 +44,7 @@ const COLORS: Dictionary[int, Color] = {
 	Kind.BLOCKED: Color(0.62, 0.74, 0.9, 1.0),
 	Kind.KILL: Color(1.0, 0.25, 0.2, 1.0),
 	Kind.PARRY: Color(1.0, 0.86, 0.35, 1.0),
+	Kind.TAKEDOWN: Color(1.0, 0.8, 0.28, 1.0),
 }
 const OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.75)
 ## Thickness of the mark (px) and of the extra outline; it goes up on the variants that matter most.
@@ -90,6 +95,12 @@ func advance(delta: float) -> void:
 	queue_redraw()
 
 
+## Shows the takedown confirmation (the local player took an enemy down, UI-71). It is the gold [constant Kind.TAKEDOWN]
+## marker; the sound that goes with it is requested by whoever calls this ([ProgressHud]).
+func show_takedown() -> void:
+	show_marker(Kind.TAKEDOWN)
+
+
 ## Removes it instantly.
 func clear() -> void:
 	_time_left = 0.0
@@ -132,7 +143,7 @@ func _draw() -> void:
 	# Scale jump: born 40% larger and shrinks into place in the first stretch of its life.
 	var age: float = 1.0 - alpha
 	var pop: float = lerpf(POP_SCALE, 1.0, clampf(age / POP_FRACTION, 0.0, 1.0))
-	var width: float = LINE_WIDTH + (1.5 if _variant == Kind.KILL or _variant == Kind.HEAVY else 0.0)
+	var width: float = LINE_WIDTH + (1.5 if _variant == Kind.KILL or _variant == Kind.HEAVY or _variant == Kind.TAKEDOWN else 0.0)
 	# It shrinks toward the center as it fades.
 	var pull: float = maxf(age - POP_FRACTION, 0.0) * 6.0
 	for diagonal: Vector2 in [Vector2(1, 1), Vector2(-1, 1), Vector2(1, -1), Vector2(-1, -1)]:
@@ -147,7 +158,10 @@ func _draw() -> void:
 	if _variant == Kind.PARRY:
 		draw_arc(center, inner * pop - 4.0, 0.0, TAU, 28, outline, 2.0 + OUTLINE_EXTRA, true)
 		draw_arc(center, inner * pop - 4.0, 0.0, TAU, 28, color, 2.0, true)
-	elif _variant == Kind.KILL:
+	elif _variant == Kind.KILL or _variant == Kind.TAKEDOWN:
+		if _variant == Kind.TAKEDOWN:
+			draw_arc(center, inner * pop - 5.0, 0.0, TAU, 32, outline, 2.0 + OUTLINE_EXTRA, true)
+			draw_arc(center, inner * pop - 5.0, 0.0, TAU, 32, color, 2.0, true)
 		for cross: Vector2 in [Vector2.UP, Vector2.DOWN, Vector2.LEFT, Vector2.RIGHT]:
 			var start: Vector2 = center + cross * (inner * pop * 0.55)
 			var finish: Vector2 = center + cross * (inner * pop * 0.55 + length * 0.7 * pop)

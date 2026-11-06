@@ -27,6 +27,9 @@ extends CanvasLayer
 ## [b]Scoreboard (UI-41).[/b] While Tab is held, the [ScoreboardPanel] (the last child, above everything)
 ## shows the zone's table; the kill log ([KillFeed]) lives in the war interface.
 ## [br][br]
+## [b]Progress (UI-71, UI-72).[/b] Online, the [ProgressHud] shows the XP bar under the action bar, the gains of each kill and
+## capture, the takedown confirmation, the level up and the personal battle report.
+## [br][br]
 ## [b]Hints (UI-42).[/b] Online, the [HintToasts] sit just above the death screen and undimmed (the
 ## respawn one belongs to that screen) and below the map and the scoreboard, which cover them: while either of them is
 ## open they wait ([member HintToasts.is_covered]). When the death screen closes, the respawn hint is
@@ -111,6 +114,8 @@ var _chat: ChatBox = null
 var _party_hud: PartyHud = null
 # Social menu on the player under the crosshair (SOC-07); null in the sandbox.
 var _social_menu: SocialMenu = null
+# Progress (UI-71, UI-72): XP bar, gains, level up and battle report; null in the sandbox.
+var _progress_hud: ProgressHud = null
 # What the death screen's respawn list currently shows (to know whether it changed).
 var _death_signature: String = ""
 # Phase 4: action bar, own effects and knocked-down notices (created by _ready, also in the sandbox).
@@ -207,6 +212,7 @@ func bind_net(client: NetClient, world: Node) -> void:
 		_setup_chat()
 		_setup_party()
 		_setup_social_menu()
+		_setup_progress()
 		_setup_inventory()
 		var hints: Array[Dictionary] = UIHintBar.DEFAULT_HINTS.duplicate()
 		hints.append_array(NET_HINTS_EXTRA)
@@ -372,6 +378,11 @@ func open_social_menu() -> bool:
 			_chat.add_system_text(TEXT_NO_SOCIAL_TARGET)
 		return false
 	return true
+
+
+## Progress: XP bar, gains, level up and battle report (null offline).
+func get_progress_hud() -> ProgressHud:
+	return _progress_hud
 
 
 ## Inventory window, I (null offline).
@@ -579,6 +590,18 @@ func _setup_social_menu() -> void:
 	add_child(_social_menu)
 	move_child(_social_menu, _death.get_index())
 	_social_menu.setup(_client, _chat, _camera_rig)
+
+
+# Creates (again, if there already was one) the progress interface: below the death screen and below the windows that
+# [method _setup_inventory] adds next, and connected to the client, the combat feel (takedowns) and the hit marker.
+func _setup_progress() -> void:
+	if is_instance_valid(_progress_hud):
+		remove_child(_progress_hud)
+		_progress_hud.free()
+	_progress_hud = ProgressHud.new()
+	add_child(_progress_hud)
+	move_child(_progress_hud, _death.get_index())
+	_progress_hud.bind(_client, _feedback, _marker)
 
 
 # --- Inventory and character (phase 5) ----------------------------------------------------------
