@@ -3,7 +3,7 @@
 
     python tools/quality/run.py <area> [--out folder] [--port 24711] [options]
 
-Areas: animacion, mapa, interfaz, mundo, combate, video, todo (all six), indice (only regenerates indice.md) and listar.
+Areas: animacion, mapa, interfaz, mundo, combate, video, captura, todo (the first six), indice (only regenerates indice.md) and listar.
 Each area launches what it needs (the sandbox, or a Vado Gris dedicated server, bots and the `online_driver.gd`
 capture client), saves the captures in the output folder (by default build/calidad, which Git ignores), joins the
 strips into grids and regenerates <output>/indice.md. When it finishes, or if interrupted, it closes all the Godot processes
@@ -49,7 +49,7 @@ sys.path.insert(0, str(HERE))
 
 import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí, y se cargan al usarlos)
 
-AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
+AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
@@ -57,6 +57,7 @@ STEPS = {
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
+    "captura": ("capturas", "video"),
 }
 DRIVER = "res://tools/quality/online_driver.gd"
 SCENARIO = "res://tools/quality/%s"
@@ -442,9 +443,29 @@ def area_video(ctx):
     (video / "video.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+def area_captura(ctx):
+    """ART-17: a siege by bots seen from outside the gate and from the courtyard (sc_captura.gd): stills and a video with sound."""
+    bots = swarms(ctx, ctx.bots(8))
+    if ctx.want("capturas"):
+        with server(ctx, "captura", extra=("--no-dummies",), bots=bots):
+            driver(ctx, "sc_captura.gd", "captura", name="Testigo", timeout=900)
+    if ctx.want("video"):
+        video = ctx.out / "video"
+        video.mkdir(parents=True, exist_ok=True)
+        avi = video / "captura.avi"
+        with server(ctx, "captura_video", extra=("--no-dummies",), bots=bots):
+            driver(ctx, "sc_captura.gd", "captura_video", name="Testigo", resolution=ctx.args.movie_resolution,
+                        godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], extra=["--video"], timeout=3600)
+        if avi.exists() and ctx.args.mp4 and shutil.which("ffmpeg"):
+            subprocess.run([shutil.which("ffmpeg"), "-y", "-loglevel", "error", "-ss", "1.5", "-i", str(avi), "-c:v", "libx264",
+                            "-crf", str(ctx.args.crf), "-pix_fmt", "yuv420p", "-c:a", "aac", str(video / "captura.mp4")], check=False)
+        elif not avi.exists():
+            _FAILED.append("captura_video")
+
+
 AREA_FUNCS = {
     "animacion": area_animacion, "mapa": area_mapa, "interfaz": area_interfaz, "mundo": area_mundo,
-    "combate": area_combate, "video": area_video,
+    "combate": area_combate, "video": area_video, "captura": area_captura,
 }
 
 
@@ -534,7 +555,7 @@ def main(argv):
     ctx.bots = lambda default: default if args.bots is None else args.bots
     if not (ROOT / "override.cfg").exists():
         print("[banco] aviso: no hay override.cfg en la raíz del proyecto; las ventanas se abrirán en la pantalla principal.")
-    areas = AREAS if args.area == "todo" else (args.area,)
+    areas = AREAS[:6] if args.area == "todo" else (args.area,)
     try:
         for area in areas:
             print("\n[banco] === %s ===" % area)
