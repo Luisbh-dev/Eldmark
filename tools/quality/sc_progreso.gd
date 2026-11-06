@@ -21,6 +21,8 @@ const FIGHT_SPOTS: Array = [Vector2(-12.0, -6.0), Vector2(-12.0, 6.0), Vector2(-
 ## Where the party mate goes to be about 240 m from the camp (outside the minimap and nearly at the zone's edge).
 const FAR_SPOT: Vector2 = Vector2(140.0, 60.0)
 const CAMP: Vector2 = Vector2(0.0, -134.0)
+## Centre of the capture circle of Vado Gris (data/routes/vado_gris.tres, radius 5 m).
+const CIRCLE: Vector2 = Vector2(-8.5, 0.0)
 const STRIP_FRAMES: int = 8
 const STRIP_GAP_S: float = 0.16
 
@@ -170,7 +172,7 @@ func _level_up_ally() -> void:
 	await d.ensure_alive()
 	await d.tp(CAMP.x, CAMP.y, 180.0, 4.0, NAN, 1.0)
 	# The party mate in front of the camera.
-	await _helper_tp(CAMP.x + 1.5, CAMP.y + 7.0)
+	await _helper_tp(CAMP.x + 4.0, CAMP.y + 8.0)
 	d.look(180.0, 4.0)
 	await d.wait(1.2)
 	_helper("xp 100000")
@@ -186,7 +188,7 @@ func _capture() -> void:
 	await d.wait_healing(3.0)
 	var mark: int = _gains.size()
 	var war_mark: int = _war.size()
-	await d.tp(-8.5, 0.0, -90.0, 6.0, NAN, 0.8)
+	await d.tp(CIRCLE.x, CIRCLE.y, -90.0, 6.0, NAN, 0.8)
 	var end: int = Time.get_ticks_msec() + 300000
 	var paid: bool = false
 	_spar.set_mode("fight")
@@ -194,8 +196,13 @@ func _capture() -> void:
 		d.heal()
 		if d.client.is_dead() or d.client.is_downed():
 			await d.ensure_alive()
-			await d.tp(-8.5, 0.0, -90.0, 6.0, NAN, 0.5)
-		var enemy: Dictionary = d.nearest_enemy(12.0)
+			await d.tp(CIRCLE.x, CIRCLE.y, -90.0, 6.0, NAN, 0.5)
+		# The reward goes only to those standing in the circle on the capture tick: the fight must not drag the client out.
+		var here: Vector3 = d.pos()
+		if Vector2(here.x, here.z).distance_to(CIRCLE) > 3.0:
+			_spar.stop()
+			await d.tp(CIRCLE.x, CIRCLE.y, -90.0, 6.0, NAN, 0.3)
+		var enemy: Dictionary = d.nearest_enemy(4.5)
 		if not enemy.is_empty():
 			_spar.step(enemy["pos"])
 		else:

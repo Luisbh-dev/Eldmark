@@ -26,7 +26,7 @@ const SOURCE_OTHER: StringName = &"other"
 const MAX_LINES: int = 3
 const LINE_SECONDS: float = 4.5
 const FADE_SECONDS: float = 0.7
-const WIDTH: float = 360.0
+const WIDTH: float = 520.0
 const LINE_HEIGHT: float = 26.0
 const FONT_SIZE: int = 18
 ## Distance (px) from the screen's right edge, and from its bottom edge to the bottom of the newest line: above the minimap
