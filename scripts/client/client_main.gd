@@ -126,6 +126,12 @@ func _ready() -> void:
 	add_child(_controller)
 	_controller.setup(_character, _camera_rig)
 
+	# Interface manager (UI-03): Esc opens the game menu (Continue, Settings, Quit; there is no server to leave).
+	var ui: UIRoot = UIRoot.find(self)
+	if ui != null:
+		ui.begin_session(_camera_rig, _controller)
+		ui.quit_requested.connect(func() -> void: get_tree().quit())
+
 	# UI.
 	_hud = _instantiate_scene(HUD_SCENE_PATH, HUD) as HUD
 	if _hud == null:

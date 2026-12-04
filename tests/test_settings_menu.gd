@@ -297,7 +297,7 @@ func test_f10_opens_and_closes_the_settings_and_frees_the_cursor() -> void:
 	_press(KEY_ESCAPE)
 	assert_false(menu.is_open(), "Esc too")
 	assert_false(rig.is_cursor_free())
-	assert_eq(menu.get_parent().get_parent(), services, "the window hangs from the services layer")
+	assert_eq(menu.get_parent().get_parent(), services.get_ui_root(), "the window hangs from the manager's windows layer")
 	assert_eq((menu.get_parent() as CanvasLayer).layer, ClientServices.UI_LAYER)
 	assert_true(InputMap.has_action(&"open_settings"))
 	assert_eq(UIKeyGlyph.label_for_action(&"open_settings"), "F10")

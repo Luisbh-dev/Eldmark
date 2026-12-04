@@ -22,6 +22,9 @@ const SCREENS: Array[StringName] = [
 	&"settings_confirm",
 	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
 	&"title", &"title_checking", &"title_maintenance", &"title_offline", &"title_forgot", &"title_forgot_sent",
+	# The session flow (UI-06, MUN-41): the game menu offline and online (with the stuck command channeling), the loading
+	# screen in its loading phase, and the connection notice, lost and leaving in combat.
+	&"game_menu", &"game_menu_online", &"loading_screen", &"connection_notice", &"connection_notice_leaving",
 ]
 
 ## Screens that have their Spanish snapshot but are not migrated yet: only the snapshot test runs on them. An
@@ -38,6 +41,22 @@ const L10N_REFRESH_ON_OPEN: Dictionary = {
 const ENDONYMS: Array[String] = ["Español"]
 ## Texts that are the name of the game and are shown as they are in every language.
 const PROPER_NAMES: Array[String] = ["Eldmark"]
+
+## Screens of the session flow: each builds its own nodes (they need no settings window).
+const SESSION_SCREENS: Array[StringName] = [
+	&"game_menu", &"game_menu_online", &"loading_screen", &"connection_notice", &"connection_notice_leaving",
+]
+
+## A client that is in the world, for the screens that depend on the session.
+class SessionClient extends NetClient:
+	func get_state() -> NetClient.State:
+		return NetClient.State.IN_WORLD
+
+	func is_in_combat() -> bool:
+		return false
+
+	func send_unstuck() -> bool:
+		return true
 
 var _nodes: Array[Node] = []
 var _settings: ClientSettings = null
@@ -71,6 +90,8 @@ func _build(id: StringName) -> Node:
 		return _build_realm_select(id)
 	if String(id).begins_with("title"):
 		return _build_title(id)
+	if SESSION_SCREENS.has(id):
+		return _build_session_screen(id)
 	var confirm: UIConfirmDialog = UIConfirmDialog.new()
 	tree.root.add_child(confirm)
 	_nodes.append(confirm)
@@ -139,6 +160,47 @@ func _build_title(id: StringName) -> Node:
 			screen.open_forgot()
 			screen.show_forgot_sent()
 	return screen
+
+
+# The screens of the session flow, with fixed data.
+func _build_session_screen(id: StringName) -> Node:
+	match id:
+		&"game_menu", &"game_menu_online":
+			var menu: GameMenu = GameMenu.new()
+			tree.root.add_child(menu)
+			_nodes.append(menu)
+			var channel: UnstuckChannel = UnstuckChannel.new()
+			tree.root.add_child(channel)
+			_nodes.append(channel)
+			if id == &"game_menu_online":
+				var client: SessionClient = SessionClient.new()
+				_nodes.append(client)
+				channel.bind(client)
+				menu.bind(client, channel)
+				channel.request()
+				channel.on_notice_text("/atascado: te llevaré al punto más cercano de tu reino en 10 s si no entras en combate")
+				channel.advance(3.0)
+			else:
+				menu.bind(null, channel)
+			menu.open()
+			return menu
+		&"loading_screen":
+			var screen: LoadingScreen = LoadingScreen.new()
+			tree.root.add_child(screen)
+			_nodes.append(screen)
+			screen.set_tip_index(1)
+			screen.show_phase(LoadingScreen.Phase.LOADING, "vado_gris", "127.0.0.1:24711")
+			screen.set_progress(0.42)
+			return screen
+		_:
+			var notice: ConnectionNotice = ConnectionNotice.new()
+			tree.root.add_child(notice)
+			_nodes.append(notice)
+			if id == &"connection_notice_leaving":
+				notice.show_leaving(15.0, true)
+			else:
+				notice.show_notice(ConnectionNotice.Kind.LOST, "", true, false)
+			return notice
 
 
 func _snapshot(id: StringName) -> PackedStringArray:

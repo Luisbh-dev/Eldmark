@@ -7,15 +7,24 @@ extends Node
 ## [method ClientConfig.from_args] and switches to
 ## [code]scenes/client/online_main.tscn[/code]. The flow:
 ## [codeblock]
-## NetTransport + LocalPlayerController + NetClient.start()    "Conectando…" (Connecting)
+## NetTransport + LocalPlayerController + NetClient.start()    loading screen, "Connecting" phase
 ## welcomed          loads the WELCOME's zone in a thread (ResourceLoader.load_threaded_request),
-##                   with the "Cargando…" (Loading) screen; when done, it adds it, waits a few
-##                   physics steps for its collisions to be in the physics space (like the server)
-##                   and calls NetClient.notify_zone_ready()
-## local_spawned     camera, HUD and animated visual (in BOT mode, only controller.set_bot())
-## rejected /        notice in Spanish (in BOT mode: report and exit with code 1)
-## disconnected
+##                   with the loading screen ("Loading the zone" and its real progress); when done, it adds it,
+##                   waits a few physics steps for its collisions to be in the physics space (like the server)
+##                   and calls NetClient.notify_zone_ready() ("Entering" phase)
+## local_spawned     camera, HUD and animated visual (in BOT mode, only controller.set_bot()); the
+##                   [UIRoot] begins its session (Esc opens the game menu)
+## rejected          back to the realm choice (or character selection) with the reason (in BOT mode:
+##                   report and exit with code 1)
+## disconnected      in the session (after the WELCOME): the [ConnectionNotice] with Retry and Back; before it,
+##                   the realm choice with the reason
 ## [/codeblock]
+## [br][br]
+## [b]Screens (UI-06).[/b] The loading screen and the connection notice belong to the [UIRoot] (the one in the scene's
+## [ClientServices]); this node only tells them what is happening. A dropped connection, a server that closes or is
+## killed and a kick always end on a screen with a way out (Retry, when the same data can be used again, and Back); the
+## game menu's Disconnect leaves at once, or after the countdown of [constant UIRoot.COMBAT_LEAVE_SECONDS] s when the body
+## stays in the zone because the player is in combat (GUE-41).
 ## [br][b]Settings.[/b] [code]multiplayer_poll = false[/code] (every tick it is polled by [NetClient]) and, in
 ## headless, [code]Engine.max_fps = 120[/code] (section 1.3).
 ## [br][br]
@@ -81,8 +90,6 @@ const LEAVE_WAIT_TICKS: int = 30
 ## How many local ticks a dead bot repeats its RESPAWN_REQUEST while it remains dead (1 s: after half an
 ## RTT the snapshot already shows it alive, and an extra request after respawning would be a server warning).
 const BOT_RESPAWN_RETRY_TICKS: int = 60
-## Width (base window pixels) of the text column of the loading screen.
-const OVERLAY_WIDTH: float = 900.0
 const REALM_SELECT_SCENE_PATH: String = "res://scenes/ui/realm_select.tscn"
 ## Scene of the title screen and character selection (return from a session with [member ClientConfig.from_front]).
 const FRONT_MAIN_SCENE_PATH: String = "res://scenes/client/front_main.tscn"
@@ -122,9 +129,12 @@ var _net_debug: NetDebugOverlay = null
 var _brain: BotBrain = null
 var _loading_path: String = ""
 var _zone_id: String = ""
-var _overlay_layer: CanvasLayer = null
-var _overlay_label: Label = null
-var _overlay_button: Button = null
+var _ui_root: UIRoot = null
+# true from the WELCOME on: the connection was good, so losing it is a lost session and not a failed connection.
+var _in_session: bool = false
+# The player chose Disconnect in the game menu: the connection closes and then the session ends without an error.
+var _leaving: bool = false
+var _leave_in_combat: bool = false
 var _realm_layer: CanvasLayer = null
 var _realm_select: RealmSelect = null
 var _returning_to_menu: bool = false
@@ -157,7 +167,7 @@ func _ready() -> void:
 	set_physics_process(config.quit_after_ticks > 0 or _is_bot())
 	if not _is_bot():
 		InputBindings.ensure_defaults()
-		_create_overlay()
+		_setup_ui()
 	if _uses_account():
 		_enter_with_account()
 		return
@@ -189,6 +199,21 @@ func get_camera_rig() -> CameraRig:
 ## HUD (null in bot mode or before spawning).
 func get_hud() -> HUD:
 	return _hud
+
+
+## The interface manager (null in bot mode).
+func get_ui_root() -> UIRoot:
+	return _ui_root
+
+
+## The loading screen (null in bot mode).
+func get_loading_screen() -> LoadingScreen:
+	return _ui_root.get_loading_screen() if _ui_root != null else null
+
+
+## The lost-connection notice (null in bot mode).
+func get_connection_notice() -> ConnectionNotice:
+	return _ui_root.get_connection_notice() if _ui_root != null else null
 
 
 ## Network debugging, F3 and F4 (null in bot mode or before spawning).
@@ -237,7 +262,7 @@ func _process(_delta: float) -> void:
 	match status:
 		ResourceLoader.THREAD_LOAD_IN_PROGRESS:
 			var fraction: float = float(progress[0]) if not progress.is_empty() else 0.0
-			_show_status("Cargando %s… %d %%" % [_zone_id, roundi(fraction * 100.0)])
+			_show_loading(fraction)
 		ResourceLoader.THREAD_LOAD_LOADED:
 			var path: String = _loading_path
 			_loading_path = ""
@@ -408,13 +433,16 @@ func _fail_account(code: String, status: int, text: String) -> void:
 # LOCAL mode, the local server is reused or launched first.
 func _begin_session() -> void:
 	_was_welcomed = false
+	_in_session = false
+	_leaving = false
+	_leave_in_combat = false
 	if _is_local():
 		_prepare_local_server()
 	_create_session_nodes()
 	print("[Eldmark] Conectando con %s:%d como %s (%s)%s" % [config.address, config.port,
 			config.display_name, NetProtocol.realm_display_name(config.realm),
 			" [bot, semilla %d]" % config.bot_seed if _is_bot() else ""])
-	_show_status("Conectando con %s:%d…" % [config.address, config.port])
+	_show_connecting()
 	_start_client()
 
 
@@ -521,6 +549,7 @@ func _retry_local_connection() -> void:
 
 func _on_welcomed(welcome: NetMessages.Welcome) -> void:
 	_was_welcomed = true
+	_in_session = true
 	_last_realm_counts = welcome.realm_counts.duplicate()
 	_imbalanced_realm = NetProtocol.Realm.NONE
 	_zone_id = welcome.zone_id
@@ -537,7 +566,7 @@ func _on_welcomed(welcome: NetMessages.Welcome) -> void:
 		_client.leave()
 		return
 	_loading_path = path
-	_show_status("Cargando %s…" % welcome.zone_id)
+	_show_loading(0.0)
 	set_process(true)
 
 
@@ -549,6 +578,11 @@ func _enter_zone(path: String) -> void:
 		_fail("No se pudo cargar la zona «%s»" % _zone_id)
 		_client.leave()
 		return
+	if not _can_enter_zone():
+		# The session ended while the zone was loading (shutdown, kick, timeout): the notice is the only thing on screen.
+		_world.free()
+		_world = null
+		return
 	add_child(_world)
 	# The scene's fortresses (banners and gate) are found by FortressView in this zone.
 	_client.get_fortress_view().set_zone(_world)
@@ -557,13 +591,20 @@ func _enter_zone(path: String) -> void:
 		var zone_root: ZoneRoot = _world as ZoneRoot
 		if zone_root != null:
 			zone_root.strip_for_server()
-	_show_status("Entrando en %s…" % _zone_id)
+	_show_entering()
 	for _i: int in WARMUP_PHYSICS_FRAMES:
 		await get_tree().physics_frame
-	if not is_instance_valid(_client) or _client.get_state() != NetClient.State.WELCOMED:
+	if not _can_enter_zone():
 		return
 	print("[Eldmark] Zona '%s' lista" % _zone_id)
 	_client.notify_zone_ready(_entities)
+
+
+# true while the session that asked for the zone is alive and no notice has taken the screen.
+func _can_enter_zone() -> bool:
+	if _quitting or _returning_to_menu or not is_instance_valid(_client):
+		return false
+	return _client.get_state() == NetClient.State.WELCOMED
 
 
 # Terrain3D with full collision, the same one the server fixes (docs/networking.md, 1.3 and 19): the
@@ -598,6 +639,10 @@ func _on_disconnected(text: String) -> void:
 		print("[Eldmark] Sesión cerrada: %s" % text)
 		_quit(0)
 		return
+	if _leaving:
+		print("[Eldmark] Sesión cerrada: %s" % text)
+		_after_leave.call_deferred()
+		return
 	if _should_retry_local():
 		print("[Eldmark] %s; se reintenta (servidor local)" % text)
 		_retry_local_connection.call_deferred()
@@ -609,6 +654,10 @@ func _on_disconnected(text: String) -> void:
 		push_warning("[Eldmark] Desconectado: %s" % text)
 	else:
 		print("[Eldmark] Desconectado: %s" % text)
+	if _in_session and _is_interactive() and _ui_root != null:
+		# Called from a client signal, which cannot be freed at that moment.
+		_show_session_lost.call_deferred()
+		return
 	_fail(text)
 
 
@@ -619,7 +668,7 @@ func _on_notice(code: int, text: String) -> void:
 # --- The local character spawns ---------------------------------------------------------------
 
 func _on_local_spawned(character: PlayerCharacter) -> void:
-	_hide_overlay()
+	_hide_loading()
 	print("[Eldmark] Aparición en %s (net_id %d, tick %d, RTT %d ticks)" % [
 		character.global_position, _client.get_net_id(), _client.get_spawn_tick(),
 		_client.get_rtt_ticks(),
@@ -652,6 +701,9 @@ func _on_local_spawned(character: PlayerCharacter) -> void:
 		_camera_rig.set_hide_when_close(character.get_node_or_null(^"Visual") as Node3D)
 		_camera_rig.set_look(character.yaw, 0.0)
 	_controller.setup(character, _camera_rig)
+	# The session begins before the HUD, whose windows register in the manager's stack as they are built.
+	if _ui_root != null:
+		_ui_root.begin_session(_camera_rig, _controller, _client)
 
 	_hud = _instantiate_scene(HUD_SCENE_PATH, HUD) as HUD
 	if _hud != null:
@@ -678,14 +730,15 @@ func _is_interactive() -> bool:
 # Shows RealmSelect with the notice [param notice] (empty = none). Without a network session: whatever there was
 # is removed first.
 func _show_realm_select(notice: String) -> void:
-	_hide_overlay()
+	_hide_loading()
+	_hide_connection_notice()
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if _realm_select == null:
 		var scene: PackedScene = load(REALM_SELECT_SCENE_PATH) as PackedScene
 		_realm_select = scene.instantiate() as RealmSelect if scene != null else null
 		if _realm_select == null:
 			push_error("[Eldmark] No se pudo cargar la escena %s" % REALM_SELECT_SCENE_PATH)
-			_show_message(notice if not notice.is_empty() else "No se pudo mostrar la elección de reino")
+			_show_failure(notice)
 			return
 		_realm_layer = CanvasLayer.new()
 		_realm_layer.name = "RealmSelectLayer"
@@ -754,8 +807,17 @@ func _on_quit_requested() -> void:
 func _return_to_realm_select(notice: String) -> void:
 	if _quitting:
 		return
+	_teardown_session()
+	_show_realm_select(notice)
+
+
+# Removes everything a session built (zone, camera, HUD, network nodes) and ends the interface manager's session, so
+# that a new one (the realm choice, Retry) starts clean.
+func _teardown_session() -> void:
 	_loading_path = ""
 	set_process(false)
+	if _ui_root != null:
+		_ui_root.end_session()
 	for node: Node in [_net_debug, _hud, _camera_rig, _world]:
 		if is_instance_valid(node):
 			node.get_parent().remove_child(node)
@@ -771,7 +833,9 @@ func _return_to_realm_select(notice: String) -> void:
 	_finishing = false
 	_leave_wait_ticks = 0
 	_was_welcomed = false
-	_show_realm_select(notice)
+	_in_session = false
+	_leaving = false
+	_leave_in_combat = false
 
 
 # --- Shutdown ---------------------------------------------------------------------------------
@@ -817,6 +881,8 @@ func _return_to_front(notice: String) -> void:
 		return
 	_loading_path = ""
 	set_process(false)
+	if _ui_root != null:
+		_ui_root.end_session()
 	FrontMain.return_notice = notice
 	if front_hook.is_valid():
 		front_hook.call(notice)
@@ -887,61 +953,181 @@ func _write_account_report() -> void:
 	print("[Eldmark] Informe escrito en %s" % config.report_path)
 
 
-# --- Loading screen and notices ---------------------------------------------------------------
+# --- Screens (UI-06) --------------------------------------------------------------------------
 
-func _create_overlay() -> void:
-	_overlay_layer = CanvasLayer.new()
-	_overlay_layer.name = "Overlay"
-	_overlay_layer.layer = 100
-	add_child(_overlay_layer)
-	var background := ColorRect.new()
-	background.name = "Fondo"
-	background.color = Color(0.05, 0.05, 0.07, 1.0)
-	background.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay_layer.add_child(background)
-	background.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var center := CenterContainer.new()
-	center.name = "Centro"
-	center.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_overlay_layer.add_child(center)
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var column := VBoxContainer.new()
-	column.custom_minimum_size = Vector2(OVERLAY_WIDTH, 0.0)
-	column.add_theme_constant_override(&"separation", 24)
-	center.add_child(column)
-	_overlay_label = Label.new()
-	_overlay_label.name = "Mensaje"
-	_overlay_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_overlay_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	_overlay_label.add_theme_font_size_override(&"font_size", 28)
-	column.add_child(_overlay_label)
-	_overlay_button = Button.new()
-	_overlay_button.name = "Salir"
-	_overlay_button.text = "Salir"
-	_overlay_button.visible = false
-	_overlay_button.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_overlay_button.custom_minimum_size = Vector2(160.0, 44.0)
-	_overlay_button.pressed.connect(func() -> void: get_tree().quit(_exit_code))
-	column.add_child(_overlay_button)
-
-
-func _show_status(text: String) -> void:
-	if _overlay_label == null:
+# Finds the interface manager of the scene's [ClientServices] and listens to what it asks the session to do.
+func _setup_ui() -> void:
+	var services: ClientServices = get_node_or_null(^"ClientServices") as ClientServices
+	_ui_root = services.get_ui_root() if services != null else null
+	if _ui_root == null:
 		return
-	_overlay_layer.visible = true
-	_overlay_label.text = text
-	_overlay_button.visible = false
+	_ui_root.leave_requested.connect(_on_leave_requested)
+	_ui_root.quit_requested.connect(_on_ui_quit_requested)
+	var notice: ConnectionNotice = _ui_root.get_connection_notice()
+	notice.retry_requested.connect(_on_notice_retry)
+	notice.back_requested.connect(_on_notice_back)
 
 
-func _show_message(text: String) -> void:
-	_show_status(text)
-	if _overlay_button != null:
-		_overlay_button.visible = true
+# "Connecting": the zone is not known yet.
+func _show_connecting() -> void:
+	if _ui_root != null and not _notice_is_up():
+		_ui_root.get_loading_screen().show_phase(LoadingScreen.Phase.CONNECTING, "", _address_text())
 
 
-func _hide_overlay() -> void:
-	if _overlay_layer != null:
-		_overlay_layer.visible = false
+# "Loading the zone" with [param fraction] of the thread's progress.
+func _show_loading(fraction: float) -> void:
+	if _ui_root == null or _notice_is_up():
+		return
+	var screen: LoadingScreen = _ui_root.get_loading_screen()
+	screen.show_phase(LoadingScreen.Phase.LOADING, _zone_id)
+	screen.set_progress(fraction)
+
+
+# "Entering": the zone is in and the server is waiting for the first physics steps.
+func _show_entering() -> void:
+	if _ui_root != null and not _notice_is_up():
+		_ui_root.get_loading_screen().show_phase(LoadingScreen.Phase.ENTERING, _zone_id)
+
+
+# true while the connection notice is showing: no loading phase may be drawn over it.
+func _notice_is_up() -> bool:
+	return _ui_root != null and _ui_root.get_connection_notice().is_showing()
+
+
+# Stops the zone load that is being polled: a screen that ends the session must not be followed by one more phase.
+func _stop_loading() -> void:
+	_loading_path = ""
+	set_process(false)
+
+
+func _hide_loading() -> void:
+	if _ui_root != null:
+		_ui_root.get_loading_screen().hide_screen()
+
+
+func _hide_connection_notice() -> void:
+	if _ui_root != null:
+		_release_for_notice()
+		_ui_root.get_connection_notice().hide_notice()
+
+
+# The screen of a failure that has no realm choice to go back to (it could not even be built): the way out is to quit.
+func _show_failure(text: String) -> void:
+	if _ui_root == null:
+		return
+	_stop_loading()
+	_hide_loading()
+	_ui_root.end_session()
+	_ui_root.get_connection_notice().show_notice(ConnectionNotice.Kind.LOST, text, false, false)
+
+
+# The session was lost after the WELCOME (connection dropped, server killed or closing, kick): the notice, with Retry when
+# the same data can be used again and Back to wherever the session came from. Deferred: it is called from a signal of the client.
+func _show_session_lost() -> void:
+	if _quitting or _returning_to_menu or _ui_root == null:
+		return
+	_returning_to_menu = true
+	var kind: int = ConnectionNotice.Kind.LOST
+	var detail: String = ""
+	if is_instance_valid(_client):
+		# Only the notices that close the session explain it; an informative one (stuck, moderation) has nothing to do with it.
+		match _client.get_last_notice_code():
+			NetProtocol.NoticeCode.SHUTDOWN:
+				kind = ConnectionNotice.Kind.SHUTDOWN
+				detail = _client.get_last_notice_text()
+			NetProtocol.NoticeCode.KICK:
+				kind = ConnectionNotice.Kind.KICKED
+				detail = _client.get_last_notice_text()
+	_stop_loading()
+	_hide_loading()
+	_ui_root.end_session()
+	_hold_for_notice()
+	# A one-time ticket from the platform cannot be used again: with an account, the way back is character selection.
+	_ui_root.get_connection_notice().show_notice(kind, detail, not config.has_ticket(), config.from_front)
+
+
+# The notice takes the cursor and the character's input while it is up (the camera would recapture the mouse otherwise).
+func _hold_for_notice() -> void:
+	var notice: ConnectionNotice = _ui_root.get_connection_notice()
+	if is_instance_valid(_camera_rig):
+		_camera_rig.set_ui_cursor_release(true, notice)
+	if is_instance_valid(_controller):
+		_controller.set_input_blocked(true, notice)
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+
+func _release_for_notice() -> void:
+	var notice: ConnectionNotice = _ui_root.get_connection_notice()
+	if is_instance_valid(_camera_rig):
+		_camera_rig.set_ui_cursor_release(false, notice)
+	if is_instance_valid(_controller):
+		_controller.set_input_blocked(false, notice)
+
+
+# Retry: a new session with the same data.
+func _on_notice_retry() -> void:
+	if _quitting:
+		return
+	_hide_connection_notice()
+	_teardown_session.call_deferred()
+	_restart_session.call_deferred()
+
+
+func _restart_session() -> void:
+	_returning_to_menu = false
+	_begin_session()
+
+
+# Back: to the realm choice, or to character selection when the session came from an account.
+func _on_notice_back() -> void:
+	if _quitting:
+		return
+	_hide_connection_notice()
+	_go_back.call_deferred()
+
+
+func _go_back() -> void:
+	if config.from_front:
+		_return_to_front("")
+	else:
+		_returning_to_menu = true
+		_return_to_realm_select("")
+
+
+# Disconnect, from the game menu: CLIENT_LEAVE, and the session ends without an error. In combat the body stays in the zone
+# for [constant UIRoot.COMBAT_LEAVE_SECONDS] s (GUE-41) and the notice counts them down.
+func _on_leave_requested() -> void:
+	if _client == null or _leaving or _quitting:
+		return
+	_leave_in_combat = _ui_root != null and _ui_root.is_leave_delayed()
+	_leaving = true
+	_client.leave()
+
+
+# The connection of a player-requested leave closed.
+func _after_leave() -> void:
+	if _quitting or _ui_root == null:
+		return
+	if not _leave_in_combat:
+		_go_back()
+		return
+	_returning_to_menu = true
+	_stop_loading()
+	_hide_loading()
+	_ui_root.end_session()
+	_hold_for_notice()
+	_ui_root.get_connection_notice().show_leaving(UIRoot.COMBAT_LEAVE_SECONDS, config.from_front)
+
+
+# Quit, from the game menu: leaves the world and closes the process once the connection is closed.
+func _on_ui_quit_requested() -> void:
+	if _client != null and not _finishing:
+		_finishing = true
+		_leave_wait_ticks = 0
+		set_physics_process(true)
+		_client.leave()
+		return
+	_on_quit_requested()
 
 
 ## Loads and instantiates a scene. If [param expected] is not null, the root must be of that type; if

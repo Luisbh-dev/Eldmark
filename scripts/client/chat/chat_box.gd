@@ -76,6 +76,9 @@ const TEXT_NO_PARTIES: String = "Los grupos aún no están disponibles."
 ## Who handles the party commands: [code](command: ChatCommandParser.Command) -> void[/code].
 ## Without it, [signal party_command_requested] is emitted and, if nobody listens, a notice says they are unavailable.
 var party_handler: Callable = Callable()
+## Who handles /atascado: [code]() -> void[/code] (the interface manager's, which follows the channel). Without it the
+## request goes straight to the server.
+var stuck_handler: Callable = Callable()
 
 var _client: NetClient = null
 var _camera_rig: CameraRig = null
@@ -121,9 +124,11 @@ func _input(event: InputEvent) -> void:
 		return
 	# Esc closes the line before the camera sees it (which would use it to release the cursor).
 	if event.is_action_pressed(&"ui_cancel"):
-		close()
-		if is_inside_tree():
-			get_viewport().set_input_as_handled()
+		# With the interface manager, the stack decides what Esc closes (the chat line is its newest window).
+		if not UIRoot.owns_cancel(self):
+			close()
+			if is_inside_tree():
+				get_viewport().set_input_as_handled()
 		return
 	# A click outside the box closes it (the text field does not lose focus when clicking where
 	# there is no control). The click goes on its way: if it lands on another window, it is for that
@@ -249,6 +254,8 @@ func submit(text: String) -> void:
 		ChatCommandParser.Kind.INVITE, ChatCommandParser.Kind.LEAVE, ChatCommandParser.Kind.KICK, \
 				ChatCommandParser.Kind.LEADER:
 			_party(command)
+		ChatCommandParser.Kind.STUCK:
+			_stuck()
 		ChatCommandParser.Kind.SERVER:
 			# The server handles it (docs/platform.md §9): the line goes through the GM channel and the
 			# reply comes through the system channel.
@@ -581,6 +588,17 @@ func _reply(text: String) -> void:
 		_set_active(ChatChannel.Id.WHISPER, _reply_target)
 	else:
 		_send(ChatChannel.Id.WHISPER, _reply_target, text)
+
+
+# /atascado (MUN-41): to whoever channels it ([member stuck_handler], the interface manager's) or, if there is nobody, straight
+# to the server.
+func _stuck() -> void:
+	if stuck_handler.is_valid():
+		stuck_handler.call()
+	elif is_instance_valid(_client):
+		_client.send_unstuck()
+	else:
+		add_system_text(TEXT_SEND_FAILED)
 
 
 # Party commands: to whoever handles them (SOC-08) or, if there is nobody, a notice.

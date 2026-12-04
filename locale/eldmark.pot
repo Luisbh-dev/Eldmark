@@ -36,6 +36,7 @@ msgstr ""
 
 #: scenes/ui/realm_select.tscn
 #: scripts/client/ui/title_screen.gd
+#: scripts/client/ui/ui_root.gd
 msgctxt "button"
 msgid "Quit"
 msgstr ""
@@ -473,6 +474,223 @@ msgctxt "vsync"
 msgid "On"
 msgstr ""
 
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "Back"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "Back to character selection"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "Connection lost"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "Leave now"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "Leaving the zone"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "Retry"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "The server ended your session."
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "The server is closing"
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "The server is shutting down. Try again in a few minutes."
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "You are in combat: your character stays in the zone for {seconds} second before it disappears."
+msgid_plural "You are in combat: your character stays in the zone for {seconds} seconds before it disappears."
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "You lost contact with the server. You can try to connect again or go back."
+msgstr ""
+
+#: scripts/client/ui/connection_notice.gd
+msgctxt "connection"
+msgid "You were disconnected"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgid "Game menu"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "leave"
+msgid "In combat: your character stays {seconds} s in the zone after you leave"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "menu"
+msgid "Continue"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "menu"
+msgid "Disconnect"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "menu"
+msgid "Quit the game"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "menu"
+msgid "Settings"
+msgstr ""
+
+#. TRANSLATORS: game menu button that takes a stuck character to a safe point.
+#: scripts/client/ui/game_menu.gd
+msgctxt "menu"
+msgid "Stuck"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "ping"
+msgid "Ping: not connected"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "ping"
+msgid "Ping: {ms} ms"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Asking the server…"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Available again in {time}"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Channeling: {seconds} s left. Damage interrupts it."
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Interrupted. You can try again."
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Not available in combat"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Not available while dead"
+msgstr ""
+
+#: scripts/client/ui/game_menu.gd
+msgctxt "stuck"
+msgid "Takes you to a safe point of your realm after {seconds} s without combat"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "game_title"
+msgid "Eldmark"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading"
+msgid "Connecting to {address}…"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading"
+msgid "Connecting…"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading"
+msgid "Entering the zone…"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading"
+msgid "Loading the zone… {percent}"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "A mark on the ground warns of an enemy attack: step out of it before it fills."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "Hold {free_cursor} to free the cursor without opening a window."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "If you get stuck, press {toggle_cursor} and choose Stuck: it takes you to a safe point of your realm."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "Press {open_map} to open the map and hold {scoreboard} to see the scoreboard."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "Tip"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "When the captain of a fort falls, its capture circle is active. Stay inside it to take the fort."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "{open_settings} opens the settings and {toggle_help} shows or hides the controls line."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "loading_tip"
+msgid "{primary_attack} attacks, {block} blocks and {dodge} dodges. Every action costs stamina."
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "place"
+msgid "Test Zone"
+msgstr ""
+
+#: scripts/client/ui/loading_screen.gd
+msgctxt "place"
+msgid "Vado Gris"
+msgstr ""
+
 #: scripts/client/ui/settings_menu.gd
 msgid "All settings except the language will return to their default values."
 msgstr ""
@@ -493,6 +711,7 @@ msgstr ""
 
 #: scripts/client/ui/settings_menu.gd
 #: scripts/client/ui/ui_confirm_dialog.gd
+#: scripts/client/ui/ui_root.gd
 msgctxt "button"
 msgid "Cancel"
 msgstr ""
@@ -586,4 +805,34 @@ msgstr ""
 #: scripts/client/ui/ui_confirm_dialog.gd
 msgctxt "button"
 msgid "OK"
+msgstr ""
+
+#: scripts/client/ui/ui_root.gd
+msgctxt "quit_dialog"
+msgid "Close Eldmark and return to the desktop?"
+msgstr ""
+
+#: scripts/client/ui/ui_root.gd
+msgctxt "quit_dialog"
+msgid "Quit the game"
+msgstr ""
+
+#: scripts/client/ui/unstuck_bar.gd
+msgctxt "stuck"
+msgid "Stuck: {seconds} s"
+msgstr ""
+
+#: scripts/client/unstuck_channel.gd
+msgctxt "stuck"
+msgid "Stuck is already running."
+msgstr ""
+
+#: scripts/client/unstuck_channel.gd
+msgctxt "stuck"
+msgid "Stuck will be available again in {time}."
+msgstr ""
+
+#: scripts/client/unstuck_channel.gd
+msgctxt "stuck"
+msgid "You cannot use Stuck in combat."
 msgstr ""

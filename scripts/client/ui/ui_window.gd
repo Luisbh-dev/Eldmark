@@ -81,7 +81,7 @@ func _exit_tree() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if _open and close_on_cancel and event.is_action_pressed(&"ui_cancel"):
+	if _open and close_on_cancel and not UIRoot.owns_cancel(self) and event.is_action_pressed(&"ui_cancel"):
 		close()
 		get_viewport().set_input_as_handled()
 

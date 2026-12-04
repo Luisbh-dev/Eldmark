@@ -488,10 +488,15 @@ func test_online_main_returns_to_realm_select_after_a_disconnection() -> void:
 	assert_not_null(_online.get_camera_rig(), "with camera")
 	assert_not_null(_online.get_hud(), "and HUD")
 	_server.stop("Mantenimiento")
+	# UI-06: a session that is lost leaves a notice with a way out; Back goes to the realm choice.
+	var notice: ConnectionNotice = _online.get_connection_notice()
+	assert_true(await _wait_until(func() -> bool: return notice.is_showing()), "the server shutdown leaves a notice")
+	assert_eq(notice.get_detail_label().text, "Mantenimiento", "with the server's text")
+	notice.get_back_button().pressed.emit()
 	assert_true(await _wait_until(func() -> bool:
 		return _online.get_client() == null and screen.is_visible_in_tree()),
-			"the server shutdown returns to the realm choice")
-	assert_eq(screen.get_notice_text(), "Mantenimiento", "with the server's notice")
+			"Back returns to the realm choice")
+	assert_false(notice.is_showing(), "and the notice is gone")
 	assert_null(_online.get_world(), "the zone is removed")
 	assert_null(_online.get_camera_rig(), "the camera")
 	assert_null(_online.get_hud(), "and the HUD")

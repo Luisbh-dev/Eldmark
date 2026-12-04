@@ -92,7 +92,7 @@ In the sandbox the main scene (`scenes/boot.tscn`, script `scripts/boot.gd`) rea
 
 ## Player settings (F10)
 
-**F10** opens and closes the settings window, both in the offline sandbox and in the network client (Esc also closes it; while it is open the cursor is free). It has four tabs:
+**F10** opens and closes the settings window, both in the offline sandbox and in the network client (Esc also closes it; while it is open the cursor is free and the character stands still, even with a movement key held). It has four tabs:
 
 | Tab | Settings |
 |---|---|
@@ -197,6 +197,15 @@ godot --headless --path . -- --bot --platform=http://127.0.0.1:24680 --login=bot
 ```
 
 The bot's password always goes in a file (`--password-file`), never on the command line. Without `--login` or `--password-file`, or if the account fails (credentials, `character_busy` after 30 s, `zone_unavailable`), the bot exits with code 1 and the platform `code` in the report (`platform.code`). `--world=N` picks the world (1). `--bots` does not accept `--platform`.
+
+### Game menu, loading and leaving the session
+
+**Esc** closes the top open window and, with none open, opens the game menu: Continue, Settings (the F10 window), Stuck, Disconnect and Quit (with confirmation), and the ping. The offline sandbox has the menu without Stuck, Disconnect or ping. Windows that need the mouse (settings, menu, dialogs, inventory, character, social menu, chat line) free the cursor and keep the character still; the map frees the cursor but lets you keep moving, and the scoreboard (Tab) takes nothing.
+
+- **Loading screen.** From the first connection attempt until the character spawns: the zone's name, the phase (connecting, loading the zone with the real progress of the threaded load, entering) and a tip.
+- **Connection lost.** If the connection drops, the server closes or kicks you, or the process is killed (a server that sends no snapshot for 4 s counts as gone), a screen says so with **Retry** (connects again with the same data; not offered with a one-time ticket from the platform) and **Back** (to the realm choice, or to character selection when the session came from an account). The server's own text is shown as it comes.
+- **Disconnect** leaves at once. In combat the character stays 15 s in the zone, still and attackable (GUE-41), and the screen counts the seconds down; "Leave now" skips the wait.
+- **Stuck** (menu, `/atascado` or `/stuck`) channels 10 s out of combat with a bar and takes you to the nearest safe point of your realm; damage interrupts it and the menu shows the 5 minute cooldown.
 
 ### Network debugging (F3 and F4)
 

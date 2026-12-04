@@ -53,7 +53,7 @@ AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "titulo", "galeria", "chat"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
@@ -336,6 +336,16 @@ def area_mapa(ctx):
 
 def area_interfaz(ctx):
     online = [s for s in ("hud", "marcador", "reino") if ctx.want(s)]
+    if ctx.want("sesion"):
+        # Session flow; the killed-server screen is its own step (it needs a server of its own to kill).
+        with server(ctx, "sesion", bots=swarms(ctx, ctx.bots(6))) as server_proc:
+            driver(ctx, "sc_sesion.gd", "sesion", name="Sesionista", extra=[])
+    if ctx.want("sesion_caida"):
+        with server(ctx, "sesion_caida", bots=swarms(ctx, ctx.bots(2))) as server_proc:
+            driver(ctx, "sc_sesion.gd", "sesion_caida", name="Sesionista", extra=["--kill-pid=%d" % server_proc.pid])
+    if ctx.want("sesion_carga"):
+        with server(ctx, "sesion_carga") as server_proc:
+            driver(ctx, "sc_sesion.gd", "sesion_carga", name="Sesionista", extra=["--kill-loading-pid=%d" % server_proc.pid])
     if online:
         with server(ctx, "interfaz", bots=swarms(ctx, ctx.bots(6))):
             if ctx.want("hud"):
