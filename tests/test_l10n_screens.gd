@@ -20,7 +20,14 @@ const SETTINGS_PATH: String = "user://test_l10n_screens.cfg"
 const SCREENS: Array[StringName] = [
 	&"settings_graphics", &"settings_audio", &"settings_camera", &"settings_interface",
 	&"settings_confirm",
+	&"realm_select", &"realm_select_counts", &"realm_select_rejected", &"realm_select_errors",
+	&"title", &"title_checking", &"title_maintenance", &"title_offline", &"title_forgot", &"title_forgot_sent",
 ]
+
+## Screens that have their Spanish snapshot but are not migrated yet: only the snapshot test runs on them. An
+## increment adds its screens here in the commit that takes the snapshot, before touching the code, and moves
+## them to [constant SCREENS] when it migrates them.
+const SNAPSHOT_ONLY: Array[StringName] = []
 
 ## Screens that cannot be open while the language changes (modal dialogs): they translate when they open, so
 ## the pseudo check opens them again after the switch. The reason goes next to each one.
@@ -29,6 +36,8 @@ const L10N_REFRESH_ON_OPEN: Dictionary = {
 }
 ## Option items that are shown as they are in every language (endonyms): pseudolocalization skips them.
 const ENDONYMS: Array[String] = ["Español"]
+## Texts that are the name of the game and are shown as they are in every language.
+const PROPER_NAMES: Array[String] = ["Eldmark"]
 
 var _nodes: Array[Node] = []
 var _settings: ClientSettings = null
@@ -58,6 +67,10 @@ func _remove_settings_file() -> void:
 
 # Builds screen [param id] in the tree and returns the node whose subtree holds its texts.
 func _build(id: StringName) -> Node:
+	if String(id).begins_with("realm_select"):
+		return _build_realm_select(id)
+	if String(id).begins_with("title"):
+		return _build_title(id)
 	var confirm: UIConfirmDialog = UIConfirmDialog.new()
 	tree.root.add_child(confirm)
 	_nodes.append(confirm)
@@ -71,6 +84,61 @@ func _build(id: StringName) -> Node:
 	menu.open()
 	menu.show_tab(StringName(String(id).trim_prefix("settings_")))
 	return menu
+
+
+# The development realm choice, in the state each screen id names. Its loadout template selector shows
+# combat texts that arrive with L3a (UI-61), so it is hidden here and does not take part in the checks. The
+# notice is text that the caller ([OnlineMain]) hands over, so it is not set either.
+func _build_realm_select(id: StringName) -> Node:
+	var screen: RealmSelect = (load("res://scenes/ui/realm_select.tscn") as PackedScene).instantiate() as RealmSelect
+	tree.root.add_child(screen)
+	_nodes.append(screen)
+	screen.get_template_selector().visible = false
+	var vardheim: int = NetProtocol.Realm.VARDHEIM
+	var solmarch: int = NetProtocol.Realm.SOLMARCH
+	match id:
+		&"realm_select":
+			screen.setup("127.0.0.1", "Aldric", PackedInt32Array())
+		&"realm_select_counts":
+			screen.setup("127.0.0.1:24600", "Aldric", PackedInt32Array())
+			screen.set_realm_counts(PackedInt32Array([12, 1, 0]))
+			screen.select_realm(solmarch)
+		&"realm_select_rejected":
+			screen.setup("127.0.0.1", "Aldric", PackedInt32Array())
+			screen.set_realm_counts(PackedInt32Array([30, 4, 7]))
+			screen.set_rejected_realm(vardheim)
+			screen.select_realm(solmarch)
+		&"realm_select_errors":
+			screen.setup("", "x", PackedInt32Array([vardheim, solmarch]))
+			# Askarra stays disabled with its tooltip, and the server rejected Solmarch (no counts: "Full").
+			screen.set_rejected_realm(solmarch)
+			screen.select_realm(vardheim)
+	return screen
+
+
+# The title screen, in the state each screen id names. The news come from the platform (text written by
+# people), so they take no part in the snapshot, and the maintenance time is left out because it depends on the
+# time zone of the machine.
+func _build_title(id: StringName) -> Node:
+	var screen: TitleScreen = TitleScreen.new()
+	tree.root.add_child(screen)
+	_nodes.append(screen)
+	match id:
+		&"title":
+			screen.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}]})
+			screen.set_remembered_email("ana@eldmark.test")
+		&"title_maintenance":
+			screen.set_status({"status": "maintenance", "maintenance_at": null})
+		&"title_offline":
+			screen.set_status({})
+		&"title_forgot":
+			screen.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}]})
+			screen.open_forgot()
+		&"title_forgot_sent":
+			screen.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}]})
+			screen.open_forgot()
+			screen.show_forgot_sent()
+	return screen
 
 
 func _snapshot(id: StringName) -> PackedStringArray:
@@ -100,7 +168,7 @@ func _write_golden(id: StringName, lines: PackedStringArray) -> void:
 func test_spanish_snapshots_match_the_golden_files() -> void:
 	with_locale("es")
 	var writing: bool = OS.get_cmdline_user_args().has(WRITE_GOLDEN_ARG)
-	for id: StringName in SCREENS:
+	for id: StringName in SCREENS + SNAPSHOT_ONLY:
 		var lines: PackedStringArray = _snapshot(id)
 		_free_screens()
 		await wait_process_frames(1)
@@ -142,7 +210,7 @@ func test_every_visible_text_goes_through_l10n_and_refreshes_in_pseudo() -> void
 		for line: String in L10nScreenProbe.texts_with_content(lines):
 			var kind: String = line.get_slice(L10nScreenProbe.SEPARATOR, 0)
 			var text: String = line.get_slice(L10nScreenProbe.SEPARATOR, 1)
-			if kind == "option_item" and ENDONYMS.has(text):
+			if (kind == "option_item" and ENDONYMS.has(text)) or (kind == "label" and PROPER_NAMES.has(text)):
 				continue
 			checked += 1
 			assert_true(text.begins_with(L10n.PSEUDO_OPEN) and text.ends_with(L10n.PSEUDO_CLOSE),

@@ -102,7 +102,7 @@ Some pieces are already a good start: `HintCatalog` uses named placeholders, `Wa
 
 English merges distinctions that Spanish keeps: "Off" is "Desactivadas" for shadows but "Desactivada" for vsync; "Light" is "Clara" for skin but "Ligero" for an attack.
 
-- Single words, adjectives and very short strings carry a context that says where they appear or what they describe: `L10n.t("Off", &"shadows")`.
+- Single words, adjectives and very short strings carry a context that says where they appear or what they describe: `L10n.t("Off", &"shadows")`. Buttons use `button` (`Close`, `Cancel`, `OK`, `Back`, `Settings`, `Quit`), the one-word labels of a form field use `field` (`Email`, `Password`) and a window title uses `window_title` (`Settings` as the title of the settings window), so `Settings` as a button and as a title are two entries.
 - Content data uses one context per type: `item`, `item_desc`, `race`, `race_desc`, `npc`, `fort`, `place`, `realm`, `ability`, `ability_desc`, `status`, `cause` (a noun phrase used inside a death sentence), `appearance_hair`, `appearance_skin` and so on (8.1).
 - Formatting entries use the contexts `thousands_separator`, `decimal_separator`, `number`, `duration`, `date` and `key` (4.7).
 - The migration tool refuses two different Spanish texts that would end up with the same `msgid` and context. One of them needs a context first.
@@ -355,7 +355,7 @@ The server loads `scripts/shared`, so shared code stays neutral about language, 
 | Today (shared) | After | Increment |
 |---|---|---|
 | `NetProtocol.result_text` (REJECT texts) | The client's `RejectText` translates by `Result`. The server keeps an English operator text for its logs and for clients that do not know a code. | L2c (client), L4b (server) |
-| `NameRules.reason_text`, `rules_summary` | `NameRules` returns reason codes and limits. Text in `NameRuleText` (client). | L1b (client), L4b (server) |
+| `NameRules.reason_text`, `rules_summary`; the Spanish `error` of `ClientConfig.parse_address` | `NameRules` returns reason codes and limits, and `parse_address` returns an error `code` and the text it refers to (`arg`). Text in `NameRuleText` (client), with the limits taken from the rules and plural forms for "N letters". The shared helpers and the `error` log line stay until L4b and L8a. | L1b (client), L4b (server) |
 | `NetProtocol.realm_display_name` "Ninguno", `RealmCatalog` names, `WarEvents.realm_label` "los Huecos" | `RealmText` (client) renders realm names (context `realm`) and picks the Hollow variant of a template. The shared functions stay for logs until L8b. | L1b (realm select), L5b (war) |
 | `WarEvents._TEXTS` | The ids stay in shared code. The templates move to `WarEventText` (client), with English placeholder names (`{realm}`, `{fort}`). | L5b |
 | `ChatText` reasons | Codes. Text in the client. | L5a |
@@ -693,12 +693,15 @@ Builds `locale/eldmark.pot` from:
 | `L10n.tf(msgid, params, ctx)` | 0 | — | 2 |
 | `L10n.tfn(msgid, plural, n, params, ctx)` | 0 | 1 | 4 |
 | `L10n.bind(node, msgid, ctx, property)` | 1 | — | 2 |
+| `L10n.format_unit(msgid, value)` | 0 | — | fixed: `number` |
+
+A context may be a literal or a constant of the same file (`NUMBER_CTX`); a literal `msgid` with any other context argument is an error, so a lookup can never end up under a context the template does not know. Inside `l10n.gd` itself the calls are not qualified (`tf(...)`, `_lookup(...)`), and the extractor reads them there. A ternary is not read: write one `L10n.t` per branch.
 
 - `# l10n` constants (with `fields=`) and `TRANSLATORS:` comments;
 - the text properties of the `.tscn` files and the fields of 8.1 in the `.tres` files, **only for the paths listed in `tools/i18n/l10n_scope.txt`**. Code calls are explicit marking, so they are extracted from all of `scripts/client`; scenes and resources have no explicit marking, so they wait until their increment adds them to the scope. Otherwise the 12 Spanish texts of `realm_select.tscn` and all of `data/` would enter the template as Spanish `msgid`s in L1b;
 - the server message templates and the formatting entries.
 
-String literals are decoded exactly as GDScript does (`\n`, `\t`, `\"`, `\\`, `\uXXXX`, `\UXXXXXX`, raw strings), with a self-test that compares against Godot's own reading of a fixture file. `--check` exits with code 1 when the versioned template is out of date. The same input always gives the same bytes.
+String literals are decoded exactly as GDScript does (`\n`, `\t`, `\"`, `\\`, `\uXXXX`, `\UXXXXXX`, surrogate pairs, raw strings). The self-test compares against Godot's own reading of a fixture: `tools/i18n/fixtures/escapes.gd` holds the literals, `escapes.expected.json` holds what the engine read from them (written by `dump_escapes.gd`), the self-tests check the extractor against that file and `tests/test_l10n_catalog.gd` checks the engine against it. The CI job needs no Godot, and an engine upgrade that reads an escape differently still fails the suite. `--check` exits with code 1 when the versioned template is out of date. The same input always gives the same bytes.
 
 ### 10.2 `l10n_po.py`: keeping `es.po` in step (L1b)
 
@@ -716,6 +719,14 @@ String literals are decoded exactly as GDScript does (`\n`, `\t`, `\"`, `\\`, `\
   - a `.tscn` text in scope that is missing from the template.
 - **`--report`** prints the candidates of a file outside the scope. That list is the input of the migration.
 - Indirect paths (a table read through a helper function) are not traced; the runtime screen test (11) is the safety net for them.
+- **As built (L1c):**
+  - the sinks also cover the properties of the script's own node without the dot (`text = ...`, `tooltip_text = ...`, `placeholder_text = ...`, at the start of a statement), `set_text(` and `set_tooltip_text(`, a `StringName` literal (`&"Hello"`) and an `L10n.mark(...)` put straight into a sink (it shows English without `L10n.t`);
+  - the text sinks also include the text helpers of `FrontScreen` (`make_label`, `make_button`, `make_line_edit`, `add_row`), which only forward their text to a control; a literal passed to them is a finding like any other;
+  - a sink that shows a **marked** constant without `L10n.t` is a finding too (`label.text = TEXT_X`), because it would show English in every language;
+  - `# l10n-ignore: <reason>` goes at the end of the line of the literal (of the declaration, for a constant), and the reason is mandatory, in the migration tool and in the scan (an ignore without a reason is a finding and does not exempt the line). A constant with the comment on its line is not a source of unmarked text for the sinks;
+  - what is not text (log calls, annotations, the names that `connect`, `get_node`, `get_theme_*`, `is_action_*`... take, `.name =`, dictionary keys, `match` arms, subscripts and `in [...]` lists) is listed in `l10n_text.py` (`LOG_CALLS`, `NAME_CALLS`, `ID_PROPERTIES`), which `l10n_scan.py` and `l10n_migrate.py` share, so the candidates of the migration are exactly the findings of the scan;
+  - inside `l10n.gd` the unqualified calls (`tf(...)`, `_lookup(...)`) count as marking;
+  - `--check FILE...` checks the given files whether or not they are in the scope; `--report` is the same without the rules of a migrated file (a bare `draw_string` is not an error yet) and exits with 0.
 
 ### 10.4 `l10n_migrate.py`: mechanical migration (L1c)
 
@@ -733,7 +744,15 @@ The flow is the one of the comment translation: extract segments, translate them
    - **GDScript:** compares token streams; the files may only differ by a literal replaced by its English (whose `es.po` entry is exactly the old text), `L10n` wrappers around an expression, `bind` replacing a text assignment to the same node, and `# l10n` comments;
    - **`.tscn` and `.tres`:** compares properties; only the text properties of 5.1 and the fields of 8.1 may change, each new value must be a `msgid` whose `msgstr` is the old value, and the scene's script must call `bind_scene`.
 
+`verify` also works on the second increment of a file: the base goes through the same undoing, so the `L10n` calls (`raw`, `tf`, `unbind`, a `bind` with a text that is not a literal, a `t` nobody touched) and the allowed comments that it already has count as the same on both sides.
+
 `verify` alone does not prove that Spanish players see the same text: it cannot follow a stored `msgid` to the place where it is shown. Together with the Spanish snapshots (12.2), it does. Each increment is therefore two kinds of commits: the mechanical one, which `verify` passes, and the hand one, reviewed normally (templates instead of concatenations, `_refresh_texts()`, grammar and tests).
+
+**As built (L1c):**
+- The segments are a JSON file (`{"segments": [...]}`): `id`, `file`, `line`, the byte `offset` of the literal, `es`, the `code` line, the proposed `treat` and `why` (for a `manual`), and the fields the translator fills in: `en`, `ctx` and `reason` (for `ignore`). `.tscn` and `.tres` text properties are segments of kind `scene` (treatment `scene`), with the context of the node (`metadata/l10n_ctx`) or of the field (8.1). `apply` refuses a file that changed since the extraction.
+- `extract` proposes `const` for `const NAME = "literal"` that no other file reads (`Class.NAME`), `bind` for a whole `node.text = "literal"` statement, `manual` for a fragment of a concatenation or a literal inside a table, and `t` for the rest. `const` only handles a single string constant: it replaces the literal, adds `# l10n[ ctx=...]` to its line and wraps in `L10n.t(NAME, ctx)` every read of the file; a read that is compared (`== NAME`) or indexed is reported for the hand pass.
+- `apply` writes nothing at all when any segment has a problem (English that looks Spanish or changes the placeholders, two Spanish texts for the same English and context, an entry of `es.po` that already means something else). When it writes, it adds the files to `l10n_scope.txt`, regenerates the template and fills the new entries of `es.po` with the old Spanish. A `.tscn` also needs `L10n.bind_scene(self)` in its script, which is by hand.
+- `verify` works by **undoing** the transformations in the new file and comparing the result with the old one token by token: `L10n.t("English")` goes back to the `msgstr` of the entry, `L10n.t(expression)` and `L10n.mark` are unwrapped, `L10n.bind(node, "English", ctx, property)` goes back to `node.property = "<msgstr>"`, the strings of `# l10n` constants go back to their `msgstr`, and the comments `# l10n...`, `# l10n-ignore...` and `# TRANSLATORS:` are dropped. Anything else (a number, a statement, another property, a changed comment) shows up as a difference and fails. It also fails when an entry of `es.po` that exists in the base changed or went away, when a file that is not a migrated source is touched (`--allow GLOB` lets a commit touch files covered by something else) and when a file was added or deleted. `--head REV` proves a commit instead of the working tree. It rejects too: `L10n.t(NAME, ctx)` whose context is not the one of the marker of `NAME`, a constant that the change marks and that is read without `L10n.t`, an `L10n.t` around an expression that is not a marked constant (a mechanical change only wraps those), and a `l10n_scope.txt` that loses lines (it may only grow). Its limits, which the Spanish snapshots (12.2) cover: a marked constant that was already marked in the base and is now read without `L10n.t`, and a wrap of the right context around a constant that is shown in the wrong place. The self-tests in `test_i18n.py` doctor a migrated file in eight ways and check that `verify` rejects every one, and prove a second pass over a file that already has `L10n` calls and comments.
 
 ### 10.5 `l10n_rewrite_tests.py`: Spanish assertions (L1c)
 
@@ -742,7 +761,9 @@ For each string literal in the arguments of an `assert_*` call in `tests/` (not 
 - **matching a `msgstr` template with placeholders** (`%d`, `%s` and `{name}` as captures, unique match): replaced by the English template with the same values ("Huecos libres: 2 de 3" → "Free slots: 2 of 3");
 - **ambiguous or not found:** listed for hand editing.
 
-The suite then runs to confirm. Spanish used as data is never touched, because it is not a `msgstr`: names such as Álvaro or Ñandú in `test_name_rules`, or chat text.
+The suite then runs to confirm. Spanish used as data is not touched, because it is not a `msgstr`: names such as Álvaro or Ñandú in `test_name_rules`, or chat text. It also leaves alone what looks like a `msgstr` but is not the text of a screen: the name arguments of `get_node`, `find_child`, `has_node`, `get_meta`... and every literal of an assertion that reads `.name` (the nodes of the title are called `Salir`, `Ajustes`, `Entrar` and `Correo`), the entries with the contexts of formatting (`thousands_separator`, `decimal_separator`, `number`, `duration`, `date`), literals and entries without letters (`"."`, `","`), and a template whose literal part has no letters or whose captured text is Spanish (the literal is listed for hand editing instead).
+
+**As built (L1c):** it takes the test files as arguments (`--dry-run` only reports) and has to be pointed at the tests of the screens that were migrated, because it cannot know which screen a literal belongs to: `test_l10n*.gd` compare Spanish on purpose. `--scope SOURCE` (repeatable) limits the catalog to the entries that those source files reference (`--scope scripts/client/ui/title_screen.gd`), so the text of code that is not migrated, such as `NetProtocol.realm_display_name` in `scripts/shared`, is never rewritten. The asserts that follow a `with_locale("es")` in a function are left in Spanish until the next `with_locale` or function, because they are right. It lists for hand editing only what is ambiguous or what looks Spanish and is not in `es.po` (so a prefix like `"En mantenimiento hasta las "`, which is not a whole text, is listed and not rewritten).
 
 ### 10.6 Continuous integration
 
@@ -787,6 +808,8 @@ A "Localización" job in `.github/workflows/tests.yml` (setup-python 3.14) runs 
 2. **Pseudo refresh.** The screen is built in English, then switched to `pseudo` with the screen open, without forcing anything else. After one frame, every visible text that contains a letter or a digit, and every string drawn in that frame, must be wrapped in `¦…¦`. Raw nodes are skipped. That proves the text goes through `L10n` and refreshes. For the settings window, the switch is made from its own language selector.
 
 A screen enters the list with only the snapshot active and gets the pseudo check when it is migrated.
+
+In `tests/test_l10n_screens.gd` that is the list `SNAPSHOT_ONLY` (empty when no increment is in progress): the commit that takes the snapshots adds the screens there, and the commit that migrates them moves them to `SCREENS`. `PROPER_NAMES` (the name of the game) and `ENDONYMS` are the texts the pseudo check lets through unchanged.
 
 ### 12.3 Migrating the ~480 Spanish assertions
 
@@ -883,6 +906,12 @@ The recommended order is the one of the table. After L1c, the front end (L2), th
 
 ### L1b: template, `es.po` tool and the realm choice (TEC-55, M)
 
+**Done (6 November 2026).** What came out different from the plan:
+
+- The hand-written `es.po` of L1a and the extractor agreed on every `msgid`, context, reference and translator comment once three things were fixed in the **code** (nothing a player sees changed): the volume labels table of `audio_buses.gd` had no `# l10n` marker; `format_value` chose between "Yes" and "No" with a ternary inside one `L10n.t` call (now one call per branch, which is also how the extractor wants it); and the `# TRANSLATORS:` comments existed only in `es.po` (they now sit in the code, next to the string). The section headings that the hand-written `es.po` carried (`# --- Audio ---`) are gone: `--update` writes the entries in the order of the template.
+- The realm choice is `scenes/ui/realm_select.tscn` with `bind_scene`, except the three realm buttons (names from `RealmText`) and the name field's hint, which carries the limits of `NameRules` and so is composed in `_refresh_texts()`. Address errors are in `NameRuleText` too, from the new `code` and `arg` of `ClientConfig.parse_address`.
+- The screen tests keep the Spanish snapshots of four states of the screen (`realm_select`, `_counts`, `_rejected` and `_errors`, taken before the migration) and give them the pseudo check. The loadout template selector inside the screen is hidden there because its texts belong to the combat catalog (L3a).
+
 - **Scope:**
   - `l10n_extract.py` (10.1) with escape decoding and its self-tests, and `locale/eldmark.pot` generated from L1a's code;
   - `l10n_po.py --update/--check` (10.2) and `tests/test_l10n_catalog.gd`;
@@ -899,6 +928,13 @@ The recommended order is the one of the table. After L1c, the front end (L2), th
 - **Main files:** `tools/i18n/l10n_scan.py`, `l10n_migrate.py`, `l10n_rewrite_tests.py`, `test_i18n.py`, `scripts/client/ui/title_screen.gd`, `front_screen.gd`, `tests/test_front_screens.gd`.
 - **Done when:** the scan fails on an unmarked string in a migrated file; `verify` passes on the mechanical commit and rejects a doctored one; the bench captures `titulo_01_inicio` and `titulo_02_olvide_contrasena` come out in English and Spanish.
 - **Risks:** the tools are the bulk of the work; validating them on real strings is the point of migrating one screen here.
+
+**Done (6 November 2026).** The tools (10.3 to 10.5, with the notes of "as built"), their self-tests and the scan in the "Localización" job, and the title screen migrated with them in the order the plan asks for: the Spanish snapshots of six states of the screen (`title`, `title_checking`, `title_maintenance`, `title_offline`, `title_forgot`, `title_forgot_sent`) first; then the mechanical commit, with the output of `verify` in its message; then the test rewriting; then the hand pass. What came out different from the plan:
+
+- `verify` undoes the transformations instead of aligning two token streams (10.4, as built). It is simpler to reason about and says exactly which token of which line is not an allowed change.
+- The mechanical pass left every text assigned once in `_init` (`make_button(L10n.t("Log in"), ...)`), which does not follow a language change. The hand commit binds them (`make_button("", ...)` followed by `L10n.bind`), keeps the status line in `_refresh_texts()` (composed again from the last status), binds the forgot-password confirmation to the notice (`set_notice` unbinds it, so a plain text never gets overwritten) and marks the news from the platform raw. The text constants that only held one text are gone.
+- `FrontScreen`'s helpers (`make_label`, `make_button`, `make_line_edit`, `add_row`) keep taking plain text, because the register, terms, sanctioned, character and rename screens still call them with Spanish (L2a to L2c). The title binds after building. When those screens are migrated, the helpers are the place to decide whether they should take a `msgid` themselves.
+- The English of the title: "Entrar" is "Log in" (not "Enter", which the realm choice uses for entering the world), "Correo" is "Email", and the platform's news and the world name stay as they come.
 
 ### L2a: account screens (UI-58, M)
 
@@ -1035,6 +1071,13 @@ The recommended order is the one of the table. After L1c, the front end (L2), th
 5. Run `python -I tools/i18n/l10n_po.py --check` and `l10n_scan.py --check`, then commit the code, the template and `es.po` together.
 
 Until L1b there is no template: L1a edits `es.po` by hand, and strict mode checks it.
+
+A screen that still has Spanish literals goes through the migration instead (10.4), in this order of commits:
+
+1. add its states to `SNAPSHOT_ONLY` in `tests/test_l10n_screens.gd` and write their golden files (`-- --l10n-write-golden`);
+2. `l10n_scan.py --report <files>` and `l10n_migrate.py extract`, fill in the English, `apply`, then `verify --base HEAD` and commit the mechanical change with the output of `verify` in the message;
+3. `l10n_rewrite_tests.py <tests of that screen>`, then the hand edits of the tests it lists;
+4. the hand pass (bind what is fixed, `_refresh_texts()` for what has values, raw for what people write), the screens moved to `SCREENS`, and the scope, the template and `es.po` updated.
 
 ## 16. Decisions and open points
 

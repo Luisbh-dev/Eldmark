@@ -29,7 +29,7 @@ const ALL: Array[StringName] = [MASTER, MUSIC, SFX, AMBIENCE, UI, VOICES]
 
 ## English text ([code]msgid[/code]) of the volume setting of each bus. They are whole labels, not a name
 ## to glue after "Volume: ", because the word order is not the same in every language.
-const VOLUME_LABELS: Dictionary = {
+const VOLUME_LABELS: Dictionary = {  # l10n
 	MASTER: "Master volume", MUSIC: "Music volume", SFX: "Effects volume",
 	AMBIENCE: "Ambience volume", UI: "Interface volume", VOICES: "Voice volume",
 }

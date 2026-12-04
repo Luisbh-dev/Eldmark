@@ -1,7 +1,9 @@
 # Eldmark: Spanish catalog.
 #
 # The msgid is the English text and the msgstr is the Spanish text the game shows. There is no English
-# catalog: the msgid is it. Written by hand until the template tools arrive (docs/localization.md).
+# catalog: the msgid is it. Edit it by hand or with Poedit; `python -I tools/i18n/l10n_po.py --update`
+# merges the template into it and `--check` proves it is complete (docs/localization.md section 10.2).
+
 msgid ""
 msgstr ""
 "Project-Id-Version: Eldmark\n"
@@ -11,125 +13,307 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
-# --- Settings window: tabs, title and buttons ---
+#: scenes/ui/realm_select.tscn
+msgid "Choose your realm"
+msgstr "Elige tu reino"
 
-#: scripts/client/ui/client_settings.gd
-msgctxt "settings_tab"
-msgid "Graphics"
-msgstr "Gráficos"
+#: scenes/ui/realm_select.tscn
+msgid "Eldmark"
+msgstr "Eldmark"
 
-#: scripts/client/ui/client_settings.gd
-msgctxt "settings_tab"
-msgid "Audio"
-msgstr "Audio"
+#: scenes/ui/realm_select.tscn
+msgid "Enter"
+msgstr "Entrar"
 
-#: scripts/client/ui/client_settings.gd
-msgctxt "settings_tab"
-msgid "Camera"
-msgstr "Cámara"
+#: scenes/ui/realm_select.tscn
+msgid "Name"
+msgstr "Nombre"
 
-#: scripts/client/ui/client_settings.gd
-msgctxt "settings_tab"
-msgid "Interface"
-msgstr "Interfaz"
+#: scenes/ui/realm_select.tscn
+msgid "Server"
+msgstr "Servidor"
 
-#: scripts/client/ui/settings_menu.gd
-msgid "Settings"
-msgstr "Ajustes"
+#: scenes/ui/realm_select.tscn
+msgid "address or address:port"
+msgstr "dirección o dirección:puerto"
 
-#. TRANSLATORS: button that resets only the settings of the open tab.
-#: scripts/client/ui/settings_menu.gd
-msgid "Restore tab"
-msgstr "Restaurar pestaña"
-
-#. TRANSLATORS: button that resets the settings of every tab, and the confirm button of its dialog.
-#: scripts/client/ui/settings_menu.gd
-msgid "Restore all"
-msgstr "Restaurar todo"
-
-#: scripts/client/ui/settings_menu.gd
-msgid "Restore all settings"
-msgstr "Restaurar todos los ajustes"
-
-#: scripts/client/ui/settings_menu.gd
-msgid "All settings except the language will return to their default values."
-msgstr "Todos los ajustes, salvo el idioma, volverán a sus valores por defecto."
-
-#: scripts/client/ui/settings_menu.gd
+#: scenes/ui/realm_select.tscn
+#: scripts/client/ui/title_screen.gd
 msgctxt "button"
-msgid "Close"
-msgstr "Cerrar"
+msgid "Quit"
+msgstr "Salir"
 
-#: scripts/client/ui/settings_menu.gd
-#: scripts/client/ui/ui_confirm_dialog.gd
-msgctxt "button"
-msgid "Cancel"
-msgstr "Cancelar"
+#: scripts/client/audio/audio_buses.gd
+msgid "Ambience volume"
+msgstr "Volumen: Ambiente"
 
-#: scripts/client/ui/ui_confirm_dialog.gd
-msgctxt "button"
-msgid "OK"
-msgstr "Aceptar"
+#: scripts/client/audio/audio_buses.gd
+msgid "Effects volume"
+msgstr "Volumen: Efectos"
 
-# --- Graphics ---
+#: scripts/client/audio/audio_buses.gd
+msgid "Interface volume"
+msgstr "Volumen: Interfaz"
+
+#: scripts/client/audio/audio_buses.gd
+msgid "Master volume"
+msgstr "Volumen: General"
+
+#: scripts/client/audio/audio_buses.gd
+msgid "Music volume"
+msgstr "Volumen: Música"
+
+#: scripts/client/audio/audio_buses.gd
+msgid "Voice volume"
+msgstr "Volumen: Voces"
+
+#. TRANSLATORS: the character that separates the decimals in numbers.
+#: scripts/client/l10n/l10n.gd
+msgctxt "decimal_separator"
+msgid "."
+msgstr ","
+
+#: scripts/client/l10n/l10n.gd
+msgctxt "duration"
+msgid "{hours} h"
+msgstr "{hours} h"
+
+#: scripts/client/l10n/l10n.gd
+msgctxt "duration"
+msgid "{hours} h {minutes} min"
+msgstr "{hours} h {minutes} min"
+
+#: scripts/client/l10n/l10n.gd
+msgctxt "duration"
+msgid "{minutes} min"
+msgstr "{minutes} min"
+
+#: scripts/client/l10n/l10n.gd
+msgctxt "duration"
+msgid "{seconds} s"
+msgstr "{seconds} s"
+
+#. TRANSLATORS: a multiplier, such as x1.25.
+#: scripts/client/l10n/l10n.gd
+msgctxt "number"
+msgid "x{value}"
+msgstr "x{value}"
+
+#. TRANSLATORS: a percentage; {value} is a whole number.
+#: scripts/client/l10n/l10n.gd
+msgctxt "number"
+msgid "{value}%"
+msgstr "{value} %"
+
+#. TRANSLATORS: quotation marks around {text}.
+#: scripts/client/l10n/l10n.gd
+msgctxt "quote"
+msgid "“{text}”"
+msgstr "«{text}»"
+
+#. TRANSLATORS: the character that separates groups of thousands in numbers.
+#: scripts/client/l10n/l10n.gd
+msgctxt "thousands_separator"
+msgid ","
+msgstr "."
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "address_error"
+msgid "Address without a server: {address}"
+msgstr "Dirección sin servidor: {address}"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "address_error"
+msgid "Enter the server address"
+msgstr "Escribe la dirección del servidor"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "address_error"
+msgid "Invalid port {port}"
+msgstr "Puerto no válido {port}"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "address_error"
+msgid "Malformed address: {address}"
+msgstr "Dirección mal escrita: {address}"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "A player with that name is already connected"
+msgstr "Ya hay un jugador conectado con ese nombre"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "Invalid name"
+msgstr "Nombre no válido"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "That name is reserved"
+msgstr "Ese nombre está reservado"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "The name can have {max} letter at most"
+msgid_plural "The name can have {max} letters at most"
+msgstr[0] "El nombre puede tener {max} letra como máximo"
+msgstr[1] "El nombre puede tener {max} letras como máximo"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "The name can only contain letters (with accents and ñ)"
+msgstr "El nombre solo puede llevar letras (con tildes y ñ)"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "The name cannot contain numbers"
+msgstr "El nombre no puede llevar números"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "The name cannot contain spaces"
+msgstr "El nombre no puede llevar espacios"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "The name must have at least {min} letter"
+msgid_plural "The name must have at least {min} letters"
+msgstr[0] "El nombre debe tener al menos {min} letra"
+msgstr[1] "El nombre debe tener al menos {min} letras"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "The name must start with a capital letter"
+msgstr "El nombre debe empezar por mayúscula"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "Valid name"
+msgstr "Nombre válido"
+
+#: scripts/client/l10n/name_rule_text.gd
+msgctxt "name_rule"
+msgid "{min} to {max} letters, starting with a capital letter"
+msgstr "de {min} a {max} letras, empezando por mayúscula"
+
+#: scripts/client/l10n/realm_text.gd
+msgctxt "realm"
+msgid "Askarra"
+msgstr "Askarra"
+
+#: scripts/client/l10n/realm_text.gd
+msgctxt "realm"
+msgid "None"
+msgstr "Ninguno"
+
+#: scripts/client/l10n/realm_text.gd
+msgctxt "realm"
+msgid "Solmarch"
+msgstr "Solmarch"
+
+#: scripts/client/l10n/realm_text.gd
+msgctxt "realm"
+msgid "Vardheim"
+msgstr "Vardheim"
+
+#: scripts/client/realm_select.gd
+msgid "Count from your last connection. If a realm has many more players, the server may reject it."
+msgstr "Recuento de tu última conexión. Si un reino tiene muchos más jugadores, el servidor puede rechazarlo."
+
+#: scripts/client/realm_select.gd
+msgid "Pick a realm to enter"
+msgstr "Elige un reino para entrar"
+
+#: scripts/client/realm_select.gd
+msgid "The server rejected this realm: it has too many players"
+msgstr "El servidor ha rechazado este reino: tiene demasiados jugadores"
+
+#: scripts/client/realm_select.gd
+msgid "This realm cannot enter the zone"
+msgstr "Este reino no puede entrar en la zona"
+
+#: scripts/client/realm_select.gd
+msgctxt "realm_count"
+msgid "Full"
+msgstr "Completo"
+
+#: scripts/client/realm_select.gd
+msgctxt "realm_count"
+msgid "No players"
+msgstr "Sin jugadores"
+
+#: scripts/client/realm_select.gd
+msgctxt "realm_count"
+msgid "{count} player"
+msgid_plural "{count} players"
+msgstr[0] "{count} jugador"
+msgstr[1] "{count} jugadores"
+
+#: scripts/client/realm_select.gd
+msgctxt "realm_count"
+msgid "{players} · full"
+msgstr "{players} · completo"
+
+#: scripts/client/realm_select.gd
+msgctxt "realm_count"
+msgid "{players} · recommended"
+msgstr "{players} · recomendado"
 
 #: scripts/client/ui/client_settings.gd
-msgid "Window mode"
-msgstr "Modo de ventana"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Windowed"
-msgstr "Ventana"
+msgid "Antialiasing"
+msgstr "Suavizado de bordes"
 
 #: scripts/client/ui/client_settings.gd
 msgid "Borderless fullscreen"
 msgstr "Pantalla completa sin bordes"
 
 #: scripts/client/ui/client_settings.gd
+msgid "Controls help line (F1)"
+msgstr "Línea de ayuda de controles (F1)"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Damage numbers"
+msgstr "Números de daño"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Default shoulder"
+msgstr "Hombro por defecto"
+
+#: scripts/client/ui/client_settings.gd
 msgid "Exclusive fullscreen"
 msgstr "Pantalla completa exclusiva"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Window resolution"
-msgstr "Resolución de la ventana"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "resolution"
-msgid "{width} x {height}"
-msgstr "{width} x {height}"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Vertical sync"
-msgstr "Sincronía vertical"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "vsync"
-msgid "Off"
-msgstr "Desactivada"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "vsync"
-msgid "On"
-msgstr "Activada"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "vsync"
-msgid "Adaptive"
-msgstr "Adaptativa"
 
 #: scripts/client/ui/client_settings.gd
 msgid "FPS limit"
 msgstr "Límite de FPS"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "fps_limit"
-msgid "No limit"
-msgstr "Sin límite"
+msgid "Field of view"
+msgstr "Campo de visión"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "fps_limit"
-msgid "{fps} FPS"
-msgstr "{fps} FPS"
+msgid "Game hints"
+msgstr "Pistas del juego"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Grass distance"
+msgstr "Distancia de la hierba"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Invert vertical axis"
+msgstr "Invertir el eje vertical"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Language"
+msgstr "Idioma"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Mouse sensitivity"
+msgstr "Sensibilidad del ratón"
+
+#: scripts/client/ui/client_settings.gd
+msgid "Nameplates"
+msgstr "Placas de nombre"
 
 #: scripts/client/ui/client_settings.gd
 msgid "Render scale"
@@ -140,42 +324,30 @@ msgid "Shadows"
 msgstr "Sombras"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "shadows"
-msgid "Off"
-msgstr "Desactivadas"
+msgid "Vertical sync"
+msgstr "Sincronía vertical"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "shadows"
-msgid "Low"
-msgstr "Bajas"
+msgid "Window mode"
+msgstr "Modo de ventana"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "shadows"
-msgid "Medium"
-msgstr "Medias"
+msgid "Window resolution"
+msgstr "Resolución de la ventana"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "shadows"
-msgid "High"
-msgstr "Altas"
+msgid "Windowed"
+msgstr "Ventana"
 
 #: scripts/client/ui/client_settings.gd
-msgid "Grass distance"
-msgstr "Distancia de la hierba"
+msgctxt "answer"
+msgid "No"
+msgstr "No"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "grass_distance"
-msgid "Off"
-msgstr "Desactivada"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Antialiasing"
-msgstr "Suavizado de bordes"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "antialiasing"
-msgid "None"
-msgstr "Ninguno"
+msgctxt "answer"
+msgid "Yes"
+msgstr "Sí"
 
 #: scripts/client/ui/client_settings.gd
 msgctxt "antialiasing"
@@ -192,65 +364,25 @@ msgctxt "antialiasing"
 msgid "MSAA 4x"
 msgstr "MSAA 4x"
 
-# --- Audio ---
-
-#: scripts/client/audio/audio_buses.gd
-msgid "Master volume"
-msgstr "Volumen: General"
-
-#: scripts/client/audio/audio_buses.gd
-msgid "Music volume"
-msgstr "Volumen: Música"
-
-#: scripts/client/audio/audio_buses.gd
-msgid "Effects volume"
-msgstr "Volumen: Efectos"
-
-#: scripts/client/audio/audio_buses.gd
-msgid "Ambience volume"
-msgstr "Volumen: Ambiente"
-
-#: scripts/client/audio/audio_buses.gd
-msgid "Interface volume"
-msgstr "Volumen: Interfaz"
-
-#: scripts/client/audio/audio_buses.gd
-msgid "Voice volume"
-msgstr "Volumen: Voces"
-
-# --- Camera ---
+#: scripts/client/ui/client_settings.gd
+msgctxt "antialiasing"
+msgid "None"
+msgstr "Ninguno"
 
 #: scripts/client/ui/client_settings.gd
-msgid "Mouse sensitivity"
-msgstr "Sensibilidad del ratón"
+msgctxt "fps_limit"
+msgid "No limit"
+msgstr "Sin límite"
 
 #: scripts/client/ui/client_settings.gd
-msgid "Invert vertical axis"
-msgstr "Invertir el eje vertical"
+msgctxt "fps_limit"
+msgid "{fps} FPS"
+msgstr "{fps} FPS"
 
 #: scripts/client/ui/client_settings.gd
-msgid "Field of view"
-msgstr "Campo de visión"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Default shoulder"
-msgstr "Hombro por defecto"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "shoulder"
-msgid "Right"
-msgstr "Derecho"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "shoulder"
-msgid "Left"
-msgstr "Izquierdo"
-
-# --- Interface ---
-
-#: scripts/client/ui/client_settings.gd
-msgid "Language"
-msgstr "Idioma"
+msgctxt "grass_distance"
+msgid "Off"
+msgstr "Desactivada"
 
 #. TRANSLATORS: "Automatic" language option. Until the final review of the translation, it means Spanish.
 #: scripts/client/ui/client_settings.gd
@@ -265,44 +397,9 @@ msgid "English (incomplete)"
 msgstr "English (incompleto)"
 
 #: scripts/client/ui/client_settings.gd
-msgid "Damage numbers"
-msgstr "Números de daño"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Nameplates"
-msgstr "Placas de nombre"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Game hints"
-msgstr "Pistas del juego"
-
-#: scripts/client/ui/client_settings.gd
-msgid "Controls help line (F1)"
-msgstr "Línea de ayuda de controles (F1)"
-
-# --- Values and formatting ---
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "answer"
-msgid "Yes"
-msgstr "Sí"
-
-#: scripts/client/ui/client_settings.gd
-msgctxt "answer"
-msgid "No"
-msgstr "No"
-
-#. TRANSLATORS: a percentage; {value} is a whole number.
-#: scripts/client/l10n/l10n.gd
 msgctxt "number"
-msgid "{value}%"
-msgstr "{value} %"
-
-#. TRANSLATORS: a multiplier, such as x1.25.
-#: scripts/client/l10n/l10n.gd
-msgctxt "number"
-msgid "x{value}"
-msgstr "x{value}"
+msgid "{value} m"
+msgstr "{value} m"
 
 #: scripts/client/ui/client_settings.gd
 msgctxt "number"
@@ -310,44 +407,186 @@ msgid "{value}°"
 msgstr "{value}°"
 
 #: scripts/client/ui/client_settings.gd
-msgctxt "number"
-msgid "{value} m"
-msgstr "{value} m"
+msgctxt "resolution"
+msgid "{width} x {height}"
+msgstr "{width} x {height}"
 
-#. TRANSLATORS: the character that separates groups of thousands in numbers.
-#: scripts/client/l10n/l10n.gd
-msgctxt "thousands_separator"
-msgid ","
-msgstr "."
+#: scripts/client/ui/client_settings.gd
+msgctxt "settings_tab"
+msgid "Audio"
+msgstr "Audio"
 
-#. TRANSLATORS: the character that separates the decimals in numbers.
-#: scripts/client/l10n/l10n.gd
-msgctxt "decimal_separator"
-msgid "."
-msgstr ","
+#: scripts/client/ui/client_settings.gd
+msgctxt "settings_tab"
+msgid "Camera"
+msgstr "Cámara"
 
-#: scripts/client/l10n/l10n.gd
-msgctxt "duration"
-msgid "{seconds} s"
-msgstr "{seconds} s"
+#: scripts/client/ui/client_settings.gd
+msgctxt "settings_tab"
+msgid "Graphics"
+msgstr "Gráficos"
 
-#: scripts/client/l10n/l10n.gd
-msgctxt "duration"
-msgid "{minutes} min"
-msgstr "{minutes} min"
+#: scripts/client/ui/client_settings.gd
+msgctxt "settings_tab"
+msgid "Interface"
+msgstr "Interfaz"
 
-#: scripts/client/l10n/l10n.gd
-msgctxt "duration"
-msgid "{hours} h"
-msgstr "{hours} h"
+#: scripts/client/ui/client_settings.gd
+msgctxt "shadows"
+msgid "High"
+msgstr "Altas"
 
-#: scripts/client/l10n/l10n.gd
-msgctxt "duration"
-msgid "{hours} h {minutes} min"
-msgstr "{hours} h {minutes} min"
+#: scripts/client/ui/client_settings.gd
+msgctxt "shadows"
+msgid "Low"
+msgstr "Bajas"
 
-#. TRANSLATORS: quotation marks around {text}.
-#: scripts/client/l10n/l10n.gd
-msgctxt "quote"
-msgid "“{text}”"
-msgstr "«{text}»"
+#: scripts/client/ui/client_settings.gd
+msgctxt "shadows"
+msgid "Medium"
+msgstr "Medias"
+
+#: scripts/client/ui/client_settings.gd
+msgctxt "shadows"
+msgid "Off"
+msgstr "Desactivadas"
+
+#: scripts/client/ui/client_settings.gd
+msgctxt "shoulder"
+msgid "Left"
+msgstr "Izquierdo"
+
+#: scripts/client/ui/client_settings.gd
+msgctxt "shoulder"
+msgid "Right"
+msgstr "Derecho"
+
+#: scripts/client/ui/client_settings.gd
+msgctxt "vsync"
+msgid "Adaptive"
+msgstr "Adaptativa"
+
+#: scripts/client/ui/client_settings.gd
+msgctxt "vsync"
+msgid "Off"
+msgstr "Desactivada"
+
+#: scripts/client/ui/client_settings.gd
+msgctxt "vsync"
+msgid "On"
+msgstr "Activada"
+
+#: scripts/client/ui/settings_menu.gd
+msgid "All settings except the language will return to their default values."
+msgstr "Todos los ajustes, salvo el idioma, volverán a sus valores por defecto."
+
+#. TRANSLATORS: button that resets the settings of every tab, and the confirm button of its dialog.
+#: scripts/client/ui/settings_menu.gd
+msgid "Restore all"
+msgstr "Restaurar todo"
+
+#: scripts/client/ui/settings_menu.gd
+msgid "Restore all settings"
+msgstr "Restaurar todos los ajustes"
+
+#. TRANSLATORS: button that resets only the settings of the open tab.
+#: scripts/client/ui/settings_menu.gd
+msgid "Restore tab"
+msgstr "Restaurar pestaña"
+
+#: scripts/client/ui/settings_menu.gd
+#: scripts/client/ui/ui_confirm_dialog.gd
+msgctxt "button"
+msgid "Cancel"
+msgstr "Cancelar"
+
+#: scripts/client/ui/settings_menu.gd
+msgctxt "button"
+msgid "Close"
+msgstr "Cerrar"
+
+#: scripts/client/ui/settings_menu.gd
+msgctxt "window_title"
+msgid "Settings"
+msgstr "Ajustes"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Checking the server…"
+msgstr "Comprobando el servidor…"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Create account"
+msgstr "Crear cuenta"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Enter your email and we will send you a link to choose a new password."
+msgstr "Escribe tu correo y te enviaremos un enlace para elegir otra contraseña."
+
+#: scripts/client/ui/title_screen.gd
+msgid "Forgot your password?"
+msgstr "¿Has olvidado la contraseña?"
+
+#: scripts/client/ui/title_screen.gd
+msgid "If an account exists, we have sent you a link"
+msgstr "Si existe una cuenta, te hemos enviado un enlace"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Log in"
+msgstr "Entrar"
+
+#: scripts/client/ui/title_screen.gd
+msgid "No connection to the server"
+msgstr "Sin conexión con el servidor"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Online · %s"
+msgstr "En línea · %s"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Remember email"
+msgstr "Recordar correo"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Send link"
+msgstr "Enviar enlace"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Under maintenance"
+msgstr "En mantenimiento"
+
+#: scripts/client/ui/title_screen.gd
+msgid "Under maintenance until %s"
+msgstr "En mantenimiento hasta las %s"
+
+#: scripts/client/ui/title_screen.gd
+msgid "email@example.com"
+msgstr "correo@ejemplo.com"
+
+#: scripts/client/ui/title_screen.gd
+msgid "password"
+msgstr "contraseña"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Back"
+msgstr "Volver"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "button"
+msgid "Settings"
+msgstr "Ajustes"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "field"
+msgid "Email"
+msgstr "Correo"
+
+#: scripts/client/ui/title_screen.gd
+msgctxt "field"
+msgid "Password"
+msgstr "Contraseña"
+
+#: scripts/client/ui/ui_confirm_dialog.gd
+msgctxt "button"
+msgid "OK"
+msgstr "Aceptar"

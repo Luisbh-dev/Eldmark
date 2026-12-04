@@ -108,7 +108,7 @@ const SUN_SPLITS_META: StringName = &"client_settings_sun_splits_default"
 ## Metadata of a grass resource with its original values.
 const GRASS_META: StringName = &"client_settings_grass_default"
 ## A [code]Terrain3DMeshAsset[/code] is grass if its name starts like this.
-const GRASS_ASSET_PREFIXES: Array[String] = ["Hierba", "Grass"]
+const GRASS_ASSET_PREFIXES: Array[String] = ["Hierba", "Grass"]  # l10n-ignore: names of terrain assets
 
 ## Where [method current] loads the settings from. The test runner points it to a temporary file so that no
 ## test reads or writes the developer's real settings.
@@ -203,7 +203,7 @@ static func format_value(id: StringName, value: Variant) -> String:
 		return str(value)
 	match int(spec["kind"]):
 		Kind.BOOL:
-			return L10n.t("Yes" if bool(value) else "No", &"answer")
+			return L10n.t("Yes", &"answer") if bool(value) else L10n.t("No", &"answer")
 		Kind.CHOICE:
 			var index: int = (spec["values"] as Array).find(value)
 			return item_text(spec, index) if index >= 0 else str(value)
@@ -286,8 +286,11 @@ static func _build_schema() -> Array[Dictionary]:
 	# The language options: "Español" and "English" are endonyms; the notes in the other two say what
 	# "Automatic" means and that the English text is still incomplete, until the final review (UI-39).
 	var language: Dictionary = _choice(TAB_INTERFACE, LANGUAGE, L10n.mark("Language"), LANGUAGE_AUTO,
-			LANGUAGE_VALUES, [L10n.mark("Automatic (Spanish)", &"language"),
-					L10n.mark("English (incomplete)", &"language"), "Español"])
+			LANGUAGE_VALUES, [
+					# TRANSLATORS: "Automatic" language option. Until the final review of the translation, it means Spanish.
+					L10n.mark("Automatic (Spanish)", &"language"),
+					# TRANSLATORS: language option. The English text is still incomplete in some screens.
+					L10n.mark("English (incomplete)", &"language"), "Español"])  # l10n-ignore: endonym
 	language["item_ctx"] = &"language"
 	language["raw_items"] = [2]  # l10n-ignore: endonym, shown as it is in every language
 	language["restorable"] = false

@@ -89,7 +89,7 @@ func _wait_until(condition: Callable, max_frames: int = 300) -> bool:
 func _login(remember: bool = false, password: String = "") -> void:
 	_mount()
 	var title: TitleScreen = _front.get_title_screen()
-	assert_true(await _wait_until(func() -> bool: return title.get_status_text() == "En línea · Eld"),
+	assert_true(await _wait_until(func() -> bool: return title.get_status_text() == "Online · Eld"),
 			"the title shows the state: %s" % title.get_status_text())
 	var typed: String = password if not password.is_empty() else _platform.password
 	title.get_email_edit().text = _platform.email

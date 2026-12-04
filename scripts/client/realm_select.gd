@@ -3,15 +3,19 @@ extends Control
 ## Realm selection screen (docs/networking.md, sections 1.2 and 17.5; TEC-45).
 ## [br][br]
 ## Three buttons (Vardheim, Solmarch, Askarra), the server address and character name fields, a notice
-## and the "Entrar" (Enter) button. [OnlineMain] shows it when a networked mode starts without
+## and the "Enter" button. [OnlineMain] shows it when a networked mode starts without
 ## [code]--realm[/code] and returns to it after a rejection or a disconnection, with the reason in the
 ## notice ([method set_notice]).
 ## [br][br]
 ## [b]Validation before connecting.[/b] The name is checked with [NameRules] as it is typed and the
-## reason (in Spanish, [method NameRules.reason_text]) is shown next to the field; the address, with
-## [method ClientConfig.parse_address]. "Entrar" is only enabled with a supported realm chosen, a valid
+## reason ([method NameRuleText.reason]) is shown next to the field; the address, with
+## [method ClientConfig.parse_address]. "Enter" is only enabled with a supported realm chosen, a valid
 ## name and a valid address, and then it emits [signal realm_chosen]. Realms the zone does not support
 ## ([param allowed] of [method setup]) appear disabled.
+## [br][br]
+## [b]Language.[/b] The fixed texts come from the scene ([method L10n.bind_scene]); the realm names from
+## [RealmText]; the rest is composed in [method _refresh_texts], which also runs when the language changes
+## while the screen is open. The notice ([method set_notice]) is text the caller already translated.
 ## [br][br]
 ## In [code]--local[/code] mode the address is always this machine's: [method set_address_editable]
 ## disables that field.
@@ -34,23 +38,13 @@ extends Control
 ## ([code]host[/code] or [code]host:port[/code]) and [param display_name] the name with the surrounding
 ## spaces already removed.
 signal realm_chosen(realm: int, address: String, display_name: String)
-## Emitted when "Salir" (Quit) is pressed.
+## Emitted when "Quit" is pressed.
 signal quit_requested()
 
 ## Playable realms, in button order.
 const REALMS: Array[int] = [
 	NetProtocol.Realm.VARDHEIM, NetProtocol.Realm.SOLMARCH, NetProtocol.Realm.ASKARRA,
 ]
-const TEXT_PICK_REALM: String = "Elige un reino para entrar"
-const TEXT_NOT_ALLOWED: String = "Este reino no puede entrar en la zona"
-const TEXT_PLAYERS: String = "%d jugadores"
-const TEXT_ONE_PLAYER: String = "1 jugador"
-const TEXT_NO_PLAYERS: String = "Sin jugadores"
-const TEXT_RECOMMENDED: String = "%s · recomendado"
-const TEXT_REJECTED: String = "%s · completo"
-const TEXT_FULL: String = "Completo"
-const TEXT_COUNTS_NOTE: String = "Recuento de tu última conexión. Si un reino tiene muchos más jugadores, el servidor puede rechazarlo."
-const TEXT_REJECTED_TOOLTIP: String = "El servidor ha rechazado este reino: tiene demasiados jugadores"
 const RECOMMENDED_COLOR: Color = Color(0.55, 0.9, 0.55, 1.0)
 const REJECTED_COLOR: Color = Color(1.0, 0.72, 0.4, 1.0)
 const COUNT_COLOR: Color = Color(0.75, 0.78, 0.84, 1.0)
@@ -85,11 +79,11 @@ var _pending_template: int = -1
 
 
 func _ready() -> void:
+	L10n.bind_scene(self)
 	for realm: int in REALMS:
 		var button: Button = get_realm_button(realm)
 		button.toggle_mode = true
 		button.button_group = _group
-		button.text = NetProtocol.realm_display_name(realm)
 		var color: Color = RealmCatalog.color_of(RealmCatalog.id_of_code(realm))
 		button.add_theme_color_override(&"font_color", color)
 		button.add_theme_color_override(&"font_hover_color", color.lightened(0.25))
@@ -110,6 +104,11 @@ func _ready() -> void:
 	if _pending_template >= 0:
 		_templates.select(_pending_template)
 	_apply()
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready():
+		_refresh_texts()
 
 
 ## Prepares the screen: [param default_address] and [param default_name] fill in the fields and
@@ -276,7 +275,7 @@ func get_name_edit() -> LineEdit:
 	return _name_edit
 
 
-## Reason, in Spanish, why the typed name is not valid (empty if it is valid).
+## Reason why the typed name is not valid, translated (empty if it is valid).
 func get_name_reason_text() -> String:
 	return _name_reason.text
 
@@ -311,11 +310,19 @@ func _apply() -> void:
 		var button: Button = get_realm_button(realm)
 		var allowed: bool = is_realm_allowed(realm)
 		button.disabled = not allowed
-		button.tooltip_text = "" if allowed else TEXT_NOT_ALLOWED
 	_sync_buttons()
+	_refresh_texts()
+	_focus_first_control()
+
+
+# Writes the texts that are composed in code: the realm names, the hint of the name field, the counts and
+# the state of the form. It runs again on a language change, in place.
+func _refresh_texts() -> void:
+	for realm: int in REALMS:
+		get_realm_button(realm).text = RealmText.name_of_code(realm)
+	_name_edit.placeholder_text = NameRuleText.name_placeholder()
 	_refresh_counts()
 	_refresh()
-	_focus_first_control()
 
 
 func _sync_buttons() -> void:
@@ -338,33 +345,43 @@ func _count_label(realm: int) -> Label:
 func _refresh_counts() -> void:
 	var recommended: int = get_recommended_realm()
 	_counts_note.visible = has_realm_counts()
-	_counts_note.text = TEXT_COUNTS_NOTE if has_realm_counts() else ""
+	_counts_note.text = ""
+	if has_realm_counts():
+		_counts_note.text = L10n.t(
+				"Count from your last connection. If a realm has many more players, the server may reject it.")
 	for realm: int in REALMS:
 		var label: Label = _count_label(realm)
 		var button: Button = get_realm_button(realm)
-		button.tooltip_text = "" if is_realm_allowed(realm) else TEXT_NOT_ALLOWED
+		button.tooltip_text = "" if is_realm_allowed(realm) else L10n.t("This realm cannot enter the zone")
 		if not has_realm_counts():
 			# With no count, only the realm the server rejected is marked.
 			label.visible = realm == _rejected_realm
-			label.text = TEXT_FULL if realm == _rejected_realm else ""
+			label.text = L10n.t("Full", &"realm_count") if realm == _rejected_realm else ""
 			label.add_theme_color_override(&"font_color", REJECTED_COLOR)
 			if realm == _rejected_realm:
-				button.tooltip_text = TEXT_REJECTED_TOOLTIP
+				button.tooltip_text = L10n.t("The server rejected this realm: it has too many players")
 			continue
 		label.visible = true
 		var count: int = get_realm_count(realm)
-		var text: String = TEXT_NO_PLAYERS if count == 0 else (TEXT_ONE_PLAYER if count == 1 else TEXT_PLAYERS % count)
+		var text: String = _count_text(count)
 		var color: Color = COUNT_COLOR
 		if realm == _rejected_realm:
-			text = TEXT_REJECTED % text
+			text = L10n.tf("{players} · full", {"players": text}, &"realm_count")
 			color = REJECTED_COLOR
 		elif realm == recommended:
-			text = TEXT_RECOMMENDED % text
+			text = L10n.tf("{players} · recommended", {"players": text}, &"realm_count")
 			color = RECOMMENDED_COLOR
 		label.text = text
 		label.add_theme_color_override(&"font_color", color)
 		if realm == _rejected_realm:
-			button.tooltip_text = TEXT_REJECTED_TOOLTIP
+			button.tooltip_text = L10n.t("The server rejected this realm: it has too many players")
+
+
+# "No players", "1 player" or "12 players".
+func _count_text(count: int) -> String:
+	if count == 0:
+		return L10n.t("No players", &"realm_count")
+	return L10n.tfn("{count} player", "{count} players", count, {"count": count}, &"realm_count")
 
 
 # Texts and state of "Entrar" according to what is typed and chosen.
@@ -372,10 +389,10 @@ func _refresh() -> void:
 	_notice_label.text = _notice
 	_notice_label.visible = not _notice.is_empty()
 	var reason: int = NameRules.validate(_name_edit.text.strip_edges())
-	_name_reason.text = "" if reason == NameRules.Reason.OK else NameRules.reason_text(reason)
+	_name_reason.text = "" if reason == NameRules.Reason.OK else NameRuleText.reason(reason)
 	var hint: String = ""
 	if _selected_realm == NetProtocol.Realm.NONE:
-		hint = TEXT_PICK_REALM
+		hint = L10n.t("Pick a realm to enter")
 	elif _address_editable:
 		hint = _address_error()
 	_hint_label.text = hint
@@ -387,14 +404,18 @@ func _is_ready_to_enter() -> bool:
 		return false
 	if not NameRules.is_valid(_name_edit.text.strip_edges()):
 		return false
-	if _address_editable and not _address_error().is_empty():
+	if _address_editable and not _address_is_valid():
 		return false
 	return true
 
 
-# Reason why the typed address is not valid (empty if it is valid).
+func _address_is_valid() -> bool:
+	return String(ClientConfig.parse_address(_address_edit.text)["code"]).is_empty()
+
+
+# Reason why the typed address is not valid, translated (empty if it is valid).
 func _address_error() -> String:
-	return String(ClientConfig.parse_address(_address_edit.text)["error"])
+	return NameRuleText.address_error(ClientConfig.parse_address(_address_edit.text))
 
 
 func _focus_first_control() -> void:

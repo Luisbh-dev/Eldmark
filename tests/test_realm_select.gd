@@ -1,9 +1,9 @@
 extends TestCase
 ## Tests for [RealmSelect] (docs/networking.md, 1.2 and 17.5; TEC-45), with the scene instantiated without a screen:
 ## [br]- The buttons of the realms the zone does not admit come out disabled.
-## [br]- "Entrar" (Enter) is only enabled with a valid realm, name and address, and emits [signal
+## [br]- "Enter" is only enabled with a valid realm, name and address, and emits [signal
 ## RealmSelect.realm_chosen] with the values.
-## [br]- An invalid name (with the reason in Spanish from [NameRules]) or an invalid address blocks
+## [br]- An invalid name (with the reason from [NameRuleText]) or an invalid address blocks
 ## it.
 ## [br]- [OnlineMain] shows it if the realm is missing, enters with what was chosen and returns to it, with the notice,
 ## after a rejection or a disconnection.
@@ -104,13 +104,14 @@ func test_the_scene_has_three_realm_buttons_and_the_form_in_spanish() -> void:
 	assert_eq(_screen.get_realm_button(SOLMARCH).text, "Solmarch")
 	assert_eq(_screen.get_realm_button(ASKARRA).text, "Askarra")
 	assert_null(_screen.get_realm_button(NetProtocol.Realm.NONE), "\"ninguno\" (none) is not a button")
-	assert_eq(_screen.get_enter_button().text, "Entrar")
+	assert_eq(_screen.get_enter_button().text, "Enter")
+	assert_eq(_screen.get_quit_button().text, "Quit")
 	assert_eq(_screen.get_address_edit().text, "127.0.0.1", "with the address it was given")
 	assert_eq(_screen.get_name_edit().text, "Ana", "and the name")
 	assert_true(_screen.get_address_edit().editable)
 	assert_eq(_screen.get_selected_realm(), NetProtocol.Realm.NONE, "no realm chosen")
 	assert_true(_screen.get_enter_button().disabled, "one cannot enter without choosing a realm")
-	assert_eq(_screen.get_hint_text(), RealmSelect.TEXT_PICK_REALM)
+	assert_eq(_screen.get_hint_text(), "Pick a realm to enter")
 	assert_eq(_screen.get_name_reason_text(), "", "the name is valid")
 
 
@@ -179,26 +180,25 @@ func test_enter_key_in_the_name_field_enters_only_when_everything_is_valid() -> 
 
 # --- Invalid name -----------------------------------------------------------------------------
 
-func test_an_invalid_name_blocks_enter_and_shows_the_reason_in_spanish() -> void:
+func test_an_invalid_name_blocks_enter_and_shows_the_reason() -> void:
 	_make_screen(PackedInt32Array())
 	_click_realm(VARDHEIM)
 	assert_false(_screen.get_enter_button().disabled)
 	var cases: Array[Array] = [
-		["ab", NameRules.Reason.TOO_SHORT],
-		["Ana Perez", NameRules.Reason.HAS_SPACE],
-		["Ana3", NameRules.Reason.HAS_DIGIT],
-		["Ana_", NameRules.Reason.INVALID_CHARACTER],
-		["ana", NameRules.Reason.NOT_CAPITALIZED],
-		["Vardheim", NameRules.Reason.RESERVED],
-		["Abcdefghijklmnopq", NameRules.Reason.TOO_LONG],
-		["", NameRules.Reason.TOO_SHORT],
+		["ab", "The name must have at least 3 letters"],
+		["Ana Perez", "The name cannot contain spaces"],
+		["Ana3", "The name cannot contain numbers"],
+		["Ana_", "The name can only contain letters (with accents and ñ)"],
+		["ana", "The name must start with a capital letter"],
+		["Vardheim", "That name is reserved"],
+		["Abcdefghijklmnopq", "The name can have 16 letters at most"],
+		["", "The name must have at least 3 letters"],
 	]
 	for entry: Array in cases:
 		var text: String = entry[0]
 		_type(_screen.get_name_edit(), text)
-		assert_eq(_screen.get_name_reason_text(), NameRules.reason_text(entry[1]),
-				"reason for \"%s\"" % text)
-		assert_true(_screen.get_enter_button().disabled, "\"%s\" blocks Entrar (Enter)" % text)
+		assert_eq(_screen.get_name_reason_text(), entry[1], "reason for \"%s\"" % text)
+		assert_true(_screen.get_enter_button().disabled, "\"%s\" blocks Enter" % text)
 		# Even if the press is forced (a signal emitted by hand), nothing goes out.
 		_screen.get_enter_button().pressed.emit()
 		_screen.get_name_edit().text_submitted.emit(text)
@@ -214,7 +214,7 @@ func test_an_invalid_default_name_is_flagged_from_the_start() -> void:
 	_make_screen(PackedInt32Array(), "Jugador-1234")
 	_click_realm(VARDHEIM)
 	assert_true(_screen.get_enter_button().disabled)
-	assert_eq(_screen.get_name_reason_text(), NameRules.reason_text(NameRules.Reason.INVALID_CHARACTER))
+	assert_eq(_screen.get_name_reason_text(), "The name can only contain letters (with accents and ñ)")
 
 
 # --- Address ----------------------------------------------------------------------------------
@@ -222,10 +222,17 @@ func test_an_invalid_default_name_is_flagged_from_the_start() -> void:
 func test_an_invalid_address_blocks_enter() -> void:
 	_make_screen(PackedInt32Array())
 	_click_realm(SOLMARCH)
-	for text: String in ["", "host:99999", "host:abc", "[::1", ":24600"]:
+	var cases: Dictionary = {
+		"": "Enter the server address",
+		"host:99999": "Invalid port “99999”",
+		"host:abc": "Invalid port “abc”",
+		"[::1": "Malformed address: “[::1”",
+		":24600": "Address without a server: “:24600”",
+	}
+	for text: String in cases:
 		_type(_screen.get_address_edit(), text)
 		assert_true(_screen.get_enter_button().disabled, "\"%s\" is not an address" % text)
-		assert_false(_screen.get_hint_text().is_empty(), "and it says why: \"%s\"" % text)
+		assert_eq(_screen.get_hint_text(), cases[text], "and it says why: \"%s\"" % text)
 	for text: String in ["localhost", "10.0.0.5:24700", "[::1]:24800", "example.org"]:
 		_type(_screen.get_address_edit(), text)
 		assert_false(_screen.get_enter_button().disabled, "\"%s\" is" % text)
@@ -268,17 +275,17 @@ func test_the_counts_show_under_each_realm_and_the_shortest_is_recommended() -> 
 	_screen.set_realm_counts(PackedInt32Array([12, 3, 7]))
 	assert_true(_screen.has_realm_counts())
 	assert_eq(_screen.get_realm_count(SOLMARCH), 3)
-	assert_eq(_screen.get_count_text(VARDHEIM), "12 jugadores")
-	assert_eq(_screen.get_count_text(SOLMARCH), "3 jugadores · recomendado", "the one with the fewest, recommended")
-	assert_eq(_screen.get_count_text(ASKARRA), "7 jugadores")
+	assert_eq(_screen.get_count_text(VARDHEIM), "12 players")
+	assert_eq(_screen.get_count_text(SOLMARCH), "3 players · recommended", "the one with the fewest, recommended")
+	assert_eq(_screen.get_count_text(ASKARRA), "7 players")
 	assert_eq(_screen.get_recommended_realm(), SOLMARCH)
 	_screen.set_realm_counts(PackedInt32Array([1, 0, 0]))
-	assert_eq(_screen.get_count_text(VARDHEIM), "1 jugador", "in the singular")
-	assert_eq(_screen.get_count_text(SOLMARCH), "Sin jugadores · recomendado", "and with nobody")
+	assert_eq(_screen.get_count_text(VARDHEIM), "1 player", "in the singular")
+	assert_eq(_screen.get_count_text(SOLMARCH), "No players · recommended", "and with nobody")
 	assert_eq(_screen.get_recommended_realm(), SOLMARCH, "with a tie at the minimum, the first of the buttons")
 	_screen.set_realm_counts(PackedInt32Array([5, 5, 5]))
 	assert_eq(_screen.get_recommended_realm(), NetProtocol.Realm.NONE, "evened out, none stands out")
-	assert_eq(_screen.get_count_text(SOLMARCH), "5 jugadores")
+	assert_eq(_screen.get_count_text(SOLMARCH), "5 players")
 	_screen.set_realm_counts(PackedInt32Array([1, 2]))
 	assert_false(_screen.has_realm_counts(), "a count of a different size is discarded")
 	assert_eq(_screen.get_count_text(VARDHEIM), "")
@@ -288,7 +295,7 @@ func test_the_recommendation_only_counts_the_realms_the_zone_admits() -> void:
 	_make_screen(PackedInt32Array([VARDHEIM, SOLMARCH]))
 	_screen.set_realm_counts(PackedInt32Array([12, 9, 0]))
 	assert_eq(_screen.get_recommended_realm(), SOLMARCH, "Askarra, empty, does not count: the zone does not admit it")
-	assert_eq(_screen.get_count_text(ASKARRA), "Sin jugadores", "even if its count is shown")
+	assert_eq(_screen.get_count_text(ASKARRA), "No players", "even if its count is shown")
 	_make_screen(PackedInt32Array([SOLMARCH]))
 	_screen.set_realm_counts(PackedInt32Array([12, 9, 0]))
 	assert_eq(_screen.get_recommended_realm(), NetProtocol.Realm.NONE, "with a single admitted realm there is nothing to recommend")
@@ -303,16 +310,39 @@ func test_a_realm_rejected_for_imbalance_is_dropped_and_marked() -> void:
 	assert_eq(_screen.get_rejected_realm(), VARDHEIM)
 	assert_eq(_screen.get_selected_realm(), NetProtocol.Realm.NONE, "the rejected realm is no longer chosen")
 	assert_true(_screen.get_enter_button().disabled, "and another has to be chosen to enter")
-	assert_eq(_screen.get_count_text(VARDHEIM), "Completo", "without a count, it is only marked")
+	assert_eq(_screen.get_count_text(VARDHEIM), "Full", "without a count, it is only marked")
 	assert_eq(_screen.get_count_text(SOLMARCH), "")
-	assert_true(_screen.get_realm_button(VARDHEIM).tooltip_text.contains("demasiados jugadores"))
+	assert_true(_screen.get_realm_button(VARDHEIM).tooltip_text.contains("too many players"))
 	_screen.set_realm_counts(PackedInt32Array([30, 4, 6]))
-	assert_eq(_screen.get_count_text(VARDHEIM), "30 jugadores · completo", "with a count, it says so next to the figure")
-	assert_eq(_screen.get_count_text(SOLMARCH), "4 jugadores · recomendado")
+	assert_eq(_screen.get_count_text(VARDHEIM), "30 players · full", "with a count, it says so next to the figure")
+	assert_eq(_screen.get_count_text(SOLMARCH), "4 players · recommended")
 	_screen.select_realm(SOLMARCH)
 	assert_false(_screen.get_enter_button().disabled, "with another realm one can enter")
 	_screen.set_rejected_realm(NetProtocol.Realm.NONE)
-	assert_eq(_screen.get_count_text(VARDHEIM), "30 jugadores", "with the mark removed, it goes back to normal")
+	assert_eq(_screen.get_count_text(VARDHEIM), "30 players", "with the mark removed, it goes back to normal")
+
+
+func test_the_open_screen_follows_a_language_change() -> void:
+	_make_screen(PackedInt32Array([VARDHEIM, SOLMARCH]))
+	_screen.set_realm_counts(PackedInt32Array([12, 1, 0]))
+	_type(_screen.get_name_edit(), "x")
+	_screen.set_rejected_realm(VARDHEIM)
+	assert_eq(_screen.get_count_text(VARDHEIM), "12 players · full")
+	assert_eq(_screen.get_hint_text(), "Pick a realm to enter")
+	assert_eq(_screen.get_name_reason_text(), "The name must have at least 3 letters")
+	with_locale("es")
+	assert_eq(_screen.get_count_text(VARDHEIM), "12 jugadores · completo")
+	assert_eq(_screen.get_count_text(SOLMARCH), "1 jugador · recomendado", "the plural follows the language")
+	assert_eq(_screen.get_hint_text(), "Elige un reino para entrar")
+	assert_eq(_screen.get_name_reason_text(), "El nombre debe tener al menos 3 letras")
+	assert_eq(_screen.get_enter_button().text, "Entrar")
+	assert_eq(_screen.get_realm_button(VARDHEIM).tooltip_text, "El servidor ha rechazado este reino: tiene demasiados jugadores")
+	assert_eq(_screen.get_realm_button(ASKARRA).tooltip_text, "Este reino no puede entrar en la zona")
+	assert_eq(_screen.get_name_edit().placeholder_text, "de 3 a 16 letras, empezando por mayúscula")
+	assert_eq(_screen.get_name_edit().text, "x", "what the player typed is not touched")
+	with_locale("en")
+	assert_eq(_screen.get_enter_button().text, "Enter")
+	assert_eq(_screen.get_count_text(SOLMARCH), "1 player · recommended")
 
 
 # --- In OnlineMain ----------------------------------------------------------------------------
@@ -429,9 +459,9 @@ func test_a_rejection_for_imbalance_returns_with_the_text_the_counts_and_the_sho
 	assert_eq(screen.get_notice_text(), "Conexión rechazada: " + NetProtocol.result_text(NetProtocol.Result.IMBALANCE),
 			"with the text of REJECT 9 (the client's if the server does not send it)")
 	assert_eq(screen.get_rejected_realm(), VARDHEIM, "the rejected realm stays marked")
-	assert_eq(screen.get_count_text(VARDHEIM), "30 jugadores · completo")
+	assert_eq(screen.get_count_text(VARDHEIM), "30 players · full")
 	assert_eq(screen.get_selected_realm(), SOLMARCH, "and the realm with the fewest players is offered")
-	assert_eq(screen.get_count_text(SOLMARCH), "4 jugadores · recomendado")
+	assert_eq(screen.get_count_text(SOLMARCH), "4 players · recommended")
 
 
 func test_a_rejection_for_another_reason_keeps_the_realm_and_shows_no_mark() -> void:

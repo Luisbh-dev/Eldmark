@@ -73,12 +73,12 @@ func test_title_status_news_and_the_recovery_panel() -> void:
 	_mount(title)
 	title.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok", "load": "low"}],
 			"news": [{"title": "Pruebas cerradas", "body": "El sábado", "date": 1800000000}]})
-	assert_eq(title.get_status_text(), "En línea · Eld")
+	assert_eq(title.get_status_text(), "Online · Eld")
 	assert_true(TitleScreen.status_text({"status": "maintenance", "maintenance_at": 1800000000})
-			.begins_with("En mantenimiento hasta las "))
-	assert_eq(TitleScreen.status_text({"status": "maintenance", "maintenance_at": null}), "En mantenimiento")
+			.begins_with("Under maintenance until "))
+	assert_eq(TitleScreen.status_text({"status": "maintenance", "maintenance_at": null}), "Under maintenance")
 	title.set_status({})
-	assert_eq(title.get_status_text(), "Sin conexión con el servidor")
+	assert_eq(title.get_status_text(), "No connection to the server")
 	var forgot: Array[String] = []
 	title.forgot_requested.connect(func(email: String) -> void: forgot.append(email))
 	title.get_email_edit().text = "ana@eldmark.test"
@@ -92,7 +92,40 @@ func test_title_status_news_and_the_recovery_panel() -> void:
 	assert_eq(forgot, ["ana@eldmark.test"])
 	title.show_forgot_sent()
 	assert_false(title.is_forgot_open())
+	assert_eq(title.get_notice_text(), "If an account exists, we have sent you a link")
+
+
+func test_title_status_and_the_sent_notice_follow_the_language_and_the_news_stay_as_written() -> void:
+	var title := TitleScreen.new()
+	_mount(title)
+	assert_eq(title.get_status_text(), "Checking the server…", "until the status arrives")
+	title.set_status({"status": "ok", "worlds": [{"world_id": 1, "name": "Eld", "status": "ok"}],
+			"news": [{"title": "Closed tests", "body": "On Saturday", "date": 1800000000}]})
+	title.show_forgot_sent()
+	with_locale("es")
+	assert_eq(title.get_status_text(), "En línea · Eld", "the status is composed again")
 	assert_eq(title.get_notice_text(), "Si existe una cuenta, te hemos enviado un enlace")
+	assert_eq(title.get_enter_button().text, "Entrar")
+	assert_eq(title.get_email_edit().placeholder_text, "correo@ejemplo.com")
+	with_locale("en")
+	assert_eq(title.get_status_text(), "Online · Eld")
+	assert_eq(title.get_notice_text(), "If an account exists, we have sent you a link")
+	title.set_status({})
+	with_locale("es")
+	assert_eq(title.get_status_text(), "Sin conexión con el servidor")
+	with_locale("en")
+	# A notice that the caller hands over is shown as it comes, in any language.
+	title.set_notice("Anything the platform says", true)
+	with_locale("es")
+	assert_eq(title.get_notice_text(), "Anything the platform says")
+	with_locale("en")
+	# The news are written by the staff: raw, never translated.
+	title.set_status({"status": "ok", "news": [{"title": "Closed tests", "body": "On Saturday"}]})
+	await wait_process_frames(1)
+	var news: Control = title.find_child("Noticias", true, false) as Control
+	assert_eq(news.get_child_count(), 1)
+	assert_true(news.get_child(0).has_meta(L10nScreenProbe.RAW_META), "the news are marked raw")
+	assert_eq((news.get_child(0) as Label).text, "Closed tests · On Saturday")
 
 
 # --- Create account and texts -----------------------------------------------------------------
