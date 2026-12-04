@@ -3,7 +3,7 @@
 
     python tools/quality/run.py <area> [--out folder] [--port 24711] [options]
 
-Areas: animacion, mapa, interfaz, mundo, combate, video, todo (all six), indice (only regenerates indice.md) and listar.
+Areas: animacion, mapa, interfaz, mundo, combate, video, captura, todo (the first six), indice (only regenerates indice.md) and listar.
 Each area launches what it needs (the sandbox, or a Vado Gris dedicated server, bots and the `online_driver.gd`
 capture client), saves the captures in the output folder (by default build/calidad, which Git ignores), joins the
 strips into grids and regenerates <output>/indice.md. When it finishes, or if interrupted, it closes all the Godot processes
@@ -24,6 +24,7 @@ Main options:
   --seconds N           video: duration of the script (by default 60)
   --movie-resolution    video: window size when recording (by default 1600x900, the one the engine uses for video)
   --mp4                 video: additionally converts the AVI to MP4 with ffmpeg if available
+  --before              captura: without the capture presentation (the "before" of a comparison)
   --sin-capsulas        mundo: the review cameras without the scale capsules
   --clean-raw           deletes the loose frames in raw/ when done (keeps the meta.json files the index uses)
   --godot <path>        Godot executable (or GODOT in the environment; otherwise the winget one or `godot` on the PATH)
@@ -49,7 +50,9 @@ sys.path.insert(0, str(HERE))
 
 import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí, y se cargan al usarlos)
 
-AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
+AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
+# What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
+TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
@@ -57,6 +60,7 @@ STEPS = {
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
+    "captura": ("capturas", "video"),
 }
 DRIVER = "res://tools/quality/online_driver.gd"
 SCENARIO = "res://tools/quality/%s"
@@ -452,9 +456,55 @@ def area_video(ctx):
     (video / "video.json").write_text(json.dumps(info, indent=2, ensure_ascii=False), encoding="utf-8")
 
 
+# captura video: seconds cut off the start and the end of the recording.
+CAPTURA_HEAD_S = 4.5
+CAPTURA_TAIL_S = 1.5
+
+
+def media_seconds(path):
+    """Duration of a media file in seconds (ffprobe), or None if it cannot be read."""
+    probe = shutil.which("ffprobe")
+    if not probe:
+        return None
+    done = subprocess.run([probe, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(path)],
+                          capture_output=True, text=True, check=False)
+    try:
+        return float(done.stdout.strip())
+    except ValueError:
+        return None
+
+
+def area_captura(ctx):
+    """ART-17: a siege by bots seen from outside the gate and from the courtyard (sc_captura.gd): stills and a video with sound."""
+    bots = swarms(ctx, ctx.bots(8))
+    # --before: the clients run without the capture presentation, to record the "before" of a comparison.
+    before = ["--no-capture-presentation"] if ctx.args.before else []
+    if ctx.want("capturas"):
+        with server(ctx, "captura", extra=("--no-dummies",), bots=bots):
+            driver(ctx, "sc_captura.gd", "captura", realm="solmarch", name="Testigo", timeout=900, extra=before)
+    if ctx.want("video"):
+        video = ctx.out / "video"
+        video.mkdir(parents=True, exist_ok=True)
+        avi = video / "captura.avi"
+        with server(ctx, "captura_video", extra=("--no-dummies",), bots=bots):
+            driver(ctx, "sc_captura.gd", "captura_video", realm="solmarch", name="Testigo", resolution=ctx.args.movie_resolution,
+                        godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], extra=["--video", *before], timeout=3600)
+        if avi.exists() and ctx.args.mp4 and shutil.which("ffmpeg"):
+            # Cut the first seconds (the game camera with the interface while the scenario takes its cameras) and the last ones
+            # (the menu the client falls back to when it quits).
+            trim = ["-ss", str(CAPTURA_HEAD_S)]
+            length = media_seconds(avi)
+            if length is not None and length > CAPTURA_HEAD_S + CAPTURA_TAIL_S + 5:
+                trim += ["-t", "%.2f" % (length - CAPTURA_HEAD_S - CAPTURA_TAIL_S)]
+            subprocess.run([shutil.which("ffmpeg"), "-y", "-loglevel", "error", *trim, "-i", str(avi), "-c:v", "libx264",
+                            "-crf", str(ctx.args.crf), "-pix_fmt", "yuv420p", "-c:a", "aac", str(video / "captura.mp4")], check=False)
+        elif not avi.exists():
+            _FAILED.append("captura_video")
+
+
 AREA_FUNCS = {
     "animacion": area_animacion, "mapa": area_mapa, "interfaz": area_interfaz, "mundo": area_mundo,
-    "combate": area_combate, "video": area_video,
+    "combate": area_combate, "video": area_video, "captura": area_captura,
 }
 
 
@@ -523,6 +573,7 @@ def build_parser():
     parser.add_argument("--movie-resolution", default="1600x900")
     parser.add_argument("--mp4", action="store_true")
     parser.add_argument("--crf", type=int, default=26, help="x264 quality of --mp4 (higher is smaller; 26 keeps a minute under 50 MB)")
+    parser.add_argument("--before", action="store_true", help="captura: the clients run without the capture presentation (ART-17)")
     parser.add_argument("--sin-capsulas", action="store_true")
     parser.add_argument("--clean-raw", action="store_true")
     parser.add_argument("--godot", default=None)
@@ -544,7 +595,7 @@ def main(argv):
     ctx.bots = lambda default: default if args.bots is None else args.bots
     if not (ROOT / "override.cfg").exists():
         print("[banco] aviso: no hay override.cfg en la raíz del proyecto; las ventanas se abrirán en la pantalla principal.")
-    areas = AREAS if args.area == "todo" else (args.area,)
+    areas = TODO_AREAS if args.area == "todo" else (args.area,)
     try:
         for area in areas:
             print("\n[banco] === %s ===" % area)

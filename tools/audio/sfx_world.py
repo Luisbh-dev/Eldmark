@@ -8,6 +8,7 @@ the echo of an outdoor bounce instead of a room; the interface keeps its short r
     potion/       drinking a potion: 40 ms cork, three gulps and a flash at the end
     ui/           click and confirmation (plucked string, wood and small bell; keeps the D-A motif)
     alert/        horns for a fort won and lost, with one timbre per realm (6)
+    gate/         the fort gate under siege: hits on the timber (4) and its collapse (2)
     hollow/       voices of the Hollow: wounds (4) and death (2)
 
 See `synth_sfx.py` for usage and `sfx_dsp.py` for the tools.
@@ -318,6 +319,95 @@ def horn_fort_lost_solmarch(rng, v):
 @sound("alert", "horn_fort_lost_askarra", 1, mix_db=-1.0, dur=(0.9, 3.4), stereo=True, pitch=1.0, vol_db=0.0)
 def horn_fort_lost_askarra(rng, v):
     return _horn_lost(rng, "askarra")
+
+
+# ---------------------------------------------------------------------------
+# The fort gate: heavy timber under siege (ART-17). Dry, for 3D sound
+# ---------------------------------------------------------------------------
+
+def _groan(rng, dur, f_lo, f_hi, depth, tau):
+    """Wood groaning under load: a rough, slightly sliding tone (a bowed plank) with stick-slip jitter."""
+    n = sec(dur)
+    t = tvec(n)
+    f = f_lo + (f_hi - f_lo) * smoothstep(t / dur) + 14.0 * smooth_noise(n, rng, 9.0)
+    ph = 2 * np.pi * np.cumsum(f) / SR
+    saw = sum(np.sin(h * ph + rng.uniform(0, 6.28)) / h ** 0.9 for h in range(1, 9))
+    stick = np.clip(1.0 + depth * smooth_noise(n, rng, 38.0), 0.05, 2.2)
+    y = bp2(saw, 520.0, 0.7) * stick * np.exp(-t / tau) * (1.0 - np.exp(-t / 0.03))
+    return pk(y)
+
+
+@sound("gate", "gate_hit_wood", 4, mix_db=-2.0, dur=(0.45, 1.3), grainy=True, pitch=1.06, vol_db=2.0)
+def gate_hit_wood(rng, v):
+    """A blow on the closed gate: a deep thud of the timber, the crack of the planks and a short groan of the
+    straining beam, with splinters falling. 1 and 2: ordinary hits · 3: heavier with a long groan · 4: dry crack."""
+    p = [dict(f=105, body=1.0, crack=0.8, groan=0.30, gdur=0.35, split=0.5),
+         dict(f=128, body=0.85, crack=0.95, groan=0.22, gdur=0.30, split=0.7),
+         dict(f=88, body=1.15, crack=0.65, groan=0.55, gdur=0.65, split=0.5),
+         dict(f=140, body=0.7, crack=1.15, groan=0.15, gdur=0.25, split=1.0)][v]
+    n = sec(1.1)
+    f0 = p["f"] * rng.uniform(0.94, 1.06)
+    thump = pk(sine_sweep(n, f0 * 1.5, f0 * 0.62, 0.05) * edecay(n, 0.11, 0.002))
+    ratios = np.array([1.0, 1.52, 2.31, 3.4, 4.9])
+    wood = pk(modal(n, f0 * 1.8 * ratios * rng.uniform(0.97, 1.03, 5), [0.42, 0.30, 0.2, 0.12, 0.07],
+                    [1.0, 0.8, 0.55, 0.35, 0.2], rng))
+    crack = pk(bp2(noise(n, rng), rng.uniform(1700, 2600), 1.2) * edecay(n, 0.016, 0.0002))
+    snap = pk(hp(noise(n, rng), 3600, 2) * edecay(n, 0.004, 0.00005))
+    y = p["body"] * 0.9 * thump + 0.55 * wood + p["crack"] * (0.75 * crack + 0.45 * snap)
+    place(y, _groan(rng, p["gdur"], rng.uniform(150, 190), rng.uniform(230, 300), 0.8, p["gdur"] * 0.7), 0.045, p["groan"])
+    # Splinters and loose chips falling a moment later.
+    chips = np.zeros(n)
+    for t0 in rng.uniform(0.09, 0.55, int(6 + 8 * p["split"])):
+        k = sec(0.05)
+        tick = pk(modal(k, [rng.uniform(900, 2600)], [0.03], [1.0], rng) + 0.6 * noise(k, rng) * edecay(k, 0.004, 0.0001))
+        place(chips, tick, t0, rng.uniform(0.05, 0.16) * p["split"])
+    y = y + chips
+    y = sat(hp(y, 40, 2), 1.7)
+    return taper(lp(y, 9500, 1), 0.12)
+
+
+@sound("gate", "gate_collapse", 2, mix_db=0.0, dur=(1.6, 3.6), grainy=True, pitch=1.04, vol_db=1.5)
+def gate_collapse(rng, v):
+    """The gate gives way: a huge crack, the groan of the beam, the leaves tearing off and slamming outward with a
+    low boom, planks clattering down the pile and the dust hissing as it settles."""
+    # 1: the leaves go together, with a deep boom · 2: one leaf tears off first, higher and rattling more.
+    q = [dict(boom=120, groan=(120, 310), crackhz=1900, slam=95, wood=1.0, rattle=26, rhz=(180, 900), slams=(0.78, 0.98)),
+         dict(boom=165, groan=(190, 420), crackhz=2600, slam=130, wood=1.35, rattle=40, rhz=(300, 1400), slams=(0.62, 1.22))][v]
+    n = sec(3.2)
+    y = np.zeros(n)
+    # 1) The crack that lets go: a broadband burst and a deep blow.
+    boom0 = pk(sine_sweep(n, q["boom"], q["boom"] * 0.4, 0.09) * edecay(n, 0.2, 0.002))
+    crack = pk(bp2(noise(n, rng), q["crackhz"], 0.9) * edecay(n, 0.05, 0.0002))
+    place(y, boom0, 0.0, 0.7)
+    place(y, crack, 0.0, 1.0)
+    place(y, _groan(rng, 0.8, q["groan"][0], q["groan"][1], 1.1, 0.5), 0.05, 0.55)
+    # 2) The leaves tear off the hinges and fall: a rising run of splintering.
+    tear = pk(bp2(noise(n, rng, -3.0), 2200.0 + 900.0 * smooth_noise(n, rng, 7.0), 0.8)
+              * np.clip(smooth_noise(n, rng, 55.0) + 0.8, 0.0, 2.5) * bump(n, 1.0, 4.0))
+    place(y, tear, 0.05, 0.5)
+    # 3) The impact on the ground: two slams (one leaf, then the other) with a long low tail.
+    slam_t = list(q["slams"])
+    for i, t0 in enumerate(slam_t):
+        m = sec(1.4)
+        slam = pk(sine_sweep(m, q["slam"], q["slam"] * 0.38, 0.12) * edecay(m, 0.35, 0.002)) * 1.0
+        body = pk(modal(m, [f * q["wood"] for f in (165, 247, 351, 520)], [0.5, 0.4, 0.3, 0.2], [1.0, 0.7, 0.5, 0.3], rng))
+        thud = pk(lp(noise(m, rng), 320, 2) * edecay(m, 0.16, 0.002))
+        place(y, slam + 0.45 * body + 0.8 * thud, t0, 1.0 if i == 0 else 0.8)
+    # 4) Planks and beams clattering down for a second.
+    rattle = np.zeros(n)
+    for t0 in np.sort(rng.uniform(0.85, 2.1, q["rattle"])):
+        k = sec(0.3)
+        f = rng.uniform(*q["rhz"])
+        knock = pk(modal(k, [f, f * 1.6, f * 2.5], [0.08, 0.05, 0.03], [1.0, 0.6, 0.35], rng)
+                   + 0.5 * pk(bp2(noise(k, rng), rng.uniform(1200, 3000), 1.2) * edecay(k, 0.006, 0.0001)))
+        place(rattle, knock, t0, rng.uniform(0.08, 0.3) * np.exp(-(t0 - 0.85) / 0.9))
+    y = y + rattle
+    # 5) Dust settling and small splinters.
+    k = sec(2.0)
+    hiss = unit(bp2(noise(k, rng, -3.0), 1800, 0.5)) * bump(k, 0.8, 2.0)
+    place(y, hiss, 0.7, 0.07)
+    y = sat(hp(y, 28, 2), 1.5)
+    return taper(lp(y, 9000, 1), 0.35)
 
 
 # ---------------------------------------------------------------------------

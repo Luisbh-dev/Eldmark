@@ -27,6 +27,8 @@ const LOD_FADE_MARGIN: float = 10.0
 ## does not exist for whoever looks it up.
 const NEUTRAL_BANNER_COLOR: Color = Color("#bdb6a6")
 const NEUTRAL_EMBLEM_INDEX: float = 3.0
+## Extra culling margin (m) of the banner mesh: the hangings slide down below its box (lowering).
+const BANNER_CULL_MARGIN: float = 3.0
 
 ## Realm whose palette the keep uses: eldrun (the frontier, that of Vado Gris), vardheim, solmarch or askarra.
 @export var realm: StringName = &"eldrun"
@@ -42,6 +44,9 @@ func _ready() -> void:
 		banner.set_instance_shader_parameter(&"emblem_index", NEUTRAL_EMBLEM_INDEX)
 		banner.set_instance_shader_parameter(&"capture_progress", 0.0)
 		banner.set_instance_shader_parameter(&"wind_strength", 1.0)
+		banner.set_instance_shader_parameter(&"lowering", 0.0)
+		# The hangings can slide down while the capture goes on: keep the culling box around them.
+		banner.extra_cull_margin = BANNER_CULL_MARGIN
 	for node: Node in find_children("*", "StaticBody3D", true, false):
 		var body: StaticBody3D = node as StaticBody3D
 		body.collision_layer = PlayerCharacter.WORLD_COLLISION_LAYER

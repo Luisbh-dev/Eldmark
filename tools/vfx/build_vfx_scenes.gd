@@ -76,6 +76,8 @@ func _initialize() -> void:
 		quit(0)
 		return
 	_clean_materials()
+	# Material of the capture ring (ART-17): no effect scene uses it; the client's CaptureRing duplicates it per ring.
+	_mat("capture_ring", "vfx_capture_ring", {})
 	_build_metal_spark()
 	_build_flesh()
 	_build_cloth()

@@ -13,7 +13,8 @@ func before_each() -> void:
 func test_every_group_file_exists_and_loads() -> void:
 	for group: StringName in CombatSoundBank.GROUPS:
 		var files: PackedStringArray = CombatSoundBank.files_of(group)
-		assert_true(files.size() >= 2, "%s has variants" % group)
+		# The fort horns are a single call each (one timbre per realm); everything else has variants.
+		assert_true(files.size() >= (1 if String(group).begins_with("horn_fort_") else 2), "%s has variants" % group)
 		for path: String in files:
 			assert_true(ResourceLoader.exists(path), "%s exists" % path)
 		assert_not_null(CombatSoundBank.stream_of(group), "%s gives a sound" % group)
