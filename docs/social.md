@@ -757,8 +757,13 @@ today).
 
 - SOC-07: the menu from a name clicked in chat with the free cursor and the actions of later phases
   (inspect, friend, ignore, report).
-- SOC-09 and SOC-10: party members on the compass, minimap and map (they already receive their positions at 2 Hz in
-  `PartyState`) and tactical pings and markers.
+- SOC-10: tactical pings and markers.
+- Done (SOC-09): party members on the compass, the minimap and the zone map. `PartyTracker` gives each mate's position:
+  where the client draws them if they are in view and, if not (outside the interest radius), where the 2 Hz PARTY_STATUS
+  puts them, slid from one update to the next (`PartyState.Member.get_smoothed_position`). The compass shows them in its icon row (a gold-ringed
+  dot that merges with others at the same heading) and an arrow at the end of the row when they are outside its arc; the
+  minimap sticks them to the ring as an arrow when they are outside the circle and merges those that touch; the map shows them
+  with their name wherever they are in the zone, and an arrow at the edge when the view is zoomed in away from them.
 - SOC-15, SOC-16, SOC-17 and SOC-27: persistent log, ignored players, reports and language filter.
 - SOC-21 and SOC-22: more channels (realm, trade, newcomers) and cross-zone parties with reconnection.
 - UI-47: the UI windows do not suspend movement either (finding from SOC-05).

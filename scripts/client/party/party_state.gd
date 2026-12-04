@@ -22,6 +22,9 @@ signal status_changed
 ## The set of pending invitations changed.
 signal invitation_changed
 
+## Milliseconds a position takes to slide to the next one (PARTY_STATUS comes at 2 Hz: every 500 ms).
+const STATUS_BLEND_MSEC: int = 500
+
 
 ## A party member.
 class Member:
@@ -37,6 +40,18 @@ class Member:
 	var position: Vector3 = Vector3.ZERO
 	## false until the first PARTY_STATUS with this member arrives.
 	var has_status: bool = false
+	# Smoothing of the 2 Hz positions (SOC-09): the position shown a moment ago, the last one that arrived and when.
+	var _from: Vector3 = Vector3.ZERO
+	var _stamp_msec: int = 0
+
+	## Where the member is drawn on the compass, the minimap and the map [param now_msec]: the position of the
+	## previous PARTY_STATUS slides to the latest one over [constant PartyState.STATUS_BLEND_MSEC] ms, so a mate seen only through
+	## the 2 Hz status (outside the interest radius) glides instead of jumping.
+	func get_smoothed_position(now_msec: int = Time.get_ticks_msec()) -> Vector3:
+		if not has_status:
+			return position
+		var blend: float = clampf(float(now_msec - _stamp_msec) / float(PartyState.STATUS_BLEND_MSEC), 0.0, 1.0)
+		return _from.lerp(position, blend)
 
 	func is_dead() -> bool:
 		return has_status and (status & NetMessages.STATUS_DEAD) != 0
@@ -135,12 +150,14 @@ func apply_roster(roster: NetMessages.PartyRoster) -> void:
 
 
 ## Applies the members' compact status.
-func apply_status(status: NetMessages.PartyStatus) -> void:
+func apply_status(status: NetMessages.PartyStatus, now_msec: int = Time.get_ticks_msec()) -> void:
 	var changed: bool = false
 	for entry: NetMessages.PartyStatus.MemberStatus in status.members:
 		var member: Member = get_member(entry.net_id)
 		if member == null:
 			continue
+		member._from = member.get_smoothed_position(now_msec) if member.has_status else entry.position
+		member._stamp_msec = now_msec
 		member.health_q = entry.health_q
 		member.stamina_q = entry.stamina_q
 		member.status = entry.status

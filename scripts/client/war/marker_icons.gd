@@ -9,6 +9,8 @@ extends RefCounted
 ## The final art (ART-12) will replace them. Client only.
 
 const OUTLINE_COLOR: Color = Color(0.04, 0.04, 0.05, 0.9)
+## The ring that tells a party mate from the other allies (SOC-09).
+const PARTY_RING_COLOR: Color = Color(1.0, 0.86, 0.35, 1.0)
 
 
 ## Draws the icon of [param kind] centered at [param center] with color [param color]; [param size] is its
@@ -52,5 +54,8 @@ static func _draw_shape(item: CanvasItem, kind: int, center: Vector2, color: Col
 					center + Vector2(size * 0.3, 0.0), center + Vector2(size * 0.3, size),
 					center + Vector2(-size * 0.3, size), center + Vector2(-size * 0.3, 0.0),
 					center + Vector2(-size * 0.8, 0.0)]), color)
+		WorldMarker.Kind.PARTY:
+			item.draw_circle(center, size * 0.75, color)
+			item.draw_arc(center, size, 0.0, TAU, 20, PARTY_RING_COLOR, maxf(size * 0.28, 1.5), true)
 		_:
 			item.draw_circle(center, size, color)

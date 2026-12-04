@@ -169,3 +169,79 @@ func test_downed_color_is_not_the_telegraph_amber() -> void:
 	assert_true(absf(downed.r - amber.r) + absf(downed.g - amber.g) + absf(downed.b - amber.b) > 0.8,
 			"knocked down and telegraph have different colors")
 	assert_eq(DownedNotice.DOWNED_COLOR, downed)
+
+
+# --- The progress interface in the HUD (UI-71, UI-72) --------------------------------------------
+
+# Rectangles (1920 x 1080) of the pieces that share the screen with the progress interface, from the constants that place them.
+func _screen_rects(capture_height: float) -> Dictionary[String, Rect2]:
+	var screen := Vector2(1920.0, 1080.0)
+	var center_x: float = screen.x * 0.5
+	var rects: Dictionary[String, Rect2] = {}
+	rects["action_bar"] = Rect2(Vector2(center_x + HUD.ACTION_BAR_RECT.position.x, screen.y + HUD.ACTION_BAR_RECT.position.y),
+			HUD.ACTION_BAR_RECT.size)
+	rects["status_row"] = Rect2(Vector2(center_x + HUD.STATUS_ROW_RECT.position.x, screen.y + HUD.STATUS_ROW_RECT.position.y),
+			HUD.STATUS_ROW_RECT.size)
+	rects["compass"] = Rect2(Vector2(center_x - Compass.WIDTH * 0.5, Compass.TOP_MARGIN), Vector2(Compass.WIDTH, Compass.HEIGHT))
+	rects["capture_panel"] = Rect2(Vector2(center_x - CapturePanel.PANEL_WIDTH * 0.5, CapturePanel.TOP_MARGIN),
+			Vector2(CapturePanel.PANEL_WIDTH, capture_height))
+	rects["war_band"] = Rect2(Vector2(center_x - WarBanners.MIN_WIDTH * 0.5, WarBanners.TOP_OFFSET), Vector2(WarBanners.MIN_WIDTH, 52.0))
+	rects["boss_bar"] = Rect2(Vector2(center_x - 260.0, BossBar.TOP_OFFSET), Vector2(520.0, 52.0))
+	rects["kill_feed"] = Rect2(Vector2(screen.x - KillFeed.RIGHT_MARGIN - KillFeed.WIDTH, KillFeed.TOP_MARGIN),
+			Vector2(KillFeed.WIDTH, 30.0 * KillFeed.MAX_ENTRIES))
+	rects["minimap"] = Rect2(Vector2(screen.x - Minimap.DIAMETER - Minimap.MARGIN, screen.y - Minimap.DIAMETER - Minimap.BOTTOM_MARGIN),
+			Vector2(Minimap.DIAMETER, Minimap.DIAMETER))
+	rects["chat"] = Rect2(Vector2(ChatBox.MARGIN_LEFT, screen.y - ChatBox.MARGIN_BOTTOM - ChatBox.HEIGHT), Vector2(ChatBox.WIDTH, ChatBox.HEIGHT))
+	return rects
+
+
+# The real height of the capture panel in its tallest state: capturing, contested, "under attack", with the present row and
+# the gate bar. A constant would hide the panel growing.
+func _tallest_capture_panel_height() -> float:
+	var definition: FortressDefinition = load("res://data/fortresses/vado_gris.tres") as FortressDefinition
+	var state := FortressState.initial(definition, 0)
+	var values: Dictionary = {FortressFields.PHASE: FortressState.Phase.CAPTURING, FortressFields.CAPTURE_REALM: VARDHEIM,
+			FortressFields.CAPTURE_RATE: 1, FortressFields.CONTESTED: 1, FortressFields.UNDER_ATTACK_UNTIL_TICK: 1000,
+			FortressFields.PRESENCE_BASE + VARDHEIM: 3, FortressFields.PRESENCE_BASE + SOLMARCH: 2,
+			FortressFields.PRESENCE_BASE + NetProtocol.Realm.ASKARRA: 1}
+	for field_id: int in values:
+		FortressFields.set_value(state, field_id, int(values[field_id]))
+	var panel := CapturePanel.new()
+	tree.root.add_child(panel)
+	panel.bind(null, null, VARDHEIM)
+	panel.show_state(state, 0.5, "Fuerte del Vado Gris", 10)
+	panel.visible = true
+	await wait_process_frames(2)
+	var height: float = maxf(panel.size.y, panel.get_combined_minimum_size().y)
+	assert_true(panel.is_progress_shown() and panel.is_presence_shown() and panel.is_gate_shown(), "the tallest state is built")
+	tree.root.remove_child(panel)
+	panel.free()
+	return height
+
+
+func test_the_progress_pieces_do_not_overlap_the_rest_of_the_hud() -> void:
+	var screen := Vector2(1920.0, 1080.0)
+	var rects: Dictionary[String, Rect2] = _screen_rects(await _tallest_capture_panel_height())
+	var bar := Rect2(Vector2((screen.x - XpBar.BAR_WIDTH) * 0.5, screen.y - XpBar.BOTTOM_MARGIN - XpBar.BAR_HEIGHT),
+			Vector2(XpBar.BAR_WIDTH, XpBar.BAR_HEIGHT))
+	var feed := Rect2(Vector2(screen.x - RewardFeed.RIGHT_MARGIN - RewardFeed.WIDTH,
+			screen.y - RewardFeed.BOTTOM_CLEARANCE - RewardFeed.LINE_HEIGHT * RewardFeed.MAX_LINES),
+			Vector2(RewardFeed.WIDTH, RewardFeed.LINE_HEIGHT * RewardFeed.MAX_LINES))
+	var banner := Rect2(Vector2((screen.x - LevelUpBanner.WIDTH) * 0.5, LevelUpBanner.TOP_MARGIN),
+			Vector2(LevelUpBanner.WIDTH, LevelUpBanner.HEIGHT))
+	var report := Rect2(Vector2(screen.x - BattleReport.RIGHT_MARGIN - BattleReport.WIDTH, BattleReport.TOP_MARGIN),
+			Vector2(BattleReport.WIDTH, 330.0))
+	var pieces: Dictionary[String, Rect2] = {"xp_bar": bar, "reward_feed": feed, "level_banner": banner, "battle_report": report}
+	for piece: String in pieces:
+		var rect: Rect2 = pieces[piece]
+		assert_true(Rect2(Vector2.ZERO, screen).encloses(rect), "%s is inside the screen" % piece)
+		for other: String in rects:
+			assert_false(rect.intersects(rects[other]), "%s does not overlap %s" % [piece, other])
+	assert_false(feed.intersects(report), "the feed and the report do not overlap")
+	# The title pops in 1.45 times larger around its centre: the biggest rectangle it ever covers.
+	var pop: Vector2 = banner.size * LevelUpBanner.POP_SCALE
+	var popped := Rect2(banner.get_center() - pop * 0.5, pop)
+	for other: String in rects:
+		assert_false(popped.intersects(rects[other]), "level_banner (at its largest) does not overlap %s" % other)
+	assert_true(rects["capture_panel"].size.y > 116.0, "the capture panel in its tallest state is measured, not assumed")
+	assert_true(bar.position.y >= rects["action_bar"].end.y, "the XP bar is right under the action bar")

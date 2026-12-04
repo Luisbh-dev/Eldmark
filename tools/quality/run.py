@@ -56,7 +56,7 @@ TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "progreso"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
@@ -338,6 +338,36 @@ def area_mapa(ctx):
         shutil.copyfile(maps, ctx.out / "mapa" / "imagen_horneada_vado_gris.png")
 
 
+def area_progreso(ctx):
+    """UI-71, UI-72 and SOC-09: needs a second (headless) client, the party mate, next to the capture client."""
+    for name in ("ayudante_ordenes.txt", "ayudante_hecho.txt"):
+        (ctx.out / name).unlink(missing_ok=True)
+    # Only bots of the player's realm: the enemy siege bots would take the fort and the Hollow from the capture client.
+    allies = [bot for bot in swarms(ctx, ctx.bots(6)) if bot["realm"] == "vardheim"]
+    with server(ctx, "progreso", bots=allies):
+        helper = spawn(ctx, "cliente_ayudante", ["--headless", "--path", ROOT, "-s", DRIVER, "--",
+                                                 "--connect=127.0.0.1:%d" % ctx.port, "--realm=vardheim", "--name=Aliado",
+                                                 "--scenario=" + SCENARIO % "sc_progreso_ayudante.gd",
+                                                 "--out=%s" % ctx.posix(ctx.out), "--tag=ayudante", ctx.locale_arg()])
+        try:
+            driver(ctx, "sc_progreso.gd", "progreso")
+        finally:
+            release(helper)
+
+
+def area_nivel_video(ctx):
+    """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
+    video = ctx.out / "video"
+    video.mkdir(parents=True, exist_ok=True)
+    avi = video / "subida_nivel.avi"
+    with server(ctx, "nivel_video", bots=[]):
+        driver(ctx, "sc_nivel_video.gd", "nivel_video", name="Cronista", resolution=ctx.args.movie_resolution,
+               godot_args=["--write-movie", ctx.posix(avi), "--fixed-fps", "60"], timeout=900)
+    if not avi.exists():
+        print("[banco] no se grabó el vídeo (%s)" % avi)
+        _FAILED.append("nivel_video")
+
+
 def area_interfaz(ctx):
     online = [s for s in ("hud", "marcador", "reino") if ctx.want(s)]
     if ctx.want("sesion"):
@@ -359,6 +389,10 @@ def area_interfaz(ctx):
             if ctx.want("reino"):
                 # Without --realm: the client shows the realm selection screen.
                 driver(ctx, "sc_realm.gd", "realm", realm=None, name="Elector")
+    if "progreso" in ctx.steps:
+        area_progreso(ctx)
+    if "nivel_video" in ctx.steps:
+        area_nivel_video(ctx)
     if ctx.want("titulo"):
         driver(ctx, "sc_front.gd", "front", realm=None, name=None, connect=False, extra=["--front"], timeout=300)
     if ctx.want("galeria"):

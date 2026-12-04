@@ -214,6 +214,119 @@ msgctxt "realm"
 msgid "Vardheim"
 msgstr ""
 
+#: scripts/client/map/world_map.gd
+msgctxt "map_legend"
+msgid "Party members"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+#: scripts/client/progress/reward_feed.gd
+msgid "+{amount} XP"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+#: scripts/client/progress/reward_feed.gd
+msgid "+{amount} gold"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+#: scripts/client/progress/reward_feed.gd
+msgid "+{amount} merit"
+msgid_plural "+{amount} merits"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/client/progress/battle_report.gd
+msgid "{fort}: captured by your realm"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgid "{fort}: captured by {realm}"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgid "{fort}: free again"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Assists"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Deaths"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Earned"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Gate damage"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Kills"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Merits"
+msgstr ""
+
+#: scripts/client/progress/battle_report.gd
+msgctxt "battle_report"
+msgid "Time in the circle"
+msgstr ""
+
+#: scripts/client/progress/level_up_banner.gd
+msgid "Level {level}"
+msgstr ""
+
+#: scripts/client/progress/reward_feed.gd
+msgid "{rewards} · {source}"
+msgstr ""
+
+#: scripts/client/progress/reward_feed.gd
+msgid "{rewards} · {source} ×{count}"
+msgstr ""
+
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Capture"
+msgstr ""
+
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Hollow"
+msgstr ""
+
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Kill"
+msgstr ""
+
+#: scripts/client/progress/reward_feed.gd
+msgctxt "reward_source"
+msgid "Reward"
+msgstr ""
+
+#: scripts/client/progress/xp_bar.gd
+msgid "Lv {level}"
+msgstr ""
+
+#: scripts/client/progress/xp_bar.gd
+msgid "Max level"
+msgstr ""
+
+#: scripts/client/progress/xp_bar.gd
+msgid "{xp} / {next} XP"
+msgstr ""
+
 #: scripts/client/realm_select.gd
 msgid "Count from your last connection. If a realm has many more players, the server may reject it."
 msgstr ""

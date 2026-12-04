@@ -1137,6 +1137,27 @@ What is **not** optimistic: the weapon in hand, the action bar (UI-11) and the c
 with the **confirmed** state (LOADOUT and the own state), one RTT later; this way a rejection never
 makes the weapon flicker.
 
+### 11.4 Progress on the HUD (UI-71, UI-72)
+
+Everything is client only and reads what the server already sends (§6.3, §12); nothing changes in the protocol.
+`HUD._setup_progress` creates a `ProgressHud` (`scripts/client/progress/`) that connects the pieces to `NetClient`:
+
+| Piece | What it shows | Source |
+|---|---|---|
+| `XpBar` | A 5 px bar and the level ("Lv 7") under the action bar, in the 24 px under its slots. The figures ("180 / 400 XP") show for 4 s after a change. A level up fills the bar and starts again. | `progress_updated` |
+| `RewardFeed` | At most three lines at the bottom right, above the minimap, one per source: "+40 XP +2 gold · Hollow", "+10 XP +1 merit · Kill", "+300 XP +20 gold · Capture". The XP of a PROGRESS_UPDATE and the coins of a WALLET_UPDATE of the same source (`EconomyReason` → XP source) go to one line, repeated kills add up ("×3") instead of stacking (a capture never shows a count: its XP arrives as one packet per second in the circle), and a line expires 4.5 s after its last gain. A message with nothing gained (the state on entering, a spend) adds nothing. | `progress_updated`, `wallet_updated` |
+| `HitMarker.TAKEDOWN` | The gold marker (cross and ring) when the server's KILL names the local player as the author, with the `kill_confirm` sound. | `CombatFeedback.kill_confirmed` |
+| `LevelUpBanner`, `LevelUpBurst` | "Level 8" in gold at the top centre, in the band below the fort panel in its tallest state, the war notices and the boss bar (y 388), a ring of light climbing the character and sparks, and the `level_up` sound. An ally of the realm sees the flash over their view (`RemoteWorld.get_view`); the event never reaches another realm, so an enemy sees nothing. The flash hangs from a node in the group `light_effects` (the option that turns light effects off). | `combat_event` LEVEL_UP |
+| `BattleReport` | About 4 s after a war notice of a fort captured or reset, a panel on the right with kills, assists, deaths, damage to the gate, time in the circle, merits and what was earned (XP, gold and merits the wallet received) since the last report. The six figures are the player's own row of the Tab scoreboard, with its formats; its "Merits" cell is the Tab's provisional ScoreKeeper formula until PRG-09, so it can differ from the merits in "Earned". It closes by itself after 12 s and uses no key (Esc belongs to the window layer). | `war_event`, `scoreboard` |
+
+Limits of the protocol that the HUD inherits: the server sends at most one PROGRESS_UPDATE per flush (10 ticks) and its
+`source` is the last one of the flush, so XP from different sources inside one flush is shown on a single line, and two
+kills in the same flush count as one in the "×N". The objective merits of a capture (1 per second in the circle, source
+CAPTURE) therefore arrive as many small updates, which is why only kill lines count.
+
+The three sounds (`xp_gain`, `kill_confirm`, `level_up`, category `ui`) are synthesized in `tools/audio/sfx_world.py`;
+`niveles.json` is regenerated with `synth_sfx.py`, never edited by hand.
+
 ## 12. Protocol
 
 | What | Format |

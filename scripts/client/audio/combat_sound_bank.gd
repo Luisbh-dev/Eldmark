@@ -55,6 +55,10 @@ const GROUPS: Dictionary = {
 	&"horn_fort_lost_vardheim": ["alert", "horn_fort_lost_vardheim", 1, -1.0, 0.0, 0.0],
 	&"horn_fort_lost_solmarch": ["alert", "horn_fort_lost_solmarch", 1, -1.0, 0.0, 0.0],
 	&"horn_fort_lost_askarra": ["alert", "horn_fort_lost_askarra", 1, -1.0, 0.0, 0.0],
+	# Progress feedback (UI-71): flat interface sounds, not positional (they play through AudioDirector.play_ui).
+	&"xp_gain": ["ui", "xp_gain", 3, -13.0, 0.03, 1.0],
+	&"kill_confirm": ["ui", "kill_confirm", 2, -8.0, 0.03, 1.0],
+	&"level_up": ["ui", "level_up", 2, -8.0, 0.02, 1.0],
 }
 
 # Group -> {stream: AudioStreamRandomizer, volume_db: float}.

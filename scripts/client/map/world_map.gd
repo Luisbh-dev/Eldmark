@@ -17,6 +17,11 @@ extends Control
 ## [ZonePlaces]) are placed by [MapLabelPlacer] so they do not overlap, with a leader line if they end up far from their icon. The background is
 ## opaque: with the map open the HUD does not show through. The player is a 15 px arrow with a halo and "Tú" ("You").
 ## [br][br]
+## [b]Party mates (SOC-09).[/b] The members of the player's party appear wherever they are in the zone, in view or not
+## ([PartyTracker]: where they are drawn, or where the 2 Hz PARTY_STATUS puts them, slid between updates), with a gold ring and their name;
+## one on top of an icon is a ring around it, and one outside the visible part of the map (zoomed in) is an arrow at its edge pointing
+## to them.
+## [br][br]
 ## While it is open it releases the camera cursor ([method CameraRig.set_ui_cursor_release]). Sizes,
 ## colors and texts are provisional. Client only.
 
@@ -55,6 +60,10 @@ const PRIORITY_PASS: int = 60
 const PRIORITY_PLACE: int = 70
 const PRIORITY_AREA: int = 20
 const OPTION_RADIUS: float = 13.0
+## Party mates: glyph radius, name size and how far from the map's edge the arrow of one outside the view sits.
+const PARTY_SIZE: float = 7.0
+const PARTY_NAME_SIZE: int = 13
+const PARTY_EDGE_INSET: float = 14.0
 const PICK_RADIUS: float = 16.0
 const FONT_SIZE: int = 15
 ## Icons (markers, places) closer than this to an ally dot absorb it, so the dot does not cover them.
@@ -108,6 +117,7 @@ var _player_position: Vector3 = Vector3.ZERO
 var _player_yaw: float = 0.0
 var _has_player: bool = false
 var _allies: Array[Vector3] = []
+var _party: Array[Dictionary] = []
 var _clock: float = 0.0
 var _zoom: float = MIN_ZOOM
 var _center_uv: Vector2 = Vector2(0.5, 0.5)
@@ -256,6 +266,7 @@ func refresh() -> void:
 		_player_yaw = _camera_rig.get_yaw() if is_instance_valid(_camera_rig) else character.yaw
 	_markers = MarkerSource.build(_map, _view)
 	_allies.clear()
+	_party = PartyTracker.collect(_client)
 	if is_instance_valid(_client):
 		var own_realm: int = _client.get_config().realm if _client.get_config() != null else 0
 		for remote: RemotePlayerView in _client.get_remote_world().get_views():
@@ -403,6 +414,9 @@ func get_legend_entries() -> Array[Dictionary]:
 	entries.append({"kind": &"player", "text": TEXT_YOU, "color": Color.WHITE})
 	entries.append({"kind": &"ally", "text": TEXT_ALLIES,
 			"color": UIPalette.faction_color_of_code(_realm())})
+	if not _party.is_empty():
+		entries.append({"kind": &"party", "text": L10n.t("Party members", &"map_legend"),
+				"color": UIPalette.faction_color_of_code(_realm())})
 	var present: Dictionary = {}
 	for marker: WorldMarker in _markers:
 		present[marker.kind] = true
@@ -602,6 +616,7 @@ func _draw() -> void:
 		if not (_has_player and icon == icon_points.size() - 1):
 			draw_arc(icon_points[icon], ALLY_MERGE_RADIUS + 1.0, 0.0, TAU, 24,
 					UIPalette.faction_color_of_code(_realm()), 2.0, true)
+	_draw_party(rect, icon_points)
 	_draw_scale_numbers(rect)
 	_draw_options()
 	_draw_point_labels()
@@ -615,6 +630,33 @@ func _draw() -> void:
 	_draw_label(get_title_text(), rect.position + Vector2(0.0, -14.0), TITLE_SIZE, UIPalette.TITLE)
 	_draw_label(get_hint_text(), Vector2(rect.position.x, rect.end.y + 30.0), FONT_SIZE, TEXT_DIM)
 	_draw_label(TEXT_CONTROLS, Vector2(rect.end.x - 430.0, rect.end.y + 30.0), FONT_SIZE - 2, TEXT_DIM)
+
+
+# The party mates (SOC-09): a gold-ringed dot with the name, a gold ring around the icon they stand on, or an arrow at the edge of the
+# visible map pointing to them when they are outside it.
+func _draw_party(rect: Rect2, icon_points: PackedVector2Array) -> void:
+	var font: Font = get_theme_default_font()
+	var inner: Rect2 = rect.grow(-PARTY_EDGE_INSET)
+	for mate: Dictionary in _party:
+		var at: Vector2 = world_to_screen(mate["position"])
+		var color: Color = UIPalette.faction_color_of_code(int(mate["realm"]))
+		if bool(mate["dead"]):
+			color.a = PartyTracker.DEAD_ALPHA
+		if not rect.has_point(at):
+			var edge: Vector2 = Vector2(clampf(at.x, inner.position.x, inner.end.x), clampf(at.y, inner.position.y, inner.end.y))
+			var outward: Vector2 = (at - rect.get_center()).normalized()
+			MarkerIcons.draw_arrow(self, edge, atan2(outward.x, -outward.y), color, 9.0)
+			continue
+		var icon: int = nearest_icon(at, icon_points)
+		if icon >= 0 and not (_has_player and icon == icon_points.size() - 1):
+			draw_arc(icon_points[icon], ALLY_MERGE_RADIUS + 3.0, 0.0, TAU, 24, MarkerIcons.PARTY_RING_COLOR, 2.5, true)
+			continue
+		MarkerIcons.draw(self, WorldMarker.Kind.PARTY, at, color, PARTY_SIZE)
+		var name_text: String = String(mate["name"])
+		var width: float = font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PARTY_NAME_SIZE).x
+		var origin: Vector2 = Vector2(at.x - width * 0.5, at.y + PARTY_SIZE + PARTY_NAME_SIZE + 2.0)
+		draw_string_outline(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PARTY_NAME_SIZE, 4, INK_HALO)
+		draw_string(font, origin, name_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, PARTY_NAME_SIZE, INK_COLOR)
 
 
 # Area labels (ranges, forests, river): drawn below the icons, with spaced letters and no plate.
@@ -762,6 +804,8 @@ func _legend_pass(rect: Rect2, draw: bool) -> float:
 			MarkerIcons.draw_arrow(self, icon_at, 0.0, color, 7.0)
 		elif kind == &"ally":
 			draw_circle(icon_at, 4.5, color)
+		elif kind == &"party":
+			MarkerIcons.draw(self, WorldMarker.Kind.PARTY, icon_at, color, 6.0)
 		else:
 			draw_arc(icon_at, 7.0, 0.0, TAU, 20, color, 2.5, true)
 		_draw_label(String(entry["text"]), Vector2(x + 44.0, y), FONT_SIZE - 1, TEXT_COLOR)

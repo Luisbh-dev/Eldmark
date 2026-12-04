@@ -12,6 +12,12 @@ extends Control
 ## merge into the one with the highest priority ([method select_icons]). The camera cone is a soft gradient (alpha 0.2 at
 ## the vertex and 0 at the edge), with no hard edge covering the terrain, and there is a north mark at the top.
 ## [br][br]
+## [br][br]
+## [b]Party mates (SOC-09).[/b] The members of the player's party ([PartyTracker]: where they are drawn if they are in view and
+## where the 2 Hz PARTY_STATUS puts them if not, slid between updates) are drawn with a gold ring; one outside the circle sticks to the
+## ring as an arrow pointing to them, so a mate 250 m away is still there. Mates that touch merge into one (with a count dot) and one on top of
+## a place icon is a gold ring around it ([method select_party]).
+## [br][br]
 ## Enemies are not shown (only if revealed, with the watchtowers of phase 7). The map piece is drawn by
 ## [MinimapTerrain] (a CanvasItem shader behind everything: disc with a soft edge, texture coordinates clamped to
 ## the image, fade to fog near its edge and mipmaps; UI-52), and [method _draw] puts the ring, the icons and the
@@ -39,6 +45,7 @@ const KIND_PRIORITY: Dictionary = {
 	WorldMarker.Kind.CIRCLE: 5,
 	WorldMarker.Kind.FORT: 4,
 	WorldMarker.Kind.GATE: 3,
+	WorldMarker.Kind.PARTY: 3,
 	WorldMarker.Kind.CAMP: 2,
 	WorldMarker.Kind.PASS: 1,
 }
@@ -47,6 +54,8 @@ const CONE_STEPS: int = 14
 const PLAYER_COLOR: Color = Color(1.0, 1.0, 1.0, 1.0)
 const ALLY_RADIUS: float = 3.0
 const ICON_SIZE: float = 6.0
+## Radius (px) of a party mate's glyph.
+const PARTY_RADIUS: float = 4.5
 ## Half angle of the camera cone (degrees) and its length, as a fraction of the radius.
 const CONE_HALF_DEGREES: float = 40.0
 const CONE_LENGTH: float = 0.7
@@ -62,6 +71,8 @@ var _player_yaw: float = 0.0
 var _has_player: bool = false
 var _icons: Array[Dictionary] = []
 var _allies: Array[Vector3] = []
+var _party: Array[Dictionary] = []
+var _party_icons: Array[Dictionary] = []
 var _terrain: MinimapTerrain = null
 
 
@@ -107,12 +118,16 @@ func bind(client: NetClient, view: FortressView, camera_rig: CameraRig, map: Zon
 	_terrain.set_map(map, _texture)
 	_icons.clear()
 	_allies.clear()
+	_party.clear()
+	_party_icons.clear()
 
 
 ## Rereads where everything is (every frame).
 func refresh() -> void:
 	_icons.clear()
 	_allies.clear()
+	_party.clear()
+	_party_icons.clear()
 	var character: PlayerCharacter = _client.get_character() if is_instance_valid(_client) else null
 	_has_player = character != null and is_instance_valid(character)
 	if _has_player:
@@ -124,6 +139,8 @@ func refresh() -> void:
 		_icons = select_icons(markers, objective.id if objective != null else &"", _player_position,
 				pixels_per_meter(), center(), radius())
 		_collect_allies()
+		_party = PartyTracker.collect(_client)
+		_party_icons = select_party(_party, _player_position, pixels_per_meter(), center(), radius(), _icons)
 		_terrain.set_view(_player_position, get_visible_meters())
 	else:
 		_terrain.visible = false
@@ -190,9 +207,19 @@ func get_ally_points() -> Array[Vector2]:
 			if other.distance_to(point) < ALLY_MERGE_DISTANCE:
 				merged = true
 				break
+		# A party mate already has their own gold-ringed icon on top of the ally dot.
+		for mate: Dictionary in _party_icons:
+			if not bool(mate["rim"]) and (mate["point"] as Vector2).distance_to(point) < ALLY_ICON_MERGE:
+				merged = true
 		if not merged:
 			points.append(point)
 	return points
+
+
+## The party mates as drawn ([method select_party]): [code]{"net_id", "name", "point": Vector2, "rim": bool, "merged": int,
+## "dead": bool, "on_icon": bool, "color": Color}[/code], with the point in minimap pixels.
+func get_party_icons() -> Array[Dictionary]:
+	return _party_icons.duplicate()
 
 
 func get_ally_count() -> int:
@@ -255,6 +282,47 @@ static func select_icons(markers: Array[WorldMarker], objective_id: StringName, 
 	return kept
 
 
+## Which party mates are drawn and where: [code]{"net_id", "name", "point": Vector2, "rim": bool, "merged": int, "dead": bool,
+## "on_icon": bool, "color": Color}[/code] (the point in minimap pixels). [param entries] come from [method PartyTracker.collect]. One outside
+## the circle is stuck to the ring ([code]rim[/code], drawn as an arrow pointing to them: the mate is not lost 250 m away); those within
+## [constant MERGE_DISTANCE] px of one already kept merge into it (the nearest to the player stays; [code]merged[/code] counts them); and one
+## inside, on top of a place icon of [param icons] (within [constant ALLY_ICON_MERGE] px), is flagged [code]on_icon[/code] and drawn as a ring
+## around it instead of a glyph that would cover it.
+static func select_party(entries: Array[Dictionary], player: Vector3, p_pixels_per_meter: float, center_px: Vector2,
+		circle_radius: float, icons: Array[Dictionary]) -> Array[Dictionary]:
+	var candidates: Array[Dictionary] = []
+	for entry: Dictionary in entries:
+		var position: Vector3 = entry["position"]
+		var raw: Vector2 = world_to_minimap(position, player, p_pixels_per_meter, center_px)
+		var inside: bool = raw.distance_to(center_px) <= circle_radius - ICON_SIZE
+		var point: Vector2 = raw if inside else clamp_to_circle(raw, center_px, circle_radius - ICON_SIZE)
+		var color: Color = UIPalette.faction_color_of_code(int(entry["realm"]))
+		if bool(entry["dead"]):
+			color.a = PartyTracker.DEAD_ALPHA
+		candidates.append({"net_id": int(entry["net_id"]), "name": String(entry["name"]), "point": point, "rim": not inside,
+				"merged": 1, "dead": bool(entry["dead"]), "on_icon": false, "color": color,
+				"distance": Vector2(position.x - player.x, position.z - player.z).length()})
+	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return float(a["distance"]) < float(b["distance"]))
+	var kept: Array[Dictionary] = []
+	for candidate: Dictionary in candidates:
+		var absorbed: bool = false
+		for other: Dictionary in kept:
+			if bool(other["rim"]) == bool(candidate["rim"]) 					and (other["point"] as Vector2).distance_to(candidate["point"]) < MERGE_DISTANCE:
+				other["merged"] = int(other["merged"]) + 1
+				absorbed = true
+				break
+		if absorbed:
+			continue
+		if not bool(candidate["rim"]):
+			for icon: Dictionary in icons:
+				if (icon["point"] as Vector2).distance_to(candidate["point"]) < ALLY_ICON_MERGE:
+					candidate["on_icon"] = true
+					candidate["point"] = icon["point"]
+					break
+		kept.append(candidate)
+	return kept
+
+
 ## The terrain drawn behind the icons.
 func get_terrain() -> MinimapTerrain:
 	return _terrain
@@ -295,8 +363,26 @@ func _draw() -> void:
 	for point: Vector2 in get_ally_points():
 		draw_circle(point, ALLY_RADIUS + 1.0, MarkerIcons.OUTLINE_COLOR)
 		draw_circle(point, ALLY_RADIUS, UIPalette.faction_color_of_code(_realm()))
+	_draw_party()
 	if _has_player:
 		_draw_player(c)
+
+
+# The party mates (SOC-09): a gold-ringed dot, a ring around the place icon they stand on, or an arrow on the rim.
+func _draw_party() -> void:
+	var c: Vector2 = center()
+	for mate: Dictionary in _party_icons:
+		var point: Vector2 = mate["point"]
+		var color: Color = mate["color"]
+		if bool(mate["rim"]):
+			var outward: Vector2 = (point - c).normalized()
+			MarkerIcons.draw_arrow(self, point, atan2(outward.x, -outward.y), color, 6.0)
+		elif bool(mate["on_icon"]):
+			draw_arc(point, ICON_SIZE + 4.0, 0.0, TAU, 24, MarkerIcons.PARTY_RING_COLOR, 2.0, true)
+		else:
+			MarkerIcons.draw(self, WorldMarker.Kind.PARTY, point, color, PARTY_RADIUS)
+		if int(mate["merged"]) > 1:
+			draw_circle(point + Vector2(6.0, -6.0), 2.5, Color.WHITE)
 
 
 # North mark: an "N" with its halo, stuck to the ring on the inside.
