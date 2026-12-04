@@ -25,7 +25,7 @@ to_s = 0.5
 [sub_resource type="Resource" id="Seg_sword_light_2_windup"]
 script = ExtResource("3_seg")
 animation = &"ual2/Sword_Regular_B"
-from_s = 0.0
+from_s = 0.07
 to_s = 0.2
 
 [sub_resource type="Resource" id="Seg_sword_light_2_active"]
@@ -38,7 +38,7 @@ to_s = 0.32
 script = ExtResource("3_seg")
 animation = &"ual2/Sword_Regular_B_Rec"
 from_s = 0.15
-to_s = 0.6
+to_s = 0.45
 
 [sub_resource type="Resource" id="Seg_sword_light_3_windup"]
 script = ExtResource("3_seg")
@@ -143,9 +143,10 @@ recovery = SubResource("Seg_sword_light_2_recovery")
 contact_s = 0.267
 duration_s = 0.0
 hold_end = false
-blend_in_s = 0.06
-blend_out_s = 0.12
+blend_in_s = 0.1
+blend_out_s = 0.2
 lower_weight = 1.0
+lower_weight_recovery = 0.3
 keep_left_arm = true
 
 [sub_resource type="Resource" id="Anim_sword_light_3"]

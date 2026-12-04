@@ -178,6 +178,18 @@ func test_sword_attacks_take_the_whole_body_and_leave_the_shield_arm_alone() -> 
 	assert_true(plan.keep_left_arm, "and the arm reserve")
 
 
+func test_the_second_light_skips_the_turn_and_does_not_kneel_in_the_recovery() -> void:
+	# V6-02: Sword_Regular_B turns the torso ~150 degrees at the start and its recovery drops the hips and
+	# the shield to the knee. The windup starts after the turn, the recovery legs come mostly from the stance
+	# and the recovery is shorter.
+	var second: CombatActionAnim = _clips.find(&"sword_light_2")
+	assert_true(second.windup.from_s >= 0.06, "the windup skips the turn away from the camera")
+	assert_near(second.lower_weight_for_phase(ActionMachine.PHASE_RECOVERY), 0.3, 0.0001,
+			"the recovery legs come from the stance")
+	assert_true(second.recovery.to_s <= 0.45, "the recovery ends before the kneeling part")
+	assert_true(second.blend_in_s >= 0.1, "and it blends in slowly enough not to snap")
+
+
 func test_the_layer_blends_the_leg_weight_between_phases() -> void:
 	var layer := CombatAnimationLayer.new(_clips)
 	var windup: CombatClipPlanner.Plan = CombatClipPlanner.plan(_clips, _weapon, CombatState.Action.LIGHT,

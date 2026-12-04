@@ -24,7 +24,7 @@ extends Control
 signal opened
 signal closed
 
-const WIDTH: float = 900.0
+const WIDTH: float = 980.0
 const HEIGHT: float = 600.0
 const FONT_SIZE: int = 15
 const OWN_BACKGROUND: Color = Color(0.88, 0.51, 0.18, 0.3)
@@ -48,7 +48,7 @@ const COLUMN_CIRCLE: int = 6
 const COLUMN_MERITS: int = 7
 const COLUMN_TITLES: PackedStringArray = ["Jugador", "Reino", "Bajas", "Muertes", "Asist.", "Daño a la puerta",
 		"En el círculo", "Méritos"]
-const COLUMN_MIN_WIDTHS: PackedInt32Array = [220, 100, 70, 80, 70, 130, 110, 90]
+const COLUMN_MIN_WIDTHS: PackedInt32Array = [170, 100, 70, 80, 70, 130, 110, 90]
 
 var _client: NetClient = null
 var _state: ScoreboardState = null
@@ -385,6 +385,8 @@ func _ensure_built() -> void:
 	_tree.columns = COLUMN_TITLES.size()
 	_tree.column_titles_visible = true
 	_tree.hide_root = true
+	# The table is never interactive, so a horizontal bar could not be used: the columns must fit (V6-01).
+	_tree.scroll_horizontal_enabled = false
 	_tree.select_mode = Tree.SELECT_ROW
 	_tree.focus_mode = Control.FOCUS_NONE
 	_tree.mouse_filter = Control.MOUSE_FILTER_IGNORE

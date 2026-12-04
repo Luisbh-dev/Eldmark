@@ -31,8 +31,9 @@ func test_the_environment_keeps_the_light_budget_decisions() -> void:
 	var environment: Environment = load(ENVIRONMENT_PATH) as Environment
 	if not assert_not_null(environment):
 		return
-	# Low ambient (the directional light comes from the sun) and no global desaturation.
-	assert_true(environment.ambient_light_energy >= 0.35 and environment.ambient_light_energy <= 0.6)
+	# Ambient raised to 0.8 in V6-04 (with SSAO at 1.0 and a weak shadowless fill opposite the sun), so that the
+	# shaded half of the fort courtyard separates the player from the wall and the ground; no global desaturation.
+	assert_true(environment.ambient_light_energy >= 0.7 and environment.ambient_light_energy <= 0.9)
 	assert_true(environment.adjustment_saturation >= 0.99, "no global desaturation")
 	assert_true(environment.volumetric_fog_enabled, "light volumetric fog")
 	assert_true(environment.volumetric_fog_density < 0.01, "poco densa")

@@ -173,6 +173,19 @@ func _make_panel(client: FakeClient) -> ScoreboardPanel:
 	return panel
 
 
+func test_the_columns_fit_inside_the_frame_without_a_horizontal_bar() -> void:
+	var total: int = 0
+	for width: int in ScoreboardPanel.COLUMN_MIN_WIDTHS:
+		total += width
+	# Allow ~8 px of column separation each, and the frame's 16 px margins on both sides.
+	var separation: int = 8 * ScoreboardPanel.COLUMN_MIN_WIDTHS.size()
+	assert_true(total + separation <= int(ScoreboardPanel.WIDTH) - 32,
+			"the columns (%d + %d separation) fit in the frame interior" % [total, separation])
+	var panel: ScoreboardPanel = _make_panel(_make_client())
+	panel._ensure_built()
+	assert_false(panel._tree.scroll_horizontal_enabled, "the table has no horizontal scrolling")
+
+
 func test_the_panel_shows_the_last_complete_scoreboard_only_while_open() -> void:
 	var client: FakeClient = _make_client()
 	var panel: ScoreboardPanel = _make_panel(client)

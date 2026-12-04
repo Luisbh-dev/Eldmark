@@ -52,6 +52,9 @@ const CAMERA_FADE_HIDDEN: float = 0.5
 const CAMERA_FADE_SOLID: float = 1.2
 ## Height (m) above the feet of the point from which the distance to the camera is measured.
 const CAMERA_FADE_CHEST_HEIGHT: float = 1.2
+## Height (m) of the head end of the feet-to-head segment the camera distance is measured to (V6-06).
+## It follows the visual's scale, so a bigger body (the Captain) reaches higher.
+const CAMERA_FADE_HEAD_HEIGHT: float = 1.8
 
 ## Foot bones (Godot humanoid profile) from which footsteps come (ART-11): a step sounds when the foot
 ## touches the ground again, not at a fixed rhythm, so it matches what is seen.
@@ -764,6 +767,13 @@ static func fade_for_distance(distance: float) -> float:
 	return clampf(inverse_lerp(CAMERA_FADE_SOLID, CAMERA_FADE_HIDDEN, distance), 0.0, 1.0)
 
 
+## Distance from [param point] to the feet-to-head segment of a body: a torso or a head next to the lens
+## fades even if the mesh origin (the feet) is farther away.
+static func distance_to_body(point: Vector3, feet: Vector3, head: Vector3) -> float:
+	var closest: Vector3 = Geometry3D.get_closest_point_to_segment(point, feet, head)
+	return point.distance_to(closest)
+
+
 ## Transparency the meshes currently have from the camera fade (0 if none).
 func get_camera_fade_value() -> float:
 	return maxf(_fade_value, 0.0)
@@ -773,8 +783,9 @@ func _update_camera_fade() -> void:
 	var camera: Camera3D = get_viewport().get_camera_3d() if is_inside_tree() else null
 	if camera == null:
 		return
-	var chest: Vector3 = global_position + Vector3.UP * CAMERA_FADE_CHEST_HEIGHT
-	var value: float = fade_for_distance(camera.global_position.distance_to(chest))
+	var feet: Vector3 = global_position
+	var head: Vector3 = feet + global_basis.y * CAMERA_FADE_HEAD_HEIGHT
+	var value: float = fade_for_distance(distance_to_body(camera.global_position, feet, head))
 	if is_equal_approx(value, _fade_value):
 		return
 	_fade_value = value

@@ -22,7 +22,8 @@ Main options:
   --phases a,b          combate (npc step): only those phases: hueco, capitan, guardia, guardian
   --bots N              siege bots per realm in mapa, interfaz and brawls (by default 6; in mundo, 0)
   --seconds N           video: duration of the script (by default 60)
-  --movie-resolution    video: window size when recording (by default 1600x900, the one the engine uses for video)
+  --movie-resolution    video: window size when recording (by default 1280x720: a cheaper encode keeps Movie Maker near real time,
+                        so the server does not substitute the client's inputs)
   --mp4                 video: additionally converts the AVI to MP4 with ffmpeg if available
   --before              captura: without the capture presentation (the "before" of a comparison)
   --sin-capsulas        mundo: the review cameras without the scale capsules
@@ -49,6 +50,9 @@ ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 
 import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí, y se cargan al usarlos)
+
+# Share (%) of the client's inputs the server may substitute during the video before it is marked as not valid.
+SUBSTITUTED_LIMIT_PCT = 5.0
 
 AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
 # What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
@@ -472,13 +476,34 @@ def area_video(ctx):
     info = {"segundos_de_guion": seconds, "resolucion": "%sx%s" % (size.group(1), size.group(2)) if size else ctx.args.movie_resolution,
             "fps": int(size.group(3)) if size else 60, "velocidad_de_grabacion": "%s %% del tiempo real" % speed.group(1) if speed else "?",
             "tiempo_de_grabacion_s": int(time.monotonic() - start), "correcto": ok}
+    # The script's own start and length (frames at 60 per second): the recording has a pre-roll and, after the script, the
+    # realm menu of the driver closing the session.
+    preroll = re.search(r"recorte preroll=([\d.]+) s", log)
+    length = re.search(r"recorte duracion=([\d.]+) s", log)
+    # Inputs the server replaced because the client's did not arrive in time: a slow recording distorts the netcode feel.
+    substituted = [float(v) for v in re.findall(r"entradas sustituidas ([\d.]+) %", read_log(ctx.logs / "servidor_video.log"))]
+    info["entradas_sustituidas_max_pct"] = max(substituted) if substituted else None
+    info["rival_humano"] = "sin rival humano" not in log
+    problems = []
+    if substituted and max(substituted) > SUBSTITUTED_LIMIT_PCT:
+        problems.append("entradas sustituidas %.1f %% (limite %.0f %%): la grabacion fue lenta" % (max(substituted), SUBSTITUTED_LIMIT_PCT))
+    if not info["rival_humano"]:
+        problems.append("el rival no aparecio y se volvio al fuerte")
+    info["video_valido"] = not problems
+    if problems:
+        info["problemas"] = problems
+        print("[banco] VIDEO NO VALIDO: " + "; ".join(problems))
     if avi.exists():
         info["avi_mb"] = round(avi.stat().st_size / 1e6, 1)
         if ctx.args.mp4:
             ffmpeg = shutil.which("ffmpeg")
             if ffmpeg:
                 mp4 = video / "combate.mp4"
-                subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-ss", "1.5", "-i", str(avi), "-c:v", "libx264", "-crf", str(ctx.args.crf),
+                # Cut to the script: from its start (the pre-roll the conductor noted, 1.5 s by default) for its length.
+                trim = ["-ss", "%.2f" % (float(preroll.group(1)) if preroll else 1.5)]
+                if length:
+                    trim += ["-t", "%.2f" % float(length.group(1))]
+                subprocess.run([ffmpeg, "-y", "-loglevel", "error", *trim, "-i", str(avi), "-c:v", "libx264", "-crf", str(ctx.args.crf),
                                 "-pix_fmt", "yuv420p", "-c:a", "aac", str(mp4)], check=False)
                 if mp4.exists():
                     info["mp4_mb"] = round(mp4.stat().st_size / 1e6, 1)
@@ -604,7 +629,7 @@ def build_parser():
     parser.add_argument("--phases", default="")
     parser.add_argument("--bots", type=int, default=None)
     parser.add_argument("--seconds", type=int, default=60)
-    parser.add_argument("--movie-resolution", default="1600x900")
+    parser.add_argument("--movie-resolution", default="1280x720")
     parser.add_argument("--mp4", action="store_true")
     parser.add_argument("--crf", type=int, default=26, help="x264 quality of --mp4 (higher is smaller; 26 keeps a minute under 50 MB)")
     parser.add_argument("--before", action="store_true", help="captura: the clients run without the capture presentation (ART-17)")

@@ -142,3 +142,20 @@ func test_remote_visuals_fade_but_the_local_one_does_not() -> void:
 	var local_visual: HumanoidVisual = _install()
 	await wait_process_frames()
 	assert_false(local_visual.camera_fade, "the own visual carries no fade")
+
+
+func test_a_torso_next_to_the_lens_fades_although_the_feet_are_far() -> void:
+	var visual: HumanoidVisual = _install()
+	await wait_process_frames()
+	var camera := Camera3D.new()
+	_world.add_child(camera)
+	_nodes.append(camera)
+	# 0.6 m from the head end of the body, with the feet ~1.9 m away.
+	camera.global_position = visual.global_position + Vector3(0.0, 1.7, 0.6)
+	camera.make_current()
+	visual.camera_fade = true
+	var feet_distance: float = camera.global_position.distance_to(visual.global_position)
+	assert_true(feet_distance > HumanoidVisual.CAMERA_FADE_SOLID, "the feet alone would leave it opaque")
+	assert_true(visual.get_camera_fade_value() > 0.5, "the near torso fades it anyway")
+	var d: float = HumanoidVisual.distance_to_body(Vector3(0, 1.0, 0.7), Vector3.ZERO, Vector3(0, 1.8, 0))
+	assert_near(d, 0.7, 0.001, "distance to the segment, not to its end")
