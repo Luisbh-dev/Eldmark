@@ -108,6 +108,12 @@ func is_water(x: float, z: float) -> bool:
 	return river_edge[index_of(x, z)] < 0.0
 
 
+## True where a river holds more than [param depth] meters of water over the ground.
+func is_deep_water(x: float, z: float, depth: float) -> bool:
+	var idx: int = index_of(x, z)
+	return river_edge[idx] < 0.0 and water_level[idx] - heights[idx] > depth
+
+
 func is_road(x: float, z: float) -> bool:
 	return road_edge[index_of(x, z)] < 0.0
 

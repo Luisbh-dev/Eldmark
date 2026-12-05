@@ -361,6 +361,8 @@ func test_the_plan_view_draws_the_zone_and_lists_its_marks() -> void:
 
 func test_a_zone_builds_in_two_layers_with_a_stable_gameplay_hash() -> void:
 	var layout: ZoneLayout = _tiny_layout(&"kit_test_build")
+	# 512 m puts the corner of the terrain on the region grid, which the navigation tiles follow.
+	layout.terrain_size_m = 512
 	var hashes: Array[String] = []
 	for attempt: int in 2:
 		var builder := ZoneBuilder.new(layout)

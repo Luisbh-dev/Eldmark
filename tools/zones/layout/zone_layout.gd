@@ -28,6 +28,8 @@ extends Resource
 @export var rivers: Array[LayoutRiver] = []
 @export var roads: Array[LayoutRoad] = []
 @export var areas: Array[LayoutArea] = []
+## Scatter rules that the areas name in their [code]scatter_rule[/code] (MUN-45).
+@export var scatter_rules: Array[LayoutScatterRule] = []
 @export var pois: Array[LayoutPoi] = []
 @export var passes: Array[LayoutPass] = []
 @export var places: Array[LayoutPlace] = []
@@ -59,4 +61,11 @@ func get_poi(poi_id: StringName) -> LayoutPoi:
 	for poi: LayoutPoi in pois:
 		if poi.id == poi_id:
 			return poi
+	return null
+
+
+func get_scatter_rule(rule_id: StringName) -> LayoutScatterRule:
+	for rule: LayoutScatterRule in scatter_rules:
+		if rule.id == rule_id:
+			return rule
 	return null

@@ -1,6 +1,7 @@
 [gd_resource type="Resource" script_class="ZoneLayout" format=3]
 
 [ext_resource type="Script" path="res://tools/zones/layout/layout_area.gd" id="1_cf0f6"]
+[ext_resource type="Script" path="res://tools/zones/layout/layout_scatter_rule.gd" id="11_rule"]
 [ext_resource type="Script" path="res://tools/zones/layout/layout_camera.gd" id="2_6j8bn"]
 [ext_resource type="Script" path="res://tools/zones/layout/layout_noise.gd" id="3_os658"]
 [ext_resource type="Script" path="res://tools/zones/layout/layout_pass.gd" id="4_n8pfm"]
@@ -17,6 +18,7 @@ id = &"east_wood"
 polygon = PackedVector2Array(330, -420, 560, -380, 590, -150, 430, -90, 300, -230)
 ground = 5
 density = 0.9
+scatter_rule = &"mixed_wood"
 
 [sub_resource type="Resource" id="Resource_pytdy"]
 script = ExtResource("1_cf0f6")
@@ -24,12 +26,14 @@ id = &"south_wood"
 polygon = PackedVector2Array(-420, 520, -200, 560, -120, 470, -300, 400)
 ground = 5
 density = 0.85
+scatter_rule = &"pine_wood"
 
 [sub_resource type="Resource" id="Resource_6tn7x"]
 script = ExtResource("1_cf0f6")
 id = &"stone_field"
 polygon = PackedVector2Array(-560, -120, -420, -160, -380, 0, -520, 40)
 ground = 3
+scatter_rule = &"boulders"
 
 [sub_resource type="Resource" id="Resource_dmxf8"]
 script = ExtResource("3_os658")
@@ -182,6 +186,139 @@ width_m = 60.0
 falloff_m = 120.0
 mode = 1
 
+[sub_resource type="Resource" id="Rule_mixed"]
+script = ExtResource("11_rule")
+id = &"mixed_wood"
+variants = PackedStringArray("common_tree_1.gltf", "common_tree_2.gltf", "common_tree_3.gltf", "common_tree_4.gltf", "pine_1.gltf", "pine_2.gltf")
+spacing_m = 6.0
+density = 0.85
+collider_radius_m = 0.45
+collider_height_m = 7.0
+visible_range_m = 260.0
+
+[sub_resource type="Resource" id="Rule_pine"]
+script = ExtResource("11_rule")
+id = &"pine_wood"
+variants = PackedStringArray("pine_1.gltf", "pine_2.gltf", "pine_3.gltf", "pine_4.gltf", "pine_5.gltf")
+spacing_m = 5.5
+density = 0.85
+collider_radius_m = 0.4
+collider_height_m = 8.0
+visible_range_m = 260.0
+
+[sub_resource type="Resource" id="Rule_boulders"]
+script = ExtResource("11_rule")
+id = &"boulders"
+variants = PackedStringArray("rock_medium_1.gltf", "rock_medium_2.gltf", "rock_medium_3.gltf")
+spacing_m = 14.0
+density = 0.7
+scale_min = 1.0
+scale_max = 2.2
+collider_radius_m = 1.4
+collider_height_m = 2.2
+max_slope_deg = 35.0
+visible_range_m = 200.0
+sink_m = 0.35
+
+[sub_resource type="Resource" id="Rule_meadow"]
+script = ExtResource("11_rule")
+id = &"meadow_trees"
+variants = PackedStringArray("common_tree_2.gltf", "common_tree_5.gltf", "twisted_tree_1.gltf", "rock_medium_1.gltf")
+spacing_m = 22.0
+density = 0.45
+collider_radius_m = 0.45
+collider_height_m = 7.0
+visible_range_m = 240.0
+
+[sub_resource type="Resource" id="Area_meadow"]
+script = ExtResource("1_cf0f6")
+id = &"meadow"
+polygon = PackedVector2Array(-650, -650, 650, -650, 650, 650, -650, 650)
+ground = 1
+density = 0.45
+scatter_rule = &"meadow_trees"
+
+[sub_resource type="Resource" id="Poi_ford_shrine"]
+script = ExtResource("6_368us")
+id = &"ford_shrine"
+template = &"shrine"
+position = Vector2(190, 40)
+level = 5
+hub = &"ford"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_south_shrine"]
+script = ExtResource("6_368us")
+id = &"south_shrine"
+template = &"shrine"
+position = Vector2(-20, 420)
+level = 5
+hub = &"valley"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_east_shrine"]
+script = ExtResource("6_368us")
+id = &"east_shrine"
+template = &"shrine"
+position = Vector2(520, -330)
+level = 5
+hub = &"heights"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_west_shrine"]
+script = ExtResource("6_368us")
+id = &"west_shrine"
+template = &"shrine"
+position = Vector2(-520, -60)
+level = 5
+hub = &"valley"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_northwest_shrine"]
+script = ExtResource("6_368us")
+id = &"northwest_shrine"
+template = &"shrine"
+position = Vector2(-470, -470)
+level = 5
+hub = &"valley"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_southwest_shrine"]
+script = ExtResource("6_368us")
+id = &"southwest_shrine"
+template = &"shrine"
+position = Vector2(-500, 540)
+level = 5
+hub = &"valley"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_southeast_shrine"]
+script = ExtResource("6_368us")
+id = &"southeast_shrine"
+template = &"shrine"
+position = Vector2(520, 540)
+level = 5
+hub = &"ford"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_east_ford_shrine"]
+script = ExtResource("6_368us")
+id = &"east_ford_shrine"
+template = &"shrine"
+position = Vector2(545, 170)
+level = 5
+hub = &"ford"
+flatten_radius_m = 10.0
+
+[sub_resource type="Resource" id="Poi_north_shrine"]
+script = ExtResource("6_368us")
+id = &"north_shrine"
+template = &"shrine"
+position = Vector2(140, -230)
+level = 5
+hub = &"heights"
+flatten_radius_m = 10.0
+
 [resource]
 script = ExtResource("9_e46s3")
 zone_id = &"test_valley"
@@ -192,8 +329,9 @@ noise_layers = Array[ExtResource("3_os658")]([SubResource("Resource_dmxf8"), Sub
 strokes = Array[ExtResource("10_xldyp")]([SubResource("Resource_d0egb"), SubResource("Resource_6typg")])
 rivers = Array[ExtResource("7_1sklt")]([SubResource("Resource_cuves")])
 roads = Array[ExtResource("8_fbwtv")]([SubResource("Resource_cch7i"), SubResource("Resource_8gs1j"), SubResource("Resource_swte6")])
-areas = Array[ExtResource("1_cf0f6")]([SubResource("Resource_qoo78"), SubResource("Resource_pytdy"), SubResource("Resource_6tn7x")])
-pois = Array[ExtResource("6_368us")]([SubResource("Resource_ogaom"), SubResource("Resource_pygnb"), SubResource("Resource_wqew7"), SubResource("Resource_ydwri"), SubResource("Resource_glfg8"), SubResource("Resource_bvkwh")])
+areas = Array[ExtResource("1_cf0f6")]([SubResource("Area_meadow"), SubResource("Resource_qoo78"), SubResource("Resource_pytdy"), SubResource("Resource_6tn7x")])
+scatter_rules = Array[ExtResource("11_rule")]([SubResource("Rule_mixed"), SubResource("Rule_pine"), SubResource("Rule_boulders"), SubResource("Rule_meadow")])
+pois = Array[ExtResource("6_368us")]([SubResource("Resource_ogaom"), SubResource("Resource_pygnb"), SubResource("Resource_wqew7"), SubResource("Resource_ydwri"), SubResource("Resource_glfg8"), SubResource("Resource_bvkwh"), SubResource("Poi_ford_shrine"), SubResource("Poi_south_shrine"), SubResource("Poi_east_shrine"), SubResource("Poi_west_shrine"), SubResource("Poi_northwest_shrine"), SubResource("Poi_southwest_shrine"), SubResource("Poi_southeast_shrine"), SubResource("Poi_east_ford_shrine"), SubResource("Poi_north_shrine")])
 passes = Array[ExtResource("4_n8pfm")]([SubResource("Resource_ta1sb"), SubResource("Resource_wj47e")])
 places = Array[ExtResource("5_nss77")]([SubResource("Resource_cqwcd"), SubResource("Resource_0mlsm")])
 hub_order = PackedStringArray("valley", "ford", "heights")

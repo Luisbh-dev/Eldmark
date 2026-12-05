@@ -6,8 +6,9 @@ extends RefCounted
 ## Steps, in order: [code]plan[/code] (plan view PNG), [code]terrain[/code] (relief, paint and Terrain3D regions),
 ## [code]water[/code] (river surfaces, visual layer), [code]roads[/code] (road paths), [code]pois[/code] (centers of
 ## points of interest), [code]markers[/code] (arrivals, passes, spawn points and boundary), [code]cams[/code]
-## (review cameras) and [code]validate[/code] ([ZoneLayoutValidator]). Scattering by cells, navigation and the
-## baked maps are MUN-45.
+## (review cameras), [code]scatter[/code] (trees and rocks by cells, [ZoneScatterBuilder]), [code]nav[/code]
+## (navigation in tiles, [ZoneNavBuilder]) and [code]validate[/code] ([ZoneLayoutValidator] and, if the zone has
+## navigation, [ZoneNavValidator]). The baked maps are TEC-67.
 ##
 ## Output ([param out_dir], by default [code]res://build/zones/<id>/generated/[/code], not versioned: the
 ## generated data of a zone stays out of git, docs/world.md 9.3): [code]<id>_gameplay.tscn[/code] (what
@@ -15,9 +16,10 @@ extends RefCounted
 ## [code]<id>_visual.tscn[/code] (what only the client draws: water, sun, environment), the region files
 ## and a report in [code]res://build/zones/<id>/[/code].
 
-const STEPS: Array[StringName] = [&"plan", &"terrain", &"water", &"roads", &"pois", &"markers", &"cams", &"validate"]
-## Steps that belong to a later item (MUN-45) and are reported but not run.
-const LATER_STEPS: Array[StringName] = [&"scatter", &"nav", &"map"]
+const STEPS: Array[StringName] = [&"plan", &"terrain", &"water", &"roads", &"pois", &"markers", &"scatter", &"cams",
+		&"nav", &"validate"]
+## Steps that belong to a later item (TEC-67) and are reported but not run.
+const LATER_STEPS: Array[StringName] = [&"map"]
 const ZONE_ROOT: GDScript = preload("res://scripts/world/zone_root.gd")
 const WORLD_LAYER: int = PlayerCharacter.WORLD_COLLISION_LAYER
 
@@ -33,6 +35,12 @@ var _gameplay: Node3D
 var _visual: Node3D
 var _terrain: Terrain3D
 var _images: Array[Image] = []
+var _scatter: ZoneScatterData
+var _nav_tiles: Array[ZoneNavBuilder.Tile] = []
+## Per scatter rule, the instances placed (filled by the scatter step).
+var scatter_stats: Dictionary = {}
+## Report of validator B (filled by the validate step when the zone has navigation).
+var nav_report: Dictionary = {}
 
 
 func _init(zone_layout: ZoneLayout, output_dir: String = "") -> void:
@@ -48,17 +56,17 @@ func run(tree: SceneTree, steps: Array[StringName] = []) -> bool:
 	var wanted: Array[StringName] = steps if not steps.is_empty() else STEPS
 	for step: StringName in wanted:
 		if LATER_STEPS.has(step):
-			print("[zone] step '%s' belongs to MUN-45 and is not run here" % step)
+			print("[zone] step '%s' belongs to TEC-67 and is not run here" % step)
 		elif not STEPS.has(step):
 			problems.append("unknown step '%s'" % step)
 	ensure_ignored_folder()
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out_dir))
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(report_dir))
-	_timed(&"layout", func() -> void: problems.append_array(ZoneLayoutValidator.check_layout(layout)))
+	await _timed(&"layout", func() -> void: problems.append_array(ZoneLayoutValidator.check_layout(layout)))
 	if not problems.is_empty():
 		_write_report(wanted)
 		return false
-	_timed(&"field", func() -> void:
+	await _timed(&"field", func() -> void:
 		field = ZoneHeightField.new(layout)
 		field.build())
 	var scene_steps: bool = false
@@ -74,30 +82,35 @@ func run(tree: SceneTree, steps: Array[StringName] = []) -> bool:
 			continue
 		match step:
 			&"plan":
-				_timed(step, _step_plan)
+				await _timed(step, _step_plan)
 			&"terrain":
 				scene_steps = true
-				_timed(step, _step_terrain)
+				await _timed(step, _step_terrain)
 			&"water":
 				scene_steps = true
-				_timed(step, func() -> void: _visual.add_child(ZoneWaterBuilder.build(field)))
+				await _timed(step, func() -> void: _visual.add_child(ZoneWaterBuilder.build(field)))
 			&"roads":
 				scene_steps = true
-				_timed(step, _step_roads)
+				await _timed(step, _step_roads)
 			&"pois":
 				scene_steps = true
-				_timed(step, func() -> void: ZoneMarkerBuilder.build_pois(_gameplay, layout, _ground))
+				await _timed(step, func() -> void: ZoneMarkerBuilder.build_pois(_gameplay, layout, _ground))
 			&"markers":
 				scene_steps = true
-				_timed(step, func() -> void: ZoneMarkerBuilder.build_markers(_gameplay, layout, _ground))
+				await _timed(step, func() -> void: ZoneMarkerBuilder.build_markers(_gameplay, layout, _ground))
+			&"scatter":
+				scene_steps = true
+				await _timed(step, _step_scatter)
+			&"nav":
+				await _timed(step, _step_nav)
 			&"cams":
 				scene_steps = true
-				_timed(step, func() -> void: ZoneReviewCameras.add_markers(_gameplay,
+				await _timed(step, func() -> void: ZoneReviewCameras.add_markers(_gameplay,
 						ZoneReviewCameras.collect(layout, field), _ground))
 			&"validate":
-				_timed(step, func() -> void: problems.append_array(ZoneLayoutValidator.check_field(field)))
+				await _timed(step, _step_validate)
 	if scene_steps:
-		_timed(&"save", _save_scenes)
+		await _timed(&"save", _save_scenes)
 	_write_report(wanted)
 	_gameplay.queue_free()
 	_visual.free()
@@ -170,6 +183,70 @@ func _step_roads() -> void:
 		group.add_child(path)
 
 
+## What the last run built (for tools and tests that go on to use it).
+func scatter_data() -> ZoneScatterData:
+	return _scatter
+
+
+func nav_tiles() -> Array[ZoneNavBuilder.Tile]:
+	return _nav_tiles
+
+
+func scatter_path() -> String:
+	return out_dir.path_join("%s_scatter.tres" % layout.zone_id)
+
+
+func nav_dir() -> String:
+	return out_dir.path_join("nav")
+
+
+func _step_scatter() -> void:
+	scatter_stats.clear()
+	_scatter = ZoneScatterBuilder.build(field, scatter_stats)
+	timings["scatter_instances"] = _scatter.instance_count()
+	timings["scatter_colliders"] = _scatter.collider_count()
+	timings["scatter_cells"] = _scatter.cell_count()
+	if _scatter.instance_count() == 0:
+		return
+	var error: Error = ResourceSaver.save(_scatter, scatter_path())
+	if error != OK:
+		problems.append("the scatter data could not be saved (%s)" % error_string(error))
+		return
+	var saved: ZoneScatterData = ResourceLoader.load(scatter_path(), "", ResourceLoader.CACHE_MODE_IGNORE) as ZoneScatterData
+	var colliders := CellColliders.new()
+	colliders.name = "Scatter"
+	colliders.data = saved
+	colliders.collision_layer = WORLD_LAYER
+	_gameplay.add_child(colliders)
+	var visual := CellScatterVisual.new()
+	visual.name = "Scatter"
+	visual.data = saved
+	_visual.add_child(visual)
+
+
+func _step_nav() -> void:
+	if _terrain == null:
+		problems.append("the nav step needs the terrain step in the same run")
+		return
+	_nav_tiles = ZoneNavBuilder.bake(_terrain, field, _scatter, timings)
+	ZoneNavBuilder.save_tiles(_nav_tiles, nav_dir())
+
+
+func _step_validate() -> void:
+	problems.append_array(ZoneLayoutValidator.check_field(field))
+	if _nav_tiles.is_empty():
+		_nav_tiles = ZoneNavBuilder.load_tiles(nav_dir())
+	if _nav_tiles.is_empty():
+		return
+	if _scatter == null and FileAccess.file_exists(scatter_path()):
+		_scatter = ResourceLoader.load(scatter_path(), "", ResourceLoader.CACHE_MODE_IGNORE) as ZoneScatterData
+	var validator := ZoneNavValidator.new(field, _scatter, _nav_tiles, ZoneNavValidator.budget_of(layout.zone_id))
+	problems.append_array(await validator.check(_tree))
+	nav_report = validator.report
+	validator.save_image(report_dir + "/validate_layers.png")
+	validator.release()
+
+
 func _save_scenes() -> void:
 	_own(_gameplay, _gameplay)
 	var scene := PackedScene.new()
@@ -224,7 +301,7 @@ func _own(node: Node, owner: Node) -> void:
 
 func _timed(step: StringName, work: Callable) -> void:
 	var started: int = Time.get_ticks_msec()
-	work.call()
+	await work.call()
 	timings[step] = snappedf((Time.get_ticks_msec() - started) / 1000.0, 0.01)
 	print("[zone] %s: %.2f s" % [step, timings[step]])
 
@@ -246,6 +323,10 @@ func _write_report(steps: Array[StringName]) -> void:
 		"timings_s": merged_timings,
 		"problems": Array(problems) if validated or not problems.is_empty() else previous["problems"],
 	}
+	if not nav_report.is_empty():
+		report["nav"] = nav_report
+	if not scatter_stats.is_empty():
+		report["scatter"] = scatter_stats
 	if field != null:
 		var roads: Dictionary = {}
 		for road: LayoutRoad in layout.roads:

@@ -36,6 +36,7 @@ static func check_layout(layout: ZoneLayout) -> PackedStringArray:
 	_unique(problems, "road", layout.roads.map(func(p: LayoutRoad) -> StringName: return p.id))
 	_unique(problems, "river", layout.rivers.map(func(p: LayoutRiver) -> StringName: return p.id))
 	_unique(problems, "place", layout.places.map(func(p: LayoutPlace) -> StringName: return p.id))
+	_unique(problems, "scatter rule", layout.scatter_rules.map(func(p: LayoutScatterRule) -> StringName: return p.id))
 	_unique(problems, "camera", layout.extra_cameras.map(func(p: LayoutCamera) -> StringName: return p.id))
 	var arrival_ids: Array = layout.passes.filter(func(p: LayoutPass) -> bool: return p.arrival_id != &"") \
 			.map(func(p: LayoutPass) -> StringName: return p.arrival_id)
@@ -68,6 +69,17 @@ static func check_layout(layout: ZoneLayout) -> PackedStringArray:
 	for place: LayoutPlace in layout.places:
 		if place.polygon.size() < 3:
 			problems.append("place %s has fewer than three points" % place.id)
+	for area: LayoutArea in layout.areas:
+		if area.scatter_rule != &"" and layout.get_scatter_rule(area.scatter_rule) == null:
+			problems.append("area %s names the scatter rule %s, which does not exist" % [area.id, area.scatter_rule])
+	for rule: LayoutScatterRule in layout.scatter_rules:
+		if rule.variants.is_empty():
+			problems.append("scatter rule %s has no meshes" % rule.id)
+		if rule.spacing_m < 1.0:
+			problems.append("scatter rule %s has a spacing under 1 m" % rule.id)
+		for variant: String in rule.variants:
+			if not ResourceLoader.exists(ZoneScatterBuilder.MESH_DIR + variant):
+				problems.append("scatter rule %s uses %s, which is not in %s" % [rule.id, variant, ZoneScatterBuilder.MESH_DIR])
 	return problems
 
 
