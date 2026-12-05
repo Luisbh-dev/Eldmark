@@ -38,7 +38,9 @@ func has_pulses() -> bool:
 ## true if it harms whoever carries it (for the icon border and the nameplate order).
 func is_harmful() -> bool:
 	match kind:
-		StatusEffectDefinition.Kind.HEAL_OVER_TIME, StatusEffectDefinition.Kind.DAMAGE_UP, 		StatusEffectDefinition.Kind.FORTIFY, StatusEffectDefinition.Kind.LIFESTEAL, 		StatusEffectDefinition.Kind.UNSTOPPABLE:
+		StatusEffectDefinition.Kind.HEAL_OVER_TIME, StatusEffectDefinition.Kind.DAMAGE_UP, \
+				StatusEffectDefinition.Kind.FORTIFY, StatusEffectDefinition.Kind.LIFESTEAL, \
+				StatusEffectDefinition.Kind.UNSTOPPABLE:
 			return false
 		StatusEffectDefinition.Kind.SLOW:
 			return move_speed_scale < 1.0

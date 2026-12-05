@@ -65,6 +65,24 @@ func test_the_hand_sword_takes_its_grip_from_the_data() -> void:
 	skeleton.queue_free()
 
 
+func test_the_hand_sockets_come_from_the_data() -> void:
+	var definition: WeaponVisualDefinition = WeaponVisualDefinition.for_weapon(&"sword_shield")
+	assert_eq(definition.main_hand_socket, WeaponProps.SWORD_BONE, "the right hand by default")
+	assert_eq(definition.off_hand_socket, WeaponProps.SHIELD_BONE, "the left hand by default")
+	definition.main_hand_socket = &"HandR"
+	definition.off_hand_socket = &"HandL"
+	var skeleton := Skeleton3D.new()
+	skeleton.add_bone("HandR")
+	skeleton.add_bone("HandL")
+	tree.root.add_child(skeleton)
+	WeaponProps.install(skeleton)
+	var sword := skeleton.get_node(NodePath(WeaponProps.SWORD_ATTACHMENT)) as BoneAttachment3D
+	var shield := skeleton.get_node(NodePath(WeaponProps.SHIELD_ATTACHMENT)) as BoneAttachment3D
+	assert_eq(sword.bone_name, "HandR", "the sword hangs from the socket the data names")
+	assert_eq(shield.bone_name, "HandL", "and the shield from the other one")
+	skeleton.queue_free()
+
+
 func test_show_weapon_follows_the_hand_props_of_the_data() -> void:
 	var skeleton := Skeleton3D.new()
 	skeleton.add_bone("RightHand")

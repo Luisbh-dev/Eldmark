@@ -76,6 +76,8 @@ var hit: AttackTicks = null
 ## ID of the self [StatusTicks] on commit (0 = none) and self healing.
 var self_status_id: int = 0
 var self_status_applications: int = 1
+## The further self statuses on commit (CMB-46).
+var self_statuses: Array[StatusApplicationTicks] = []
 var self_heal: int = 0
 var interrupt_on_damage: bool = false
 var wall_half_extents: Vector3 = Vector3.ZERO

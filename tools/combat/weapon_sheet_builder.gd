@@ -181,12 +181,12 @@ const _KIND_NAMES: Array[String] = ["damage over time", "heal over time", "slow"
 const _STACKING_NAMES: Array[String] = ["refresh", "stack", "strongest"]
 
 
-## The status effects of the catalog (CMB-46): kind, duration, stacking and magnitude (a fraction per stack).
+## The status effects of the catalog (CMB-46): kind, duration, stacking and magnitude (a fraction; per stack in a STACK effect).
 static func _statuses_section(tables: CombatTables) -> String:
 	var out: String = "
 ## Status effects
 
-| Effect | Kind | Duration | Stacking | Max stacks | Magnitude per stack |
+| Effect | Kind | Duration | Stacking | Max stacks | Magnitude |
 "
 	out += "|---|---|---|---|---|---|
 "

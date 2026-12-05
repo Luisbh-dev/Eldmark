@@ -52,6 +52,8 @@ var stun_ticks: int = 0
 var on_hit_status_id: int = 0
 ## Applications of it per hit (CMB-46).
 var on_hit_status_applications: int = 1
+## The further statuses it applies on a hit (CMB-46).
+var on_hit_statuses: Array[StatusApplicationTicks] = []
 
 
 ## First tick (relative to the action) of the active hit.

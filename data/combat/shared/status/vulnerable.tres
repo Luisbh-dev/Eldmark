@@ -6,11 +6,11 @@
 script = ExtResource("1_status")
 id = &"vulnerable"
 kind = 7
-duration_s = 6.0
-stacking = 1
-max_stacks = 4
+duration_s = 5.0
+stacking = 2
+max_stacks = 1
 move_speed_scale = 1.0
 pulse_every_s = 1.0
 pulse_amount = 0
 damage_type = 0
-magnitude = 0.05
+magnitude = 0.10

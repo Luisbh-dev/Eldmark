@@ -201,11 +201,12 @@ Measured against computed:")
 				computed, difference * 100.0, verdict])
 		if difference > WEAPONS_TOLERANCE:
 			failures.append("%s: measured %.1f DPS, computed %.1f" % [entry["what"], entry["measured"], computed])
-	var out: String = _out_path if not _out_path.is_empty() 			else ProjectSettings.globalize_path("res://build/combat_weapons.json")
+	var out: String = _out_path if not _out_path.is_empty() \
+			else ProjectSettings.globalize_path("res://build/combat_weapons.json")
 	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
 	var file: FileAccess = FileAccess.open(out, FileAccess.WRITE)
 	if file != null:
-		file.store_string(JSON.stringify({"report": report, "compared": compared, "failures": failures}, "	"))
+		file.store_string(JSON.stringify({"report": report, "compared": compared, "failures": failures}, "\t"))
 		file.close()
 	if failures.is_empty():
 		print("Weapons pass: every weapon inside its band and every measurement matches the data.")

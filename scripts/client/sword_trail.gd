@@ -118,8 +118,10 @@ static func color_for(variant: StringName) -> Color:
 ## With another model (another variant) it is called again and the samples are forgotten.
 func bind(model: Node) -> void:
 	var definition: WeaponVisualDefinition = WeaponVisualDefinition.for_weapon(WeaponVisualDefinition.FALLBACK)
-	var base_name: StringName = definition.trail_base_marker if definition != null 			else SwordModel.TRAIL_BASE_NAME
-	var tip_name: StringName = definition.trail_tip_marker if definition != null 			else SwordModel.TRAIL_TIP_NAME
+	var base_name: StringName = definition.trail_base_marker if definition != null \
+			else SwordModel.TRAIL_BASE_NAME
+	var tip_name: StringName = definition.trail_tip_marker if definition != null \
+			else SwordModel.TRAIL_TIP_NAME
 	_base = model.find_child(String(base_name), true, false) as Node3D
 	_tip = model.find_child(String(tip_name), true, false) as Node3D
 	_samples.clear()

@@ -258,7 +258,7 @@ func test_the_own_row_shows_the_six_cmb_46_effects_with_their_stacks_borders_and
 	var h: HudRig = _make_hud()
 	var row: StatusIcons = h.hud.get_status_row()
 	h.client.fake_estimated_tick = 100
-	var names: Array[StringName] = [&"fortified", &"vulnerable", &"weaken", &"healing_down", &"lifesteal", &"unstoppable"]
+	var names: Array[StringName] = [&"fortified", &"vulnerable", &"weakened", &"wounded", &"lifesteal", &"unstoppable"]
 	var stacks: Array[int] = [1, 3, 2, 1, 3, 1]
 	for index: int in names.size():
 		h.client._deliver_combat_event(_status(OWN_ID, 100, names[index], stacks[index], 460), true)

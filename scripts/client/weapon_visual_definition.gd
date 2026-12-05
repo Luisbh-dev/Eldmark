@@ -20,6 +20,9 @@ const PROP_BOW: StringName = &"bow"
 ## ([constant PROP_SHIELD], [constant PROP_BOW] or [constant PROP_NONE]).
 @export var main_hand_prop: StringName = PROP_NONE
 @export var off_hand_prop: StringName = PROP_NONE
+## Bones the two props hang from (the hand sockets of the skeleton).
+@export var main_hand_socket: StringName = &"RightHand"
+@export var off_hand_socket: StringName = &"LeftHand"
 ## Model variants of the main-hand prop: variant (the base one and one per realm) to GLB path.
 @export var models: Dictionary = {}
 ## Variant shown until a realm is chosen.

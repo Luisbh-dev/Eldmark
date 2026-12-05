@@ -15,7 +15,7 @@ extends Resource
 @export var display_name: String = ""
 ## Maximum health.
 @export_range(1, 65535) var max_health: int = 1000
-## Weapon from the combat catalog ([code]data/combat/npc_*.tres[/code]): its light and heavy attacks, its
+## Weapon from the combat catalog ([code]data/combat/npc/npc_*.tres[/code]): its light and heavy attacks, its
 ## block and its dodge.
 @export var weapon_id: StringName = &"npc_hollow"
 ## true: does not die (health does not drop below 1). Dummies only.

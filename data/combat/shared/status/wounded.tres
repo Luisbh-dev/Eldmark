@@ -4,13 +4,13 @@
 
 [resource]
 script = ExtResource("1_status")
-id = &"healing_down"
+id = &"wounded"
 kind = 9
-duration_s = 8.0
-stacking = 2
+duration_s = 6.0
+stacking = 0
 max_stacks = 1
 move_speed_scale = 1.0
 pulse_every_s = 1.0
 pulse_amount = 0
 damage_type = 0
-magnitude = 0.5
+magnitude = 0.30

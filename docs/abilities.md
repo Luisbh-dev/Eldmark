@@ -522,17 +522,24 @@ removal of a knocked-down player is first a death (§4.5).
 - **Modifiers**: `DamageFormula.compute(..., damage_scale = 1 + Σ DAMAGE_UP of the attacker,
   mitigation_penalty = Σ MITIGATION_DOWN of the victim)`; the block's mitigation drops by that
   fraction (minimum 0).
-- **CMB-46 kinds** (all server-side, nothing predicted; each magnitude is a positive fraction per stack and the sum of
-  each kind has a cap in `StatusSystem`): `FORTIFY` multiplies the damage taken by `1 − Σ` (cap 60 %), `VULNERABLE` by
-  `1 + Σ` (cap 50 %), both on every hit and damage pulse, before block, armor and resistance; `WEAKEN` multiplies the
-  damage dealt by `1 − Σ` (cap 60 %, together with `DAMAGE_UP`); `HEALING_DOWN` multiplies every healing received
-  (potions, pulses, lifesteal) by `1 − Σ` (cap 100 %); `LIFESTEAL` heals the attacker for `Σ` of the damage that
+- **CMB-46 kinds** (all server-side, nothing predicted; each magnitude is a positive fraction and, in a STACK effect, per stack;
+  the sum of each kind has a provisional cap in `StatusSystem`): `FORTIFY` multiplies the damage taken by `1 − Σ` (cap 60 %),
+  `VULNERABLE` by `1 + Σ` (cap 50 %), both on every hit and damage pulse, before block, armor and resistance; `WEAKEN`
+  multiplies the damage dealt by `1 − Σ` (cap 60 %, together with `DAMAGE_UP`); `HEALING_DOWN` multiplies every healing
+  received (potions, pulses, lifesteal) by `1 − Σ` (cap 100 %); `LIFESTEAL` heals the attacker for `Σ` of the damage that
   landed on a hit (cap 50 %, at least 1, a HEAL event whose source is the effect); `UNSTOPPABLE` refuses stagger and
-  knockback (a stun still lands) without spending the control chain. `AttackDefinition.on_hit_status_applications`,
-  `AbilityDefinition.target_status_applications` and `self_status_applications` (1-10) apply the effect several times
-  per hit: a `STACK` effect adds that many stacks in one STATUS event. `StatusSystem.cleanse` removes the harmful,
-  movement-only or beneficial effects (optionally the N that last longest) with STATUS 2 and empties the movement slots.
-  The six are registered by `CombatRules.statuses` so they exist in the catalog before any ability grants them.
+  knockback (a stun, a parry and a guard break still apply) without spending the control chain. The six common statuses
+  (`fortified`, `vulnerable`, `weakened`, `wounded`, `lifesteal`, `unstoppable`) have the figures, durations and stacking of
+  [weapons.md](weapons.md) §3.7. Several statuses per hit: `AttackDefinition.on_hit_statuses`,
+  `AbilityDefinition.target_statuses` and `self_statuses` are lists of `StatusApplication` (status, optional magnitude and
+  duration, stacks 1-10), applied after the single `on_hit_status`, `target_status` and `self_status`, whose
+  `*_applications` count (1-10) still adds that many stacks to a STACK effect. Each effect keeps its own magnitude
+  (`ActiveEffect.magnitude`): when the same status is applied again, STRONGEST keeps the higher magnitude and the later end,
+  REFRESH takes the new application and STACK adds stacks and keeps the higher magnitude.
+  `StatusSystem.cleanse` removes the harmful, movement-only or beneficial effects (optionally the N that last longest) with
+  STATUS 2 and empties the movement slots. The six are registered by `CombatRules.statuses` so they exist in the catalog
+  before any ability grants them. The prediction hash changes with them (ids are alphabetical), so client and server are
+  rebuilt together.
 - **Cleanup**: on death, on being knocked down and on respawn, all are erased, with no stray STATUS
   (DEATH, DOWNED and RESPAWN erase them on the client). No effects are applied to a knocked-down player.
 

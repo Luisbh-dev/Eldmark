@@ -6,7 +6,7 @@
 script = ExtResource("1_status")
 id = &"unstoppable"
 kind = 11
-duration_s = 3.0
+duration_s = 4.0
 stacking = 0
 max_stacks = 1
 move_speed_scale = 1.0

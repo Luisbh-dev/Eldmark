@@ -6,8 +6,8 @@
 script = ExtResource("1_status")
 id = &"fortified"
 kind = 6
-duration_s = 4.0
-stacking = 0
+duration_s = 6.0
+stacking = 2
 max_stacks = 1
 move_speed_scale = 1.0
 pulse_every_s = 1.0

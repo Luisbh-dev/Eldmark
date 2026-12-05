@@ -532,7 +532,7 @@ Shared by talents, specialization ranks and attribute thresholds.
 - **Caps checked by the validator:** unconditional STAT ≤ 5 %; conditional ≤ 12 %; TRIGGER ≤ 20 %, ≤ 6 s and ICD ≥ 6 s; capstone ≤
   25 % with ICD ≥ 20 s; AREA_TARGETS ≤ +1.
 - **Effects used:** `fortified` (reduces damage taken, the MITIGATION_UP of the first proposal), `vulnerable` (MITIGATION_DOWN),
-  `weaken`, `healing_down`, `lifesteal` and `unstoppable` (immune to stagger and knockback). All server-only, like `DAMAGE_UP`
+  `weakened`, `wounded`, `lifesteal` and `unstoppable` (immune to stagger and knockback). All server-only, like `DAMAGE_UP`
   ([abilities.md](abilities.md) §2.1); defined by CMB-46.
 - No permanent auras (see §10): passives are unconditional or have a trigger with an internal cooldown ≥ 6 s. Only ultimates create areas,
   with a target cap.

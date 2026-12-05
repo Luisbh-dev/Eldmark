@@ -325,10 +325,13 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		_add_if_set(projectile_defs, ability_def.projectile)
 		_add_if_set(status_defs, ability_def.target_status)
 		_add_if_set(status_defs, ability_def.self_status)
+		_add_applications(status_defs, ability_def.target_statuses)
+		_add_applications(status_defs, ability_def.self_statuses)
 	for attack_res: Resource in attack_defs:
 		var attack_def: AttackDefinition = attack_res as AttackDefinition
 		_add_if_set(projectile_defs, attack_def.projectile)
 		_add_if_set(status_defs, attack_def.on_hit_status)
+		_add_applications(status_defs, attack_def.on_hit_statuses)
 
 	# IDs: 1..n in alphabetical order in each space; a repeated id is an error and the duplicate is
 	# discarded.
@@ -408,7 +411,8 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 
 	if tables_out.bands != null:
 		for weapon_ticks: WeaponTicks in tables_out.weapons:
-			if weapon_ticks.balance_band != &"" 					and tables_out.bands.band(weapon_ticks.balance_band) == null:
+			if weapon_ticks.balance_band != &"" \
+					and tables_out.bands.band(weapon_ticks.balance_band) == null:
 				errors.append("arma %s: la banda %s no existe en WeaponBalanceBands" % [
 					weapon_ticks.name, weapon_ticks.balance_band,
 				])
@@ -442,7 +446,8 @@ static func _validate_rules(rules_value: CombatRules, errors: PackedStringArray)
 		errors.append("health_max debe ser positivo")
 	if rules_value.structure_slash_multiplier < 0.0 or rules_value.structure_pierce_multiplier < 0.0 \
 			or rules_value.structure_blunt_multiplier < 0.0 \
-			or rules_value.structure_elemental_multiplier < 0.0 			or rules_value.structure_frost_multiplier < 0.0 or rules_value.structure_radiant_multiplier < 0.0:
+			or rules_value.structure_elemental_multiplier < 0.0 \
+					or rules_value.structure_frost_multiplier < 0.0 or rules_value.structure_radiant_multiplier < 0.0:
 		errors.append("los multiplicadores contra estructuras no pueden ser negativos")
 	if rules_value.armor_reference < 0 or rules_value.armor_reference_elemental < 0:
 		errors.append("la armadura de referencia no puede ser negativa")
@@ -486,6 +491,33 @@ static func _validate_rules(rules_value: CombatRules, errors: PackedStringArray)
 static func _add_unique(list: Array[Resource], item: Resource) -> void:
 	if not list.has(item):
 		list.append(item)
+
+
+# The conversion of a list of [StatusApplication] (a null one or one with no status is an error).
+static func _application_ticks(applications: Array[StatusApplication], status_by_def: Dictionary[Resource, int],
+		label: String, errors: PackedStringArray) -> Array[StatusApplicationTicks]:
+	var converted: Array[StatusApplicationTicks] = []
+	for application: StatusApplication in applications:
+		if application == null or application.status == null:
+			errors.append("%s: una aplicación de efecto no tiene efecto" % label)
+			continue
+		if application.magnitude < 0.0 or application.magnitude > 1.0 or application.duration_s < 0.0 \
+				or application.stacks < 1 or application.stacks > 10:
+			errors.append("%s: aplicación de %s fuera de rango (magnitud 0-1, duración >= 0, 1-10 acumulaciones)"
+					% [label, application.status.id])
+		var ticks := StatusApplicationTicks.new()
+		ticks.status_id = _id_of(status_by_def, application.status)
+		ticks.magnitude = application.magnitude
+		ticks.duration_ticks = seconds_to_ticks(application.duration_s)
+		ticks.stacks = clampi(application.stacks, 1, 10)
+		converted.append(ticks)
+	return converted
+
+
+static func _add_applications(list: Array[Resource], applications: Array[StatusApplication]) -> void:
+	for application: StatusApplication in applications:
+		if application != null:
+			_add_if_set(list, application.status)
 
 
 static func _add_if_set(list: Array[Resource], item: Resource) -> void:
@@ -587,6 +619,7 @@ static func _convert_attack(definition: AttackDefinition, id: int,
 	ticks.stun_ticks = seconds_to_ticks(definition.stun_s)
 	ticks.on_hit_status_id = _id_of(status_by_def, definition.on_hit_status)
 	ticks.on_hit_status_applications = definition.on_hit_status_applications
+	ticks.on_hit_statuses = _application_ticks(definition.on_hit_statuses, status_by_def, label, errors)
 
 	if definition.windup_s < 0.0 or definition.active_s < 0.0 or definition.recovery_s < 0.0:
 		errors.append("%s: las duraciones no pueden ser negativas" % label)
@@ -814,6 +847,7 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	ticks.projectile_speed_mps = definition.projectile_speed_mps
 	ticks.self_status_id = _id_of(status_by_def, definition.self_status)
 	ticks.self_status_applications = definition.self_status_applications
+	ticks.self_statuses = _application_ticks(definition.self_statuses, status_by_def, label, errors)
 	ticks.self_heal = definition.self_heal
 	ticks.interrupt_on_damage = definition.interrupt_on_damage
 	ticks.wall_half_extents = definition.wall_half_extents
@@ -849,6 +883,7 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	hit.knockback_speed = definition.knockback_speed
 	hit.on_hit_status_id = _id_of(status_by_def, definition.target_status)
 	hit.on_hit_status_applications = definition.target_status_applications
+	hit.on_hit_statuses = _application_ticks(definition.target_statuses, status_by_def, label, errors)
 	ticks.hit = hit
 
 	# Validation (docs/abilities.md, section 2.2).
@@ -857,7 +892,8 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 		errors.append("%s: las duraciones no pueden ser negativas" % label)
 	if ticks.active_ticks < 1:
 		errors.append("%s: el activo debe durar al menos un tick (el del compromiso)" % label)
-	if definition.target_status_applications < 1 or definition.target_status_applications > 10 			or definition.self_status_applications < 1 or definition.self_status_applications > 10:
+	if definition.target_status_applications < 1 or definition.target_status_applications > 10 \
+			or definition.self_status_applications < 1 or definition.self_status_applications > 10:
 		errors.append("%s: las aplicaciones de efecto deben estar entre 1 y 10" % label)
 	if ticks.channel and ticks.recovery_ticks != 0:
 		errors.append("%s: una canalización no lleva recuperación" % label)
@@ -949,7 +985,8 @@ static func _convert_status(definition: StatusEffectDefinition, id: int,
 		errors.append("%s: pulse_amount negativo" % label)
 	if _is_fraction_kind(definition.kind) and (definition.magnitude <= 0.0 or definition.magnitude > 1.0):
 		errors.append("%s: magnitude debe estar en (0, 1]" % label)
-	if (definition.kind == StatusEffectDefinition.Kind.UNSTOPPABLE or _is_fraction_kind(definition.kind)) 			and definition.pulse_amount != 0:
+	if (definition.kind == StatusEffectDefinition.Kind.UNSTOPPABLE or _is_fraction_kind(definition.kind)) \
+			and definition.pulse_amount != 0:
 		errors.append("%s: este tipo de efecto no lleva pulsos" % label)
 	if ticks.has_pulses():
 		if ticks.pulse_ticks < 1:
@@ -964,7 +1001,9 @@ static func _convert_status(definition: StatusEffectDefinition, id: int,
 
 # The CMB-46 kinds whose magnitude is a positive fraction per stack.
 static func _is_fraction_kind(kind: int) -> bool:
-	return kind == StatusEffectDefinition.Kind.FORTIFY or kind == StatusEffectDefinition.Kind.VULNERABLE 			or kind == StatusEffectDefinition.Kind.WEAKEN or kind == StatusEffectDefinition.Kind.HEALING_DOWN 			or kind == StatusEffectDefinition.Kind.LIFESTEAL
+	return kind == StatusEffectDefinition.Kind.FORTIFY or kind == StatusEffectDefinition.Kind.VULNERABLE \
+			or kind == StatusEffectDefinition.Kind.WEAKEN or kind == StatusEffectDefinition.Kind.HEALING_DOWN \
+			or kind == StatusEffectDefinition.Kind.LIFESTEAL
 
 
 static func _convert_projectile(definition: ProjectileDefinition, id: int,
@@ -1058,7 +1097,8 @@ static func _convert_weapon_v2(definition: WeaponDefinition, ticks: WeaponTicks,
 		else:
 			ticks.ability_pool_ids.append(ability_by_def[ability_def])
 	ticks.default_picks = definition.default_picks
-	if not definition.default_picks.is_empty() 			and definition.default_picks.size() != _MAX_ABILITIES:
+	if not definition.default_picks.is_empty() \
+			and definition.default_picks.size() != _MAX_ABILITIES:
 		errors.append("%s: default_picks debe tener %d índices o ninguno" % [label, _MAX_ABILITIES])
 	for pick: int in definition.default_picks:
 		if pick < 0 or pick >= definition.ability_pool.size():
@@ -1116,7 +1156,8 @@ static func _compute_hash(tables_in: CombatTables) -> int:
 		]
 		# Catalog v2 predicted fields (CMB-43) enter only on the weapons that use them, so the
 		# fingerprint of a weapon that sets none stays what it was.
-		if weapon_ticks.uses_mana or not weapon_ticks.ability_pool_ids.is_empty() 				or not weapon_ticks.default_picks.is_empty():
+		if weapon_ticks.uses_mana or not weapon_ticks.ability_pool_ids.is_empty() \
+				or not weapon_ticks.default_picks.is_empty():
 			weapon_entry.append([
 				weapon_ticks.uses_mana, weapon_ticks.ability_pool_ids, weapon_ticks.default_picks,
 			])

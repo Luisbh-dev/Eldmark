@@ -70,3 +70,5 @@ extends Resource
 @export var on_hit_status: StatusEffectDefinition
 ## How many times [member on_hit_status] is applied per hit (1-10; each application adds a stack to a STACK effect).
 @export_range(1, 10) var on_hit_status_applications: int = 1
+## Further statuses applied on the same hit, each with its own magnitude, duration and stacks (server only).
+@export var on_hit_statuses: Array[StatusApplication] = []

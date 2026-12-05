@@ -6,15 +6,15 @@ extends RefCounted
 
 ## English title of each effect, a [code]msgid[/code] with the context [constant TITLE_CONTEXT].
 const TITLES: Dictionary = {  # l10n ctx=status_title
-	&"fortified": "Fortified", &"vulnerable": "Vulnerable", &"weaken": "Weakened",
-	&"healing_down": "Grievous wounds", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
+	&"fortified": "Fortified", &"vulnerable": "Vulnerable", &"weakened": "Weakened",
+	&"wounded": "Grievous wounds", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
 }
 ## English tooltip of each effect, with the context [constant DESCRIPTION_CONTEXT].
 const DESCRIPTIONS: Dictionary = {  # l10n ctx=status_description
 	&"fortified": "You take less damage.",
 	&"vulnerable": "You take more damage. Each stack adds to it.",
-	&"weaken": "You deal less damage. Each stack adds to it.",
-	&"healing_down": "You receive less healing.",
+	&"weakened": "You deal less damage. Each stack adds to it.",
+	&"wounded": "You receive less healing.",
 	&"lifesteal": "Your hits heal you for part of the damage they deal.",
 	&"unstoppable": "Staggers and knockbacks do not move you.",
 }

@@ -594,7 +594,7 @@ func _apply_parry(hit: CombatResolver.Hit, s: int) -> void:
 	var attacker: Combatant = hit.attacker
 	var victim: Combatant = hit.victim
 	stats[&"parried"] += 1
-	if attacker.is_alive() and not status.is_unstoppable(attacker) and attacker.try_control(s):
+	if attacker.is_alive() and attacker.try_control(s):
 		var character: PlayerCharacter = attacker.get_character()
 		ActionMachine.impose_stagger(character.combat, s, s + timing.parry_stagger, Vector2.ZERO)
 		commit_state(character)
@@ -687,6 +687,8 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 	# The hit's effect on the target, only on an impact.
 	if hit.outcome == CombatResolver.Outcome.IMPACT and attack.on_hit_status_id != 0:
 		status.apply(victim, attack.on_hit_status_id, attacker.get_id(), s, 0, attack.on_hit_status_applications)
+	if hit.outcome == CombatResolver.Outcome.IMPACT and not attack.on_hit_statuses.is_empty():
+		status.apply_all(victim, attack.on_hit_statuses, attacker.get_id(), s)
 
 
 # Hit on a knocked-down player (docs/abilities.md, section 4.5): the formula damage (with the charge and the extra damage,
@@ -813,6 +815,8 @@ func _process_commits(s: int, list: Array[Combatant], space: PhysicsDirectSpaceS
 			_fire(combatant, ability.hit.id, s, space)
 		if ability.self_status_id != 0:
 			status.apply(combatant, ability.self_status_id, combatant.get_id(), s, 0, ability.self_status_applications)
+		if not ability.self_statuses.is_empty():
+			status.apply_all(combatant, ability.self_statuses, combatant.get_id(), s)
 		if ability.self_heal > 0:
 			if status.heal(combatant, combatant.get_id(), ability.self_heal,
 					CombatSource.make(CombatSource.Kind.ABILITY, ability.id), s) > 0:

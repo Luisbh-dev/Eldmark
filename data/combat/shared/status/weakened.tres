@@ -4,13 +4,13 @@
 
 [resource]
 script = ExtResource("1_status")
-id = &"weaken"
+id = &"weakened"
 kind = 8
-duration_s = 6.0
-stacking = 1
-max_stacks = 3
+duration_s = 5.0
+stacking = 2
+max_stacks = 1
 move_speed_scale = 1.0
 pulse_every_s = 1.0
 pulse_amount = 0
 damage_type = 0
-magnitude = 0.1
+magnitude = 0.15

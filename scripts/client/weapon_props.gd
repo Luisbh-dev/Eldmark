@@ -34,7 +34,7 @@ const SWORD_MODEL_NODE: StringName = &"Sword"
 const SWORD_MODEL_INSTANCE: StringName = &"SwordModel"
 const SWORD_TRAIL_NODE: StringName = &"SwordTrail"
 const SHIELD_MESH: StringName = &"ShieldPlaceholder"
-## Hand bones.
+## Hand bones (the defaults of the sockets in [WeaponVisualDefinition]).
 const SWORD_BONE: StringName = &"RightHand"
 const SHIELD_BONE: StringName = &"LeftHand"
 ## Sword: total length of the blade with the grip (m), width and thickness, and how far the
@@ -116,10 +116,11 @@ static func install(skeleton: Skeleton3D) -> Array[BoneAttachment3D]:
 			as BoneAttachment3D
 	if existing_sword != null:
 		return result
-	if skeleton.find_bone(SWORD_BONE) >= 0:
-		result[0] = _attach(skeleton, SWORD_ATTACHMENT, SWORD_BONE, _make_sword_node())
-	if skeleton.find_bone(SHIELD_BONE) >= 0:
-		result[1] = _attach(skeleton, SHIELD_ATTACHMENT, SHIELD_BONE, _make_shield())
+	var definition: WeaponVisualDefinition = _sword_definition()
+	if skeleton.find_bone(definition.main_hand_socket) >= 0:
+		result[0] = _attach(skeleton, SWORD_ATTACHMENT, definition.main_hand_socket, _make_sword_node())
+	if skeleton.find_bone(definition.off_hand_socket) >= 0:
+		result[1] = _attach(skeleton, SHIELD_ATTACHMENT, definition.off_hand_socket, _make_shield())
 	return result
 
 
