@@ -332,7 +332,7 @@ func TestLoadRulesRejectsBrokenFiles(t *testing.T) {
 		"pila 0":               mutate(func(m map[string]any) { obj(m, "items", 1)["max_stack"] = 0 }),
 		"arma apilable":        mutate(func(m map[string]any) { obj(m, "items", 0)["max_stack"] = 2 }),
 		"durabilidad apilable": mutate(func(m map[string]any) { obj(m, "items", 1)["has_durability"] = true }),
-		"nivel 41":             mutate(func(m map[string]any) { obj(m, "items", 1)["required_level"] = 41 }),
+		"nivel 61":             mutate(func(m map[string]any) { obj(m, "items", 1)["required_level"] = 61 }),
 		"nivel 0":              mutate(func(m map[string]any) { obj(m, "items", 1)["required_level"] = 0 }),
 		"plantilla repetida":   mutate(func(m map[string]any) { obj(m, "starter_templates", 1)["id"] = "marksman" }),
 		"plantilla sin armas":  mutate(func(m map[string]any) { obj(m, "starter_templates", 1)["weapons"] = []any{} }),

@@ -69,18 +69,18 @@ func TestMigrateCommands(t *testing.T) {
 	}
 	code, stdout, stderr := runWith(t, env, "migrate", "up")
 	if code != exitOK || !strings.Contains(stdout, "Aplicada 0001_accounts") || !strings.Contains(stdout, "Aplicada 0006_privacy") ||
-		!strings.Contains(stdout, "Aplicada 0010_progress") {
+		!strings.Contains(stdout, "Aplicada 0010_progress") || !strings.Contains(stdout, "Aplicada 0011_level_cap_60") {
 		t.Fatalf("up: %d\n%s%s", code, stdout, stderr)
 	}
 	if code, stdout, _ = runWith(t, env, "migrate", "up"); code != exitOK || !strings.Contains(stdout, "No hay migraciones pendientes") {
 		t.Fatalf("second up: %d %s", code, stdout)
 	}
 	code, stdout, _ = runWith(t, env, "migrate", "status")
-	if code != exitOK || strings.Count(stdout, "aplicada") != 7 || !strings.Contains(stdout, "UTC") {
+	if code != exitOK || strings.Count(stdout, "aplicada") != 8 || !strings.Contains(stdout, "UTC") {
 		t.Fatalf("status up to date: %d\n%s", code, stdout)
 	}
 	if code, stdout, _ = runWith(t, env, "migrate", "down", "2"); code != exitOK ||
-		!strings.Contains(stdout, "Deshecha 0010_progress\nDeshecha 0006_privacy") {
+		!strings.Contains(stdout, "Deshecha 0011_level_cap_60\nDeshecha 0010_progress") {
 		t.Fatalf("down 2: %d %s", code, stdout)
 	}
 	for _, e := range []string{"staging", "production"} {
