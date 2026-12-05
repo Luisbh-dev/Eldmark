@@ -8,8 +8,8 @@ extends RefCounted
 var d: Variant
 
 ## Where the client stands for each object and where it looks (yaw in degrees: 180 looks along +z, towards the fort).
-const BOARD_SPOT: Vector2 = Vector2(-12.0, -133.2)
-const CHEST_SPOT: Vector2 = Vector2(10.0, -134.4)
+const BOARD_SPOT: Vector2 = Vector2(-11.6, -133.2)
+const CHEST_SPOT: Vector2 = Vector2(10.6, -134.2)
 
 
 func run(drv: Variant) -> void:
@@ -35,7 +35,7 @@ func _board() -> void:
 
 
 func _chest() -> void:
-	await d.tp(CHEST_SPOT.x, CHEST_SPOT.y, 180.0, 14.0, NAN, 1.5)
+	await d.tp(CHEST_SPOT.x, CHEST_SPOT.y, 180.0, -22.0, NAN, 1.5)
 	await d.wait(0.8)
 	await d.shot("interaccion/prompt_cofre.png", "the Press E prompt in front of the supply chest",
 			"online_driver + sc_interaccion: at 2 m from the chest, looking at it")

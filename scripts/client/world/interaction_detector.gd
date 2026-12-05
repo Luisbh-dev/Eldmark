@@ -32,6 +32,7 @@ var _channel_total: float = 0.0
 var _channel_elapsed: float = 0.0
 var _requests_sent: int = 0
 var _last_code: int = -1
+var _was_down: bool = false
 
 
 ## Links the detector to the session: the zone [param world] (for the objects), the player's [param character] and
@@ -88,8 +89,11 @@ func _process(delta: float) -> void:
 	if _channel_key != 0:
 		_channel_elapsed += delta
 		_prompt.set_channel_progress(_channel_elapsed / maxf(_channel_total, 0.001))
-	if _target != null and not blocked and _channel_key == 0 and Input.is_action_just_pressed(&"interact"):
+	# The edge is tracked here rather than asked of the engine, which only reports a press seen in the same frame.
+	var down: bool = Input.is_action_pressed(&"interact")
+	if down and not _was_down and _target != null and not blocked and _channel_key == 0:
 		press()
+	_was_down = down
 
 
 ## Picks the object for a player whose chest is at [param chest] looking along [param dir] and updates the prompt. With
