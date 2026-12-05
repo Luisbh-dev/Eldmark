@@ -448,7 +448,8 @@ func _spawn(slot: Slot, tick: int) -> Member:
 	var yaw: float = _yaw_of(transform)
 	var route: PackedVector3Array = NetZones.get_patrol_route(_world_node, spawner.patrol_route)
 	var member: Member = _create_member(definition, wanted["realm"], transform.origin, yaw,
-			slot.fortress_id, spawner.alert_group, route, (slot.index + 1) * 7919 + slot.spawn_count * 104729)
+			slot.fortress_id, spawner.alert_group, route, (slot.index + 1) * 7919 + slot.spawn_count * 104729,
+			spawner.level, spawner.get_tag_hash())
 	if member == null:
 		return null
 	slot.spawn_count += 1
@@ -460,9 +461,11 @@ func _spawn(slot: Slot, tick: int) -> Member:
 
 # Creates the NPC of [param definition] and registers it. null if the server cannot (no ids, stopped).
 func _create_member(definition: NpcDefinition, realm: int, position: Vector3, yaw: float,
-		fortress_id: StringName, group: StringName, route: PackedVector3Array, rng_seed: int) -> Member:
+		fortress_id: StringName, group: StringName, route: PackedVector3Array, rng_seed: int, level: int = 0,
+		tag: int = 0) -> Member:
 	var brain := HfsmBrain.new(rng_seed)
-	var net_id: int = _server.add_npc(brain, definition.display_name, realm, position, yaw, false, definition)
+	var net_id: int = _server.add_npc(brain, definition.display_name, realm, position, yaw, false, definition, level,
+			NpcRole.Role.HOSTILE, tag)
 	if net_id <= 0:
 		return null
 	var entity: NetEntity = _server.get_registry().get_entity(net_id)

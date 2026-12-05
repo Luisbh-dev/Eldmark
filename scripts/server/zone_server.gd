@@ -993,8 +993,8 @@ func teleport(net_id: int, position: Vector3) -> void:
 ## [param definition] (an [NpcDefinition]) the NPC takes from it its health, its weapon, whether it ignores safe
 ## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN). [param level] is the camp level (0 = the bottom of its range).
 func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector3, yaw: float,
-		immortal: bool = false, definition: NpcDefinition = null, level: int = 0) -> int:
-	return _zone_bodies.add_npc(brain, display_name, realm, position, yaw, immortal, definition, level)
+		immortal: bool = false, definition: NpcDefinition = null, level: int = 0, role: int = 0, tag: int = 0) -> int:
+	return _zone_bodies.add_npc(brain, display_name, realm, position, yaw, immortal, definition, level, role, tag)
 
 
 ## Removes NPC [param net_id] (DESPAWN to whoever saw it). Returns false if it is not an NPC.
@@ -1007,6 +1007,11 @@ func remove_npc(net_id: int) -> bool:
 ## one below. Returns its net_id, or -1 if there is no room ([constant MAX_DUMMIES]) or it cannot be created.
 func spawn_dummy(position: Vector3, yaw: float, mode: int = NpcBrain.Mode.STILL) -> int:
 	return _zone_bodies.spawn_dummy(position, yaw, mode)
+
+
+## Standing hostile NPCs for captures (see [method ZoneBodies.spawn_demo_camp]); returns how many it created.
+func spawn_demo_camp(spec: String, center: Vector3, yaw: float) -> int:
+	return _zone_bodies.spawn_demo_camp(spec, center, yaw)
 
 
 ## Places a still dummy at each marker of the zone's [code]dummy_points[/code] group (one in

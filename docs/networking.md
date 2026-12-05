@@ -933,7 +933,10 @@ Payload according to `kind`:
   invalid appearance is replaced by the client with the race's default one.
 - **NPC** (2): the same as a player without the level or the appearance (v7: unchanged) and, after the name, `u16
   npc_def_id` (v3): the id from the NPC catalog (`NpcCatalog`, alphabetical ids 1..n; 0 = no definition) so that
-  the client picks the model, tabard and boss bar. Size: 10 + 111 + 1 + n + 2 B (v6).
+  the client picks the model, tabard and boss bar. Size: 10 + 111 + 1 + n + 2 B (v6). MUN-50 adds 7 B after the id (`u8
+  level`, 0 = none as in the normalized zones, `u8 rank` 0-7, `u8 role` ([NpcRole]; 0 hostile) and `u32 tag`, the stable
+  identity hash, 0 = none): 10 + 111 + 1 + n + 9 B, the same tail size as a player's; `decode` rejects a level above the cap, a
+  rank above 7 or an unknown role. `PROTOCOL_VERSION` rises once for all the lane work (L4a).
 - **STRUCTURE** (4, v3): `u8 def_len` (1–32), the definition id in printable ASCII (for
   example `vado_gris_fort`), `u8 field_count` (1–32) and the full fields, each one `u8 field_id,
   u8 value_type` and the value, as in OBJECT_STATE (without repeating type, net_id or tick). It carries no

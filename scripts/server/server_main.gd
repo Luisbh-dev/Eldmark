@@ -212,6 +212,9 @@ func _ready() -> void:
 		var dummies: int = _zone_server.spawn_zone_dummies()
 		if dummies > 0:
 			print("[Eldmark] Maniquíes de entrenamiento colocados: %d" % dummies)
+	if not config.demo_camp.is_empty():
+		var camp: int = _zone_server.spawn_demo_camp(config.demo_camp, config.demo_camp_at, config.demo_camp_yaw)
+		print("[Eldmark] Campamento de demostración: %d PNJ" % camp)
 	if config.console:
 		if _zone_server.start_console():
 			print("[Eldmark] Consola de la entrada estándar activada (escribe help)")

@@ -123,6 +123,11 @@ var no_dummies: bool = false
 ## Does not create the NPCs of the zone's spawners (the Hollow, the Ford Captain, the garrison and the Gate Guardians;
 ## [NpcSpawnerSystem]).
 var no_npcs: bool = false
+## [code]--demo-camp=wolf:3,boar:9[/code]: standing NPCs at a given level for captures (see [method ZoneBodies.spawn_demo_camp]).
+var demo_camp: String = ""
+## [code]--demo-camp-at=x,z,yaw_degrees[/code]: where that camp stands.
+var demo_camp_at: Vector3 = Vector3(-44.0, 0.0, -30.0)
+var demo_camp_yaw: float = 0.0
 ## URL of the platform's internal API ([code]--platform[/code]); empty = no platform.
 var platform_url: String = ""
 ## World and channel of the zone ([code]--world[/code], [code]--channel[/code]): the scope of its token.
@@ -216,6 +221,11 @@ static func from_args(args: PackedStringArray) -> ServerConfig:
 	config.console = args.has("--console")
 	config.no_dummies = args.has("--no-dummies")
 	config.no_npcs = args.has("--no-npcs")
+	config.demo_camp = _string_option(args, "--demo-camp=")
+	var demo_at: PackedStringArray = _string_option(args, "--demo-camp-at=").split(",", false)
+	if demo_at.size() == 3:
+		config.demo_camp_at = Vector3(demo_at[0].to_float(), 0.0, demo_at[1].to_float())
+		config.demo_camp_yaw = deg_to_rad(demo_at[2].to_float())
 	config.report_path = _string_option(args, "--report=")
 	config.state_log_path = _string_option(args, "--state-log=")
 	config.stop_file_path = _string_option(args, "--stop-file=")

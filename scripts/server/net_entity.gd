@@ -64,6 +64,11 @@ var action: int = 0
 ## NPC: id of its definition in the NPC catalog, which travels in its ENTITY_SPAWN so the client
 ## picks the model, tabard and boss bar (0 = no definition).
 var npc_def_id: int = 0
+## NPC (MUN-50): level (0 = none), rank, role and stable tag; they travel in its ENTITY_SPAWN.
+var npc_level: int = 0
+var npc_rank: int = 1
+var npc_role: int = 0
+var npc_tag: int = 0
 ## STRUCTURE: id of its definition (ASCII, that of [member FortressDefinition.id]) and the live state of the
 ## fortress, which the [code]FortressController[/code] keeps up to date. Its ENTITY_SPAWN carries the full
 ## state at the time of addition.
@@ -149,6 +154,10 @@ func encode_spawn(tick: int, for_owner: bool, receiver_realm: int = NetProtocol.
 	spawn.is_staff = is_staff
 	spawn.display_name = display_name
 	spawn.npc_def_id = npc_def_id
+	spawn.npc_level = npc_level
+	spawn.npc_rank = npc_rank
+	spawn.npc_role = npc_role
+	spawn.npc_tag = npc_tag
 	if kind == NetProtocol.EntityKind.PLAYER:
 		spawn.appearance = appearance
 		spawn.level = level if for_owner or (receiver_realm == realm and realm != NetProtocol.Realm.NONE) else 0

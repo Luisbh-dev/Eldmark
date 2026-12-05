@@ -615,8 +615,8 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		# The shield wall spends what the rules say, not the weapon's.
 		stamina_per_damage = rules.ability_block_stamina_per_damage if hit.wide_block or weapon == null \
 				else weapon.block_stamina_per_damage
-	var scale: float = hit.projectile.damage_scale if hit.projectile != null \
-			else status.damage_scale(attacker)
+	var scale: float = (hit.projectile.damage_scale if hit.projectile != null \
+			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim)
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage,
 			_charge_of(hit), attack.charge_min_ticks, attack.charge_max_ticks,
 			attack.charge_damage_scale, hit.critical, blocked, mitigation, stamina_per_damage,
@@ -679,6 +679,20 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		status.apply(victim, attack.on_hit_status_id, attacker.get_id(), s)
 
 
+## Multiplier of an NPC's blows (MUN-50, docs/npcs.md D5): the output scale of its level and rank
+## ([member Combatant.npc_output_scale]) times the level difference modifier ([method NpcStats.diff_mod]: 4 % per level
+## beyond two, up to 40 %, negative when the victim is the higher level). 1.0 if the attacker is not a scaling NPC; with
+## a victim that has no level (a fake player) there is no difference modifier.
+static func npc_damage_scale(attacker: Combatant, victim: Combatant) -> float:
+	if attacker == null or attacker.npc_level <= 0:
+		return 1.0
+	var scale: float = attacker.npc_output_scale
+	var victim_level: int = victim.entity.level if victim != null and victim.entity != null else 0
+	if victim_level > 0:
+		scale *= 1.0 + NpcStats.diff_mod(attacker.npc_level - victim_level)
+	return scale
+
+
 # Hit on a knocked-down player (docs/abilities.md, section 4.5): the formula damage (with the charge and the extra damage,
 # no block possible) takes away its downed health; no controls, effects or interruptions. At 0, it dies: the
 # killer is whoever finished it off with damage.
@@ -687,8 +701,8 @@ func _apply_downed_impact(hit: CombatResolver.Hit, s: int) -> void:
 	var victim: Combatant = hit.victim
 	var attack: AttackTicks = hit.attack
 	var rules: CombatRules = CombatCatalog.rules()
-	var scale: float = hit.projectile.damage_scale if hit.projectile != null \
-			else status.damage_scale(attacker)
+	var scale: float = (hit.projectile.damage_scale if hit.projectile != null \
+			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim)
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage, _charge_of(hit),
 			attack.charge_min_ticks, attack.charge_max_ticks, attack.charge_damage_scale, hit.critical, false,
 			0.0, 0.0, 0, 0, rules.crit_multiplier, scale, 0.0)
@@ -826,7 +840,7 @@ func _apply_pulse(target: Combatant, author_id: int, effect: StatusTicks, amount
 	var author: Combatant = _combatants.get(author_id) if author_id > 0 else null
 	var rules: CombatRules = CombatCatalog.rules()
 	var result: DamageFormula.Result = DamageFormula.compute(amount, 0, 0, 0, 1.0, false, false, 0.0,
-			0.0, 0, 0, rules.crit_multiplier, status.damage_scale(author), 0.0)
+			0.0, 0, 0, rules.crit_multiplier, status.damage_scale(author) * npc_damage_scale(author, target), 0.0)
 	var applied: int = target.take_damage(result.damage, s)
 	var source: int = CombatSource.make(CombatSource.Kind.STATUS, effect.id)
 	var attacker_id: int = author.get_id() if author != null else 0
