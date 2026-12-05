@@ -27,6 +27,13 @@ const PVP_MODES: Dictionary[StringName, int] = {
 	&"test_world": PvpMode.RVR,
 }
 
+## Normalized zones (docs/advancement.md I22): effective level 60 and attributes rescaled to 143, so the
+## balance measured in docs/combat.md section 12 is what is played. A zone not listed here is not.
+const NORMALIZED: Dictionary[StringName, bool] = {
+	&"vado_gris": true,
+	&"test_world": true,
+}
+
 ## Default capacity of each zone's server (players, fake ones too), if [code]--max-players[/code]
 ## is not passed: in Vado Gris, the war zone, the per-battle player limit measured with the phase 4
 ## kit (docs/networking.md, section 14; docs/abilities.md, section 11). A zone not listed here uses the
@@ -84,6 +91,11 @@ const PATROL_ROUTE_META: StringName = &"route"
 ## true if [param zone_id] is a registered zone.
 static func has_zone(zone_id: StringName) -> bool:
 	return SCENES.has(zone_id)
+
+
+## true if [param zone_id] is a normalized zone (see [constant NORMALIZED]).
+static func is_normalized(zone_id: StringName) -> bool:
+	return NORMALIZED.get(zone_id, false)
 
 
 ## Scene path of [param zone_id], or an empty string if the zone does not exist.
