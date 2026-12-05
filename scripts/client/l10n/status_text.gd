@@ -7,7 +7,7 @@ extends RefCounted
 ## English title of each effect, a [code]msgid[/code] with the context [constant TITLE_CONTEXT].
 const TITLES: Dictionary = {  # l10n ctx=status_title
 	&"fortified": "Fortified", &"vulnerable": "Vulnerable", &"weaken": "Weakened",
-	&"healing_down": "Wounds that will not close", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
+	&"healing_down": "Grievous wounds", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
 }
 ## English tooltip of each effect, with the context [constant DESCRIPTION_CONTEXT].
 const DESCRIPTIONS: Dictionary = {  # l10n ctx=status_description

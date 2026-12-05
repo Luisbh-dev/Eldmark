@@ -251,6 +251,11 @@ msgstr ""
 
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_title"
+msgid "Grievous wounds"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
 msgid "Lifesteal"
 msgstr ""
 
@@ -267,11 +272,6 @@ msgstr ""
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_title"
 msgid "Weakened"
-msgstr ""
-
-#: scripts/client/l10n/status_text.gd
-msgctxt "status_title"
-msgid "Wounds that will not close"
 msgstr ""
 
 #: scripts/client/map/world_map.gd

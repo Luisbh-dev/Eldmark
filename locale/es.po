@@ -254,6 +254,11 @@ msgstr "Fortalecido"
 
 #: scripts/client/l10n/status_text.gd
 msgctxt "status_title"
+msgid "Grievous wounds"
+msgstr "Heridas graves"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
 msgid "Lifesteal"
 msgstr "Robo de vida"
 
@@ -271,11 +276,6 @@ msgstr "Vulnerable"
 msgctxt "status_title"
 msgid "Weakened"
 msgstr "Debilitado"
-
-#: scripts/client/l10n/status_text.gd
-msgctxt "status_title"
-msgid "Wounds that will not close"
-msgstr "Heridas que no cierran"
 
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"

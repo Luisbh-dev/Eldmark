@@ -89,11 +89,11 @@ func test_a_valid_address_has_no_error() -> void:
 func test_the_new_status_effects_read_in_both_languages() -> void:
 	var english: Dictionary[StringName, String] = {
 		&"fortified": "Fortified", &"vulnerable": "Vulnerable", &"weaken": "Weakened",
-		&"healing_down": "Wounds that will not close", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
+		&"healing_down": "Grievous wounds", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
 	}
 	var spanish: Dictionary[StringName, String] = {
 		&"fortified": "Fortalecido", &"vulnerable": "Vulnerable", &"weaken": "Debilitado",
-		&"healing_down": "Heridas que no cierran", &"lifesteal": "Robo de vida", &"unstoppable": "Imparable",
+		&"healing_down": "Heridas graves", &"lifesteal": "Robo de vida", &"unstoppable": "Imparable",
 	}
 	for status_name: StringName in english:
 		assert_eq(StatusText.title(status_name), english[status_name], "%s in English" % status_name)

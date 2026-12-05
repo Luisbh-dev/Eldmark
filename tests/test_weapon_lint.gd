@@ -124,6 +124,9 @@ func test_the_weapon_sheet_lists_the_shipped_weapons() -> void:
 	assert_true(sheet.contains("shield"), "its band")
 	assert_true(sheet.contains("Light combo"), "the DPS table")
 	assert_eq(sheet, WeaponSheet.build(), "the sheet is deterministic")
+	assert_true(sheet.contains("## Status effects"), "the status effects table")
+	assert_true(sheet.contains("| vulnerable | vulnerable | 6.0 s | stack | 4 | 5 % |"), "a CMB-46 row")
+	assert_true(sheet.contains("| unstoppable | unstoppable | 3.0 s | refresh | 1 | - |"), "an effect with no magnitude")
 
 
 # --- Validator V1-V12 (CMB-44) --------------------------------------------------------------

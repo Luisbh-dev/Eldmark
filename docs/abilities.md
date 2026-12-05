@@ -121,7 +121,8 @@ class_name AbilityDefinition extends Resource
 @export var wall_forward_m: float = 0.7
 
 class_name StatusEffectDefinition extends Resource
-enum Kind { DAMAGE_OVER_TIME, HEAL_OVER_TIME, SLOW, ROOT, DAMAGE_UP, MITIGATION_DOWN }
+enum Kind { DAMAGE_OVER_TIME, HEAL_OVER_TIME, SLOW, ROOT, DAMAGE_UP, MITIGATION_DOWN,
+	FORTIFY, VULNERABLE, WEAKEN, HEALING_DOWN, LIFESTEAL, UNSTOPPABLE }   # the last six: CMB-46, server only
 enum Stacking { REFRESH, STACK, STRONGEST }
 @export var id: StringName; @export var kind: int; @export var duration_s: float
 @export var stacking: int = Stacking.REFRESH; @export var max_stacks: int = 1
@@ -129,7 +130,7 @@ enum Stacking { REFRESH, STACK, STRONGEST }
 @export var pulse_every_s: float = 1.0      # S: the duration, an exact multiple in ticks
 @export var pulse_amount: int = 0           # S: per stack
 @export var damage_type: int = 0            # S
-@export var magnitude: float = 0.0          # S: DAMAGE_UP +fraction; MITIGATION_DOWN −fraction
+@export var magnitude: float = 0.0          # S: DAMAGE_UP +fraction; MITIGATION_DOWN −fraction; the CMB-46 kinds, a positive fraction per stack
 
 class_name ProjectileDefinition extends Resource     # whole P: ballistics of the predicted arrow
 @export var id: StringName; @export var gravity: float = 6.0   # m/s² downward
@@ -521,6 +522,17 @@ removal of a knocked-down player is first a death (§4.5).
 - **Modifiers**: `DamageFormula.compute(..., damage_scale = 1 + Σ DAMAGE_UP of the attacker,
   mitigation_penalty = Σ MITIGATION_DOWN of the victim)`; the block's mitigation drops by that
   fraction (minimum 0).
+- **CMB-46 kinds** (all server-side, nothing predicted; each magnitude is a positive fraction per stack and the sum of
+  each kind has a cap in `StatusSystem`): `FORTIFY` multiplies the damage taken by `1 − Σ` (cap 60 %), `VULNERABLE` by
+  `1 + Σ` (cap 50 %), both on every hit and damage pulse, before block, armor and resistance; `WEAKEN` multiplies the
+  damage dealt by `1 − Σ` (cap 60 %, together with `DAMAGE_UP`); `HEALING_DOWN` multiplies every healing received
+  (potions, pulses, lifesteal) by `1 − Σ` (cap 100 %); `LIFESTEAL` heals the attacker for `Σ` of the damage that
+  landed on a hit (cap 50 %, at least 1, a HEAL event whose source is the effect); `UNSTOPPABLE` refuses stagger and
+  knockback (a stun still lands) without spending the control chain. `AttackDefinition.on_hit_status_applications`,
+  `AbilityDefinition.target_status_applications` and `self_status_applications` (1-10) apply the effect several times
+  per hit: a `STACK` effect adds that many stacks in one STATUS event. `StatusSystem.cleanse` removes the harmful,
+  movement-only or beneficial effects (optionally the N that last longest) with STATUS 2 and empties the movement slots.
+  The six are registered by `CombatRules.statuses` so they exist in the catalog before any ability grants them.
 - **Cleanup**: on death, on being knocked down and on respawn, all are erased, with no stray STATUS
   (DEATH, DOWNED and RESPAWN erase them on the client). No effects are applied to a knocked-down player.
 

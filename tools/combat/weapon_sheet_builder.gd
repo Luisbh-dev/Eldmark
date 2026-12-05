@@ -30,6 +30,7 @@ static func build() -> String:
 		out += _weapon_section(weapon)
 	if tables.bands != null:
 		out += _bands_section(tables.bands)
+	out += _statuses_section(tables)
 	return out
 
 
@@ -173,6 +174,30 @@ static func _attack_row(attack: AttackTicks) -> String:
 		attack.name, attack.total_ticks, attack.windup_ticks, attack.active_ticks,
 		attack.recovery_ticks, attack.base_damage, attack.stamina_cost,
 	]
+
+
+const _KIND_NAMES: Array[String] = ["damage over time", "heal over time", "slow", "root", "damage up",
+		"mitigation down", "fortify", "vulnerable", "weaken", "healing down", "lifesteal", "unstoppable"]
+const _STACKING_NAMES: Array[String] = ["refresh", "stack", "strongest"]
+
+
+## The status effects of the catalog (CMB-46): kind, duration, stacking and magnitude (a fraction per stack).
+static func _statuses_section(tables: CombatTables) -> String:
+	var out: String = "
+## Status effects
+
+| Effect | Kind | Duration | Stacking | Max stacks | Magnitude per stack |
+"
+	out += "|---|---|---|---|---|---|
+"
+	for status: StatusTicks in tables.statuses:
+		var magnitude: String = "-" if status.magnitude == 0.0 else "%.0f %%" % (absf(status.magnitude) * 100.0)
+		out += "| %s | %s | %.1f s | %s | %d | %s |
+" % [
+			status.name, _KIND_NAMES[status.kind], float(status.duration_ticks) / float(CombatCatalog.TICK_RATE),
+			_STACKING_NAMES[status.stacking], status.max_stacks, magnitude,
+		]
+	return out
 
 
 static func _bands_section(bands: WeaponBalanceBands) -> String:
