@@ -54,7 +54,7 @@ import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí
 # Share (%) of the client's inputs the server may substitute during the video before it is marked as not valid.
 SUBSTITUTED_LIMIT_PCT = 5.0
 
-AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura", "placas")
+AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura", "placas", "bestiario")
 # What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
 TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
@@ -66,6 +66,7 @@ STEPS = {
     "video": ("video",),
     "captura": ("capturas", "video"),
     "placas": ("placas",),
+    "bestiario": ("bestiario",),
 }
 DRIVER = "res://tools/quality/online_driver.gd"
 SCENARIO = "res://tools/quality/%s"
@@ -575,9 +576,16 @@ def area_placas(ctx):
             driver(ctx, "sc_placas_pnj.gd", "placas", realm="vardheim", name="Testigo", timeout=300)
 
 
+def area_bestiario(ctx):
+    """ART-77: the bestiary gallery, every T1 variant with its body, plate and name in both languages (sc_bestiario.gd)."""
+    if ctx.want("bestiario"):
+        driver(ctx, "sc_bestiario.gd", "bestiario", realm=None, name=None, connect=False,
+               extra=["--scene=res://scenes/tests/bestiary_gallery.tscn"], timeout=300)
+
+
 AREA_FUNCS = {
     "animacion": area_animacion, "mapa": area_mapa, "interfaz": area_interfaz, "mundo": area_mundo,
-    "combate": area_combate, "video": area_video, "captura": area_captura, "placas": area_placas,
+    "combate": area_combate, "video": area_video, "captura": area_captura, "placas": area_placas, "bestiario": area_bestiario,
 }
 
 
