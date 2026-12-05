@@ -352,6 +352,7 @@ func test_leaving_while_verifying_releases_the_late_claim() -> void:
 	_platform.script_next(PlatformEvent.KIND_CLAIM, 200, FakeZonePlatform.DEFAULT, 1.0)
 	var client: RawTicketClient = _connect(_hello(42, _ticket(42)))
 	await _run_until(func() -> bool: return _server_peer_in(ServerPeer.State.VERIFYING) != null)
+	client.transport.set_client_starts_disconnect(true)
 	client.transport.close()
 	var gone: bool = await _run_until(func() -> bool: return _server.get_peer_ids().is_empty())
 	assert_true(gone, "the server removes the peer that was verifying")
@@ -374,6 +375,7 @@ func test_leaving_while_loading_releases_without_saving() -> void:
 	if not assert_true(loading, "WELCOME and LOADING"):
 		return
 	var lease_id: String = _platform.claimed(42).lease_id
+	client.transport.set_client_starts_disconnect(true)
 	client.transport.close()
 	var released: bool = await _run_until(func() -> bool:
 		return not _platform.sent(ZonePlatform.KIND_RELEASE).is_empty())

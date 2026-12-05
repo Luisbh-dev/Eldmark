@@ -532,6 +532,7 @@ func test_handshake_and_one_packet_per_channel() -> void:
 				"on the wire there is at least what the application sent: %s" % [counters])
 
 	# The client says goodbye: the server notices and stops sending to it.
+	client.transport.set_client_starts_disconnect(true)
 	client.transport.close()
 	var left: bool = await _run_until(pair, func() -> bool:
 		return not server.disconnected.is_empty(), 120)
