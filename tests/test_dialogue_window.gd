@@ -41,25 +41,25 @@ func _press(keycode: Key) -> void:
 
 
 func test_it_draws_the_line_and_only_the_offered_options() -> void:
-	# "welcome_back": four options, the third (level 10) hidden.
+	# "welcome_back": five options, the fourth (level 10) hidden.
 	var index: int = _definition.index_of(&"welcome_back")
-	_window.on_shown(5, _definition.get_key(), index, 0b1011, 0)
+	_window.on_shown(5, _definition.get_key(), index, 0b10111, 0)
 	assert_true(_window.is_open())
 	assert_eq(_window.window_title, "Quartermaster Eira")
 	assert_true(_window.get_line_label().text.begins_with("Back again, "), _window.get_line_label().text)
 	var buttons: Array[Button] = _window.get_option_buttons()
-	assert_eq(buttons.size(), 3)
+	assert_eq(buttons.size(), 4)
 	assert_eq(buttons[0].text, "1.  Tell me about the ford.")
-	assert_eq(buttons[2].text, "3.  Nothing, quartermaster.", "numbers follow what is on screen")
+	assert_eq(buttons[3].text, "4.  Nothing, quartermaster.", "numbers follow what is on screen")
 
 
 func test_a_number_key_answers_the_option_on_that_row_and_a_click_too() -> void:
 	var index: int = _definition.index_of(&"welcome_back")
-	_window.on_shown(5, _definition.get_key(), index, 0b1011, 0)
-	_press(KEY_3)
-	assert_eq(_chosen, [[5, 3]] as Array[Array], "the third row is option 3 of the node")
+	_window.on_shown(5, _definition.get_key(), index, 0b10111, 0)
 	_press(KEY_4)
-	assert_eq(_chosen.size(), 1, "there is no fourth row")
+	assert_eq(_chosen, [[5, 4]] as Array[Array], "the fourth row is option 4 of the node")
+	_press(KEY_5)
+	assert_eq(_chosen.size(), 1, "there is no fifth row")
 	_window.get_option_buttons()[0].pressed.emit()
 	assert_eq(_chosen[1], [5, 0])
 

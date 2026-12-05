@@ -12,6 +12,10 @@ static func speaker(tag: StringName) -> String:
 	match tag:
 		&"vado_gris_vardheim_quartermaster":
 			return L10n.t("Quartermaster Eira", &"npc")
+		&"vado_gris_vardheim_merchant":
+			return L10n.t("Merchant Torvald", &"npc")
+		&"vado_gris_vardheim_armorer":
+			return L10n.t("Armorer Sigrun", &"npc")
 		&"test_sergeant":
 			return L10n.t("Sergeant", &"npc")
 	return String(tag)

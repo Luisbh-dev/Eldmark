@@ -44,6 +44,7 @@
 [ext_resource type="Material" path="res://assets/materials/realms/eldrun/palisade_log.tres" id="42_8lsso"]
 [ext_resource type="Script" path="res://scripts/world/npc_spawner.gd" id="43_4t2dv"]
 [ext_resource type="Script" path="res://scripts/world/interactable_node.gd" id="interactable_node"]
+[ext_resource type="Script" path="res://scripts/world/service_npc_marker.gd" id="service_npc_marker"]
 
 [sub_resource type="Gradient" id="Gradient_1uq3c"]
 offsets = PackedFloat32Array(0.2, 1)
@@ -4028,13 +4029,37 @@ content_item = &"potion_stamina"
 content_count = 2
 
 [node name="IntendenteVardheim" type="Node3D" parent="Interactables"]
-transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -5, 6.2, -130)
-script = ExtResource("interactable_node")
+transform = Transform3D(1.0000, 0, -0.0000, 0, 1, 0, 0.0000, 0, 1.0000, -5, 6.2, -130)
+script = ExtResource("service_npc_marker")
 object_id = &"vado_gris_vardheim_quartermaster"
-type = 0
 focus_height = 1.4
 dialogue_id = &"vado_gris_vardheim_quartermaster"
 realm = &"vardheim"
+npc_tag = &"vado_gris_vardheim_quartermaster"
+npc_name = "Eira"
+role = 1
+
+[node name="MercaderVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(0.9394, 0, -0.3429, 0, 1, 0, 0.3429, 0, 0.9394, -1.5, 6.2, -131.5)
+script = ExtResource("service_npc_marker")
+object_id = &"vado_gris_vardheim_merchant"
+focus_height = 1.4
+dialogue_id = &"vado_gris_vardheim_merchant"
+realm = &"vardheim"
+npc_tag = &"vado_gris_vardheim_merchant"
+npc_name = "Torvald"
+role = 2
+
+[node name="ArmeroVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(0.9394, 0, 0.3429, 0, 1, 0, -0.3429, 0, 0.9394, -8.5, 6.2, -131.5)
+script = ExtResource("service_npc_marker")
+object_id = &"vado_gris_vardheim_armorer"
+focus_height = 1.4
+dialogue_id = &"vado_gris_vardheim_armorer"
+realm = &"vardheim"
+npc_tag = &"vado_gris_vardheim_armorer"
+npc_name = "Sigrun"
+role = 3
 
 [node name="TablonSolmarch" type="Node3D" parent="Interactables"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 6.2, 131)

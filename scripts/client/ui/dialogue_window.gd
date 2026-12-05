@@ -110,7 +110,7 @@ func on_shown(session: int, key: int, node: int, mask: int, npc_index: int) -> v
 	var npc: Interactable = _registry.by_index(npc_index) if _registry != null else null
 	var node_speaker: StringName = definition.nodes[node].speaker_tag
 	_speaker = node_speaker if node_speaker != &"" else definition.speaker_tag
-	if npc != null and _speaker == &"":
+	if npc != null and (_speaker == &"" or _speaker == DialogueDefinition.SPEAKER_NPC):
 		_speaker = npc.id
 	_fill()
 	open()

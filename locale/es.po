@@ -13,6 +13,79 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. A banker cannot open the vault yet. Provisional line until the bank service exists.
+#: data/dialogues/service_provisional_bank.tres
+msgctxt "dialogue"
+msgid "The strongroom is locked and the clerk has not come. Come back later."
+msgstr "La cámara acorazada está cerrada y el escribiente no ha venido. Vuelve más tarde."
+
+#: data/dialogues/service_provisional_bank.tres
+#: data/dialogues/service_provisional_repair.tres
+#: data/dialogues/service_provisional_specialization.tres
+#: data/dialogues/service_provisional_travel.tres
+#: data/dialogues/service_provisional_vendor.tres
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Understood."
+msgstr "Entendido."
+
+#. An armorer cannot repair equipment yet. Provisional line until the repair service exists.
+#: data/dialogues/service_provisional_repair.tres
+msgctxt "dialogue"
+msgid "The forge is cold and I cannot take your gear yet. Come back later."
+msgstr "La fragua está fría y todavía no puedo aceptar tu equipo. Vuelve más tarde."
+
+#. The Master of the Orders cannot offer a specialization yet. Provisional line until the specialization service exists. The Orders is the name of the martial orders; keep the capital letter.
+#: data/dialogues/service_provisional_specialization.tres
+msgctxt "dialogue"
+msgid "The Orders are not taking recruits yet. Come back when the time is right."
+msgstr "Las Órdenes todavía no admiten reclutas. Vuelve cuando llegue el momento."
+
+#. A caravan master cannot offer travel yet. Provisional line until travel exists.
+#: data/dialogues/service_provisional_travel.tres
+msgctxt "dialogue"
+msgid "The caravan is not ready to leave yet. Come back later."
+msgstr "La caravana todavía no está lista para partir. Vuelve más tarde."
+
+#. A merchant or quartermaster cannot open the shop yet. Provisional line until the vendor service exists; plain and apologetic.
+#: data/dialogues/service_provisional_vendor.tres
+msgctxt "dialogue"
+msgid "The wagons with my stock have not arrived yet. Come back when the road is clear."
+msgstr "Los carros con mi mercancía aún no han llegado. Vuelve cuando el camino esté despejado."
+
+#. Sigrun is the armorer of the Frost Wall camp. Gruff, proud of her work. Address the player without gender.
+#: data/dialogues/vado_gris_vardheim_armorer.tres
+msgctxt "dialogue"
+msgid "Dented plate, notched blades, cracked straps. Bring me the damage and I will mend it, or sell you something sturdier."
+msgstr "Placas abolladas, hojas melladas, correas rotas. Tráeme lo estropeado y lo arreglaré, o te venderé algo más resistente."
+
+#: data/dialogues/vado_gris_vardheim_armorer.tres
+#: data/dialogues/vado_gris_vardheim_merchant.tres
+msgctxt "dialogue_option"
+msgid "Another time."
+msgstr "En otro momento."
+
+#: data/dialogues/vado_gris_vardheim_armorer.tres
+msgctxt "dialogue_option"
+msgid "Repair my gear."
+msgstr "Repara mi equipo."
+
+#: data/dialogues/vado_gris_vardheim_armorer.tres
+msgctxt "dialogue_option"
+msgid "Show me your armor and weapons."
+msgstr "Enséñame tus armaduras y armas."
+
+#. Torvald is the provisions merchant of the Frost Wall camp. A cheerful trader, always selling. Address the player without gender.
+#: data/dialogues/vado_gris_vardheim_merchant.tres
+msgctxt "dialogue"
+msgid "Bread, salt and bandages, friend. Whatever the camp needs, I can find it for a fair price."
+msgstr "Pan, sal y vendas. Lo que necesite el campamento, lo consigo a buen precio."
+
+#: data/dialogues/vado_gris_vardheim_merchant.tres
+msgctxt "dialogue_option"
+msgid "Show me your wares."
+msgstr "Enséñame tu mercancía."
+
 #. The quartermaster speaks to someone she has already met. {player} is the character's name; do not use a gendered form.
 #: data/dialogues/vado_gris_vardheim_quartermaster.tres
 msgctxt "dialogue"
@@ -65,6 +138,11 @@ msgstr "Nada, intendente."
 
 #: data/dialogues/vado_gris_vardheim_quartermaster.tres
 msgctxt "dialogue_option"
+msgid "Show me the camp stores."
+msgstr "Enséñame las provisiones del campamento."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
 msgid "Tell me about the ford."
 msgstr "Háblame del vado."
 
@@ -72,11 +150,6 @@ msgstr "Háblame del vado."
 msgctxt "dialogue_option"
 msgid "Thank you."
 msgstr "Gracias."
-
-#: data/dialogues/vado_gris_vardheim_quartermaster.tres
-msgctxt "dialogue_option"
-msgid "Understood."
-msgstr "Entendido."
 
 #: data/dialogues/vado_gris_vardheim_quartermaster.tres
 msgctxt "dialogue_option"
@@ -1062,6 +1135,16 @@ msgstr "No puedes usar Atascado en combate."
 msgctxt "dialogue_hint"
 msgid "Press 1-6 or click to answer. Esc to leave."
 msgstr "Pulsa 1-6 o haz clic para responder. Esc para salir."
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Armorer Sigrun"
+msgstr "Armera Sigrun"
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Merchant Torvald"
+msgstr "Mercader Torvald"
 
 #: scripts/client/world/dialogue_texts.gd
 msgctxt "npc"

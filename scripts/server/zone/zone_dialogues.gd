@@ -73,6 +73,20 @@ func session_of(net_id: int) -> int:
 	return _sessions[net_id].id if _sessions.has(net_id) else 0
 
 
+## The NPC [param net_id] is talking to, or null.
+func npc_of(net_id: int) -> Interactable:
+	return _sessions[net_id].npc if _sessions.has(net_id) else null
+
+
+## The distance in metres on the ground between [param entity] and the NPC it talks to, or INF if it talks to nobody.
+func distance_to_npc(entity: NetEntity) -> float:
+	var session: Session = _sessions.get(entity.net_id)
+	if session == null:
+		return INF
+	var feet: Vector3 = entity.get_position()
+	return Vector2(feet.x - session.npc.position.x, feet.z - session.npc.position.z).length()
+
+
 ## The node index [param net_id] is on, or -1.
 func node_of(net_id: int) -> int:
 	return _sessions[net_id].node if _sessions.has(net_id) else -1
@@ -98,7 +112,12 @@ func set_flag(net_id: int, flag: StringName) -> void:
 ## Starts the dialogue of [param npc] with [param entity] and shows its entry node. false if the NPC has no dialogue or none of
 ## its entries applies (nothing is shown). A player already talking has the old session closed first.
 func open(entity: NetEntity, npc: Interactable) -> bool:
-	var definition: DialogueDefinition = DialogueCatalog.by_id(npc.dialogue_id)
+	return open_definition(entity, npc, DialogueCatalog.by_id(npc.dialogue_id))
+
+
+## Like [method open] but with [param definition] instead of the NPC's own dialogue: a service that has no window of its own
+## yet shows a provisional dialogue of the same NPC this way ([ZoneServices]).
+func open_definition(entity: NetEntity, npc: Interactable, definition: DialogueDefinition) -> bool:
 	if definition == null:
 		return false
 	var context: DialogueContext = context_of(entity)
@@ -180,6 +199,8 @@ func choose_option(entity: NetEntity, session_id: int, option_index: int) -> boo
 			return false
 	executed_count += 1
 	chosen.emit(entity.net_id, session.definition.id, node.node_id, option_index)
+	if _sessions.get(entity.net_id) != session:
+		return true  # A service took the conversation over with a window of its own.
 	var ends: bool = option.next_node == &""
 	for action: DialogueAction in option.actions:
 		ends = ends or action.kind == DialogueAction.Kind.END

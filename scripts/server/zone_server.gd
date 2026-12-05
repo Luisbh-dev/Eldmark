@@ -388,6 +388,7 @@ var _zone_events: ZoneEvents
 var _zone_bodies: ZoneBodies
 var _zone_interactions: ZoneInteractions
 var _zone_dialogues: ZoneDialogues
+var _zone_services: ZoneServices
 
 
 ## Player record for the report: what is known about them while present and on leaving.
@@ -529,6 +530,7 @@ func _init() -> void:
 	_zone_bodies = ZoneBodies.new(self)
 	_zone_interactions = ZoneInteractions.new(self)
 	_zone_dialogues = ZoneDialogues.new(self)
+	_zone_services = ZoneServices.new(self)
 
 
 func _ready() -> void:

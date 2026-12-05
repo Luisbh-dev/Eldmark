@@ -8,6 +8,9 @@ extends Resource
 ## [br][br]
 ## Data only: nothing from [code]scripts/client/[/code] or [code]scripts/server/[/code].
 
+## Speaker tag that means "whoever opened this dialogue": the provisional windows of a service use it, since any NPC may open them.
+const SPEAKER_NPC: StringName = &"@npc"
+
 @export var id: StringName = &""
 ## The NPC that speaks by default ([code]npc_tag[/code]).
 @export var speaker_tag: StringName = &""

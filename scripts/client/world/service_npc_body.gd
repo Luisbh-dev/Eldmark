@@ -30,7 +30,27 @@ static func attach(marker: Node3D, realm_id: StringName) -> HumanoidVisual:
 	var realm_code: int = _code_of(realm_id)
 	AppearanceApplier.apply_bytes(visual, PackedByteArray(), realm_code)
 	visual.set_unarmed()
+	_add_nameplate(marker, DialogueTexts.speaker(StringName(marker.get(&"object_id"))))
 	return visual
+
+
+# A floating name above the NPC's head, always facing the camera (a stand-in for the nameplates of UI-73).
+static func _add_nameplate(marker: Node3D, text: String) -> void:
+	if text.is_empty():
+		return
+	var plate := Label3D.new()
+	plate.name = "Nameplate"
+	plate.text = text
+	plate.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	plate.no_depth_test = true
+	plate.fixed_size = false
+	plate.pixel_size = 0.0035
+	plate.font_size = 48
+	plate.outline_size = 14
+	plate.modulate = Color(0.95, 0.85, 0.5)
+	plate.outline_modulate = Color(0.05, 0.04, 0.03, 0.9)
+	plate.position = Vector3(0.0, 2.35, 0.0)
+	marker.add_child(plate)
 
 
 # The wire code of a realm id (Vardheim when it is unknown).

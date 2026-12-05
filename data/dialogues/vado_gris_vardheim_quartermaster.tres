@@ -6,6 +6,16 @@
 [ext_resource type="Script" path="res://scripts/shared/dialogue/dialogue_condition.gd" id="4_cond"]
 [ext_resource type="Script" path="res://scripts/shared/dialogue/dialogue_action.gd" id="5_act"]
 
+[sub_resource type="Resource" id="act_21"]
+script = ExtResource("5_act")
+kind = 2
+ref = &"quartermaster_vardheim"
+
+[sub_resource type="Resource" id="opt_22"]
+script = ExtResource("3_opt")
+text = "Show me the camp stores."
+actions = Array[ExtResource("5_act")]([SubResource("act_21")])
+
 [sub_resource type="Resource" id="cond_1"]
 script = ExtResource("4_cond")
 kind = 5
@@ -72,7 +82,7 @@ script = ExtResource("2_node")
 node_id = &"welcome_back"
 text = "Back again, {player}. The wall does not hold itself. What do you need?"
 translator_note = "The quartermaster speaks to someone she has already met. {player} is the character's name; do not use a gendered form."
-options = Array[ExtResource("3_opt")]([SubResource("opt_7"), SubResource("opt_8"), SubResource("opt_10"), SubResource("opt_11")])
+options = Array[ExtResource("3_opt")]([SubResource("opt_7"), SubResource("opt_8"), SubResource("opt_22"), SubResource("opt_10"), SubResource("opt_11")])
 
 [sub_resource type="Resource" id="opt_13"]
 script = ExtResource("3_opt")
