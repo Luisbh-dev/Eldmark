@@ -9,7 +9,14 @@ const REQUIRED_BONES: Array[String] = [
 	"root", "hips", "spine", "chest", "neck", "head", "jaw", "tail1", "tail3",
 	"upper_f_l", "lower_f_r", "foot_f_l", "upper_b_r", "lower_b_l", "foot_b_r",
 ]
-const MAX_TRIANGLES: int = 3000
+const MAX_TRIANGLES: int = 2500
+## Toe of each foot at rest in the skeleton's space (glTF axes: +Y up, +Z forward), the tip of the foot bone.
+const TOES: Dictionary = {
+	"foot_f_l": Vector3(0.17, 0.02, 0.52), "foot_f_r": Vector3(-0.17, 0.02, 0.52),
+	"foot_b_l": Vector3(0.18, 0.02, -0.36), "foot_b_r": Vector3(-0.18, 0.02, -0.36),
+}
+## A planted foot may move this much (m) relative to the ground at the design speed.
+const MAX_SLIDE: float = 0.03
 ## Authored length of the looping clips: frames / 30 s (the first pose is not repeated by an extra key).
 const LOOP_LENGTHS: Dictionary = {&"Idle": 2.0, &"Walk": 1.2, &"Trot": 0.8, &"Run": 20.0 / 30.0}
 ## Hit shape declared by docs/npcs.md 8.1 for the quadruped (capsule along the body: radius, total length,
@@ -153,6 +160,82 @@ func test_mesh_is_light() -> void:
 		var skeleton: Skeleton3D = _wolf.skeleton()
 		for i: int in skin.get_bind_count():
 			assert_true(skeleton.find_bone(skin.get_bind_name(i)) >= 0, "bind %s is a bone" % skin.get_bind_name(i))
+
+
+## Where the toe of `foot` is now, in the skeleton's space.
+func _toe(skeleton: Skeleton3D, foot: String) -> Vector3:
+	var bone: int = skeleton.find_bone(foot)
+	var local_toe: Vector3 = skeleton.get_bone_global_rest(bone).affine_inverse() * (TOES[foot] as Vector3)
+	return skeleton.get_bone_global_pose(bone) * local_toe
+
+
+## The planted foot of each gait does not slide: at the design speed, while the toe is on the ground its position
+## relative to the ground (body forward position plus distance traveled) stays within a few centimeters.
+func test_planted_feet_do_not_slide_at_the_design_speed() -> void:
+	var skeleton: Skeleton3D = _wolf.skeleton()
+	for gait: StringName in CreatureVisual.DESIGN_SPEED:
+		var speed: float = CreatureVisual.DESIGN_SPEED[gait]
+		var length: float = _wolf.clip_length(gait)
+		var frames: int = int(round(length * 30.0))
+		for foot: String in TOES:
+			var heights: Array[float] = []
+			var ground: Array[float] = []
+			for i: int in frames * 2:
+				_wolf.seek_clip(gait, float(i % frames) / 30.0)
+				await wait_process_frames(1)
+				var toe: Vector3 = _toe(skeleton, foot)
+				heights.append(toe.y)
+				ground.append(toe.z + speed * float(i) / 30.0)
+			var lowest: float = heights.min()
+			assert_true(lowest < 0.04, "%s %s touches the ground (%.3f)" % [gait, foot, lowest])
+			var run: Array[float] = []
+			var runs: int = 0
+			for i: int in heights.size():
+				if heights[i] <= lowest + 0.012:
+					run.append(ground[i])
+					continue
+				if run.size() >= 3 and run.size() < frames and i - run.size() > 0:
+					runs += 1
+					assert_true(run.max() - run.min() < MAX_SLIDE, "%s %s slides %.3f m in stance" % [gait, foot, run.max() - run.min()])
+				run.clear()
+			assert_true(runs >= 1, "%s %s has a stance phase" % [gait, foot])
+
+
+func test_gait_selection_and_playback_scale() -> void:
+	assert_eq(CreatureVisual.gait_for_speed(0.0), &"Idle", "standing")
+	assert_eq(CreatureVisual.gait_for_speed(0.5), &"Walk")
+	assert_eq(CreatureVisual.gait_for_speed(1.4), &"Trot")
+	assert_eq(CreatureVisual.gait_for_speed(5.5), &"Run")
+	assert_near(CreatureVisual.playback_scale(&"Run", 4.0), 2.0, 0.001, "scales with the real speed")
+	assert_near(CreatureVisual.playback_scale(&"Run", 40.0), CreatureVisual.MAX_PLAYBACK_SCALE, 0.001, "clamped high")
+	assert_near(CreatureVisual.playback_scale(&"Walk", 0.1), CreatureVisual.MIN_PLAYBACK_SCALE, 0.001, "clamped low")
+	assert_eq(_wolf.play_locomotion(2.0), &"Run")
+	assert_eq(_wolf.current_clip(), &"Run")
+	assert_near(_wolf.animation_player().speed_scale, 1.0, 0.001, "design speed plays at normal speed")
+	_wolf.play_locomotion(4.0)
+	assert_near(_wolf.animation_player().speed_scale, 2.0, 0.001, "twice the design speed plays twice as fast")
+	for gait: StringName in CreatureVisual.DESIGN_SPEED:
+		assert_true(_wolf.has_clip(gait), "design speed of a clip that exists: %s" % gait)
+
+
+## Death ends lying on its side with the legs stretched out away from the torso and nothing under the floor.
+func test_death_lies_on_its_side_with_the_legs_out() -> void:
+	var skeleton: Skeleton3D = _wolf.skeleton()
+	_wolf.seek_clip(&"Death", _wolf.clip_length(&"Death"))
+	await wait_process_frames(2)
+	var torso: Vector3 = skeleton.get_bone_global_pose(skeleton.find_bone("spine")).origin
+	for bone: int in skeleton.get_bone_count():
+		var origin: Vector3 = skeleton.get_bone_global_pose(bone).origin
+		assert_true(origin.y > -0.01, "bone %s is above the floor (%.3f)" % [skeleton.get_bone_name(bone), origin.y])
+	for foot: String in TOES:
+		var toe: Vector3 = _toe(skeleton, foot)
+		assert_true(toe.y > -0.02, "%s toe above the floor (%.3f)" % [foot, toe.y])
+		var out: float = Vector2(toe.x - torso.x, toe.z - torso.z).length()
+		assert_true(out > 0.4, "%s is stretched away from the torso (%.2f m)" % [foot, out])
+	var top: float = 0.0
+	for bone: int in skeleton.get_bone_count():
+		top = maxf(top, skeleton.get_bone_global_pose(bone).origin.y)
+	assert_true(top < 0.7, "the body lies low (%.2f m)" % top)
 
 
 func test_play_and_seek() -> void:

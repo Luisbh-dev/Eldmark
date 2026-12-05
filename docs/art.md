@@ -548,12 +548,33 @@ markers and the LOD ranges. `WeaponProps` reads it instead of constants per weap
   0.38 s, takes off and lands, closing the jaws, at **0.70 s**. No playback speed is needed; the recovery after the contact is the rest of the clip.
 - **In Godot:** `scenes/creatures/wolf_visual.tscn` is the glTF turned to face -Z plus `scripts/client/creature_visual.gd` (`CreatureVisual`:
   `play_clip`, `seek_clip`, `variant` gray / frost / ash, which sets the surface material from `materials/wolf_<variant>.tres`). `wolf.glb.import`
-  maps the `WolfFur` material to `wolf_gray.tres`, so the bare glb is not white. The model is 0.56 x 1.25 x 2.71 m and fits the horizontal hit
-  capsule of `docs/npcs.md` 8.1.
+  maps the `WolfFur` material to `wolf_gray.tres`, so the bare glb is not white. The model is 0.52 x 1.19 x 2.64 m (988 vertices, 1,856 triangles,
+  a 0.5 MB glb) and fits the horizontal hit capsule of `docs/npcs.md` 8.1.
+- **Wolf v2** (after the director's review of the first strips): (1) head: muzzle about 38 % shorter, taller and wider (wedge profile with a marked
+  stop), wider skull, cheek ruff swept back, shorter ears that are wider at the base; amber eyes, articulated jaw and hidden fangs kept; (2) a thick
+  mane that joins head and shoulders, a deep chest (the lowest part of the body, down to the elbows), a tucked-up belly and withers (1.04 m) higher than
+  the hips (0.88 m); (3) legs: the body color on thighs and shoulders, light only on the inner face, the belly and from the wrist or hock down, with a
+  smooth ramp (the legs use their own UV ramp in the texture, see the docstring of `build_wolf.py`), thicker legs that flare out of the torso with no
+  plates; (4) a bushy tail that hangs low at rest, with a dark tip; (5) `Death` ends lying on its side with the legs stretched out sideways, nothing
+  under the floor (`test_death_lies_on_its_side_with_the_legs_out`); (6) no foot sliding: the legs of Walk, Trot and Run are placed by a numeric IK so
+  that the planted foot does not move relative to the ground at the **design speed** of the gait. The numbers (stance travel 0.40 m = speed x duty x
+  cycle length):
+
+  | Gait | Design speed | Stride | Duty (foot on the ground) | Cycle |
+  |---|---|---|---|---|
+  | Walk | **0.48 m/s** | 0.58 m | 0.70 | 1.2 s |
+  | Trot | **1.15 m/s** | 0.92 m | 0.44 | 0.8 s |
+  | Run | **2.00 m/s** | 1.33 m | 0.30 | 0.667 s |
+
+  They live in `GAITS` of `build_wolf.py` and in `CreatureVisual.DESIGN_SPEED`. `CreatureVisual.play_locomotion(speed)` picks the gait whose design
+  speed is closest in ratio and sets the playback scale to real speed / design speed (limits 0.5 to 2.5), so a wolf that moves at 6 m/s plays Run at
+  2.5x. `test_planted_feet_do_not_slide_at_the_design_speed` checks on the glb that each planted toe moves less than 3 cm during its stance at that speed.
+  The leg reach limits the stride (the front leg is 0.63 m long), hence the low design speeds and the playback scale.
 - **Strips and videos for the approval:** `godot --path . --resolution 960x540 --fixed-fps 30 -s res://tools/quality/sc_lobo.gd -- --out=build/lobo_frames
   [--variant=frost] [--only=Run,Leap]` (needs a window; a 1.8 m figure stands beside the animal for scale) and then
   `python tools/quality/compose_creature.py --frames build/lobo_frames --out <folder>` for the strip, the GIF and the MP4 of each clip, plus
-  `--variants <gray_dir> <frost_dir> <ash_dir>` for the sheet of the three recolors.
+  `--variants <gray_dir> <frost_dir> <ash_dir>` for the sheet of the three recolors and `--compare <before_frames> <after_frames>` for
+  `antes_despues.png` (the same cameras, Idle and Run). The strips of v2 are in `Eldmark-capturas/.../arte/lobo_v2/`.
 
 ## 7. Phases 6-8: world art
 

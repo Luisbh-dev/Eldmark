@@ -2,12 +2,14 @@
 """Joins the frames of `sc_lobo.gd` into one strip per clip, a GIF and an MP4 per clip (ART-78).
 
     python tools/quality/compose_creature.py --frames build/lobo_frames --out <folder> [--poses 8] | --variants <dir_gray> <dir_frost> <dir_ash>
+    python tools/quality/compose_creature.py --out <folder> --compare <before_frames> <after_frames>
 
 For each clip folder in --frames (with `side_NNN.png` and `front_NNN.png`) it writes to --out:
   <clip>_strip.png   two rows (side, front three-quarter) of N poses evenly spread over the clip, labeled
   <clip>.gif         both cameras side by side (loops; the looping clips are repeated 3 times in the mp4)
   <clip>.mp4         same, H.264, for the devlog
-It needs Pillow and ffmpeg on the PATH.
+--compare writes antes_despues.png: the frames of two captures (made with the same cameras) side by side, Idle and Run,
+side and three-quarter view. It needs Pillow and ffmpeg on the PATH.
 """
 import argparse
 import glob
@@ -71,14 +73,34 @@ def variants_sheet(dirs: list, out: str) -> None:
 	sheet.save(os.path.join(out, "variants.png"))
 
 
+def compare_sheet(before: str, after: str, out: str) -> None:
+	"""Before and after side by side, in the same cameras: rows Idle and Run, each with the side and the front view."""
+	rows = [("Idle", "side", 0), ("Idle", "front", 0), ("Run", "side", 3), ("Run", "front", 3)]
+	cell = (640, 360)
+	sheet = Image.new("RGB", (cell[0] * 2, cell[1] * len(rows)), (40, 42, 46))
+	draw = ImageDraw.Draw(sheet)
+	for r, (clip, cam, idx) in enumerate(rows):
+		for c, (folder, label) in enumerate(((before, "before (v1)"), (after, "after (v2)"))):
+			im = Image.open(os.path.join(folder, clip, "%s_%03d.png" % (cam, idx))).convert("RGB")
+			w, h = im.size
+			im = im.crop((int(w * 0.12), int(h * 0.08), int(w * 0.88), int(h * 0.92))).resize(cell, Image.LANCZOS)
+			sheet.paste(im, (c * cell[0], r * cell[1]))
+			draw.text((c * cell[0] + 8, r * cell[1] + 6), "%s  %s  %s" % (label, clip, "side" if cam == "side" else "three-quarter"), fill=(255, 255, 255))
+	sheet.save(os.path.join(out, "antes_despues.png"))
+
+
 def main() -> None:
 	ap = argparse.ArgumentParser()
-	ap.add_argument("--frames", required=True)
+	ap.add_argument("--frames", default="")
+	ap.add_argument("--compare", nargs=2, default=[], help="folders of frames before and after, for antes_despues.png")
 	ap.add_argument("--out", required=True)
 	ap.add_argument("--poses", type=int, default=8)
 	ap.add_argument("--variants", nargs="*", default=[], help="folders of Idle frames, one per recolor, for variants.png")
 	args = ap.parse_args()
 	os.makedirs(args.out, exist_ok=True)
+	if args.compare:
+		compare_sheet(args.compare[0], args.compare[1], args.out)
+		return
 	if args.variants:
 		variants_sheet(args.variants, args.out)
 		return
