@@ -437,7 +437,7 @@ func test_the_arrival_uses_the_inventory_loadout_and_the_active_slot() -> void:
 	if assert_eq(progress.size(), 1, "one PROGRESS_UPDATE"):
 		var update: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.decode(progress[0])
 		assert_eq([update.level, update.xp_in_level, update.xp_to_next, update.gained, update.source],
-				[1, 0, 500, 0, ProgressMessages.XpSource.STATE], "level 1, 500 away from the next")
+				[1, 0, 800, 0, ProgressMessages.XpSource.STATE], "level 1, 800 away from the next")
 	# LOADOUT_SELECT no longer changes anything: no pending template and no warning, and it respawns with its equipment.
 	var strikes: int = ana.strikes_total
 	_server._on_packet_received(201, NetMessages.LoadoutSelect.make(CombatCatalog.template_id(&"squire")).encode())

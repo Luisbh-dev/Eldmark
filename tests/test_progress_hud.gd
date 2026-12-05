@@ -118,6 +118,26 @@ func test_xp_bar_starts_at_its_state_and_slides_to_a_gain() -> void:
 	assert_false(bar.are_numbers_shown(), "the figures go away on their own")
 
 
+## A level 25 character (cap 60, advancement.md §1) gets the bar of the new curve from the real PROGRESS_UPDATE that an
+## xp_add produces: 16880 XP to the next level, and the bar slides to the fraction of the new XP.
+func test_xp_bar_of_a_level_25_character_after_an_xp_add() -> void:
+	var curve: LevelCurve = LevelCurve.shared()
+	var bar: XpBar = _track(XpBar.new()) as XpBar
+	var before: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, 25,
+			curve.total_to(25) + 1000, 0, ProgressMessages.XpSource.STATE, 0)
+	bar.set_state(before.level, before.xp_in_level, before.xp_to_next)
+	assert_eq(bar.get_level_text(), "Lv 25", "level 25")
+	assert_near(bar.get_fill(), 1000.0 / 16880.0, 0.0001, "the first state is drawn as it is")
+	var result: ProgressionRules.XpResult = ProgressionRules.add_xp(curve, 25, curve.total_to(25) + 1000, 4220)
+	var after: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, result.level,
+			result.xp_total, result.applied, ProgressMessages.XpSource.STATE, 0)
+	assert_eq([after.level, after.xp_in_level, after.xp_to_next], [25, 5220, 16880], "the update of the xp_add")
+	bar.set_state(after.level, after.xp_in_level, after.xp_to_next)
+	assert_eq(bar.get_numbers_text(), "5,220 / 16,880 XP", "the figures of the new curve")
+	bar.advance(2.0)
+	assert_near(bar.get_fill(), 5220.0 / 16880.0, 0.0001, "the bar arrives at the new fraction")
+
+
 func test_xp_bar_wraps_on_a_level_up_and_never_slides_back() -> void:
 	var bar: XpBar = _track(XpBar.new()) as XpBar
 	bar.set_state(2, 300, 400)

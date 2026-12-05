@@ -22,7 +22,7 @@ extends RefCounted
 
 ## Maximum level the protocol allows (the cap of [LevelCurve], docs/progression.md §6.1; checked by
 ## the test).
-const MAX_LEVEL: int = 40
+const MAX_LEVEL: int = 60
 ## Maximum entries in an INVENTORY_DELTA or in one page of INVENTORY_FULL.
 const MAX_ENTRIES: int = 30
 ## Maximum pages in an INVENTORY_FULL (with 120 bag slots and 7 equipment slots, 5 are enough).

@@ -36,7 +36,7 @@ const MAX_STACK: int = 999
 ## 1 = not stackable; cap [constant MAX_STACK]. Equippables and those with durability, 1.
 @export_range(1, 999) var max_stack: int = 1
 ## Level to equip or use it (1 up to the cap of [LevelCurve]).
-@export_range(1, 40) var required_level: int = 1
+@export_range(1, 60) var required_level: int = 1
 ## Value in gold (≥ 0): the basis of phase 6 prices.
 @export var base_value: int = 0
 @export var bind_rule: BindRule = BindRule.NONE

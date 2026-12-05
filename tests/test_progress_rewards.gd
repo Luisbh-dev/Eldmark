@@ -656,12 +656,14 @@ func test_a_level_up_goes_to_the_owner_and_its_realm_only_and_is_critical() -> v
 	assert_true(cai.relevant.get(ana_id, false) and sol.relevant.get(ana_id, false), "both see Ana")
 	var criticals_before: int = _server.get_saver().get_stats()["criticals_by_reason"].get("level_up", 0)
 	var saves_before: int = _platform.sent(PlatformEvent.KIND_SAVE).size()
-	# 400 from the captain does not reach 500; with 300 from a capture it goes up to 2.
+	# 400 from the captain and 300 from a capture do not reach the 800 of level 2; a second captain takes it to 1100.
 	_kill(_npc(&"ford_captain"), ana_id, {ana_id: 30000})
 	assert_eq(_player(ana).record.level, 1, "400 XP: level 1")
-	assert_eq(_level_ups(1), [] as Array[NetMessages.EntityEvent], "without leveling up there is no LEVEL_UP")
 	_progress().on_capture(FORTRESS, VARDHEIM, PackedInt32Array([ana_id]), _server.get_tick())
-	assert_eq([_player(ana).record.level, _xp(ana)], [2, 700], "700 XP: level 2")
+	assert_eq([_player(ana).record.level, _xp(ana)], [1, 700], "700 XP: still level 1")
+	assert_eq(_level_ups(1), [] as Array[NetMessages.EntityEvent], "without leveling up there is no LEVEL_UP")
+	_kill(_npc(&"ford_captain", Vector3(0.0, 0.0, 14.0)), ana_id, {ana_id: 30000})
+	assert_eq([_player(ana).record.level, _xp(ana)], [2, 1100], "1100 XP: level 2")
 	assert_eq(ana.entity.level, 2, "the level on the entity, for the following SPAWNs")
 	for peer_id: int in [1, 2]:
 		var events: Array[NetMessages.EntityEvent] = _level_ups(peer_id)
@@ -677,7 +679,7 @@ func test_a_level_up_goes_to_the_owner_and_its_realm_only_and_is_critical() -> v
 	await _advance(12)
 	var progress: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.decode(
 			_messages(1, NetProtocol.MSG_PROGRESS_UPDATE)[-1])
-	assert_eq([progress.level, progress.xp_in_level, progress.gained], [2, 200, 700],
+	assert_eq([progress.level, progress.xp_in_level, progress.gained], [2, 300, 1100],
 			"the PROGRESS_UPDATE with the new level and what was earned")
 	# A SPAWN of Ana toward her realm carries 2; toward the enemy, 0.
 	var to_ally: NetMessages.EntitySpawn = NetMessages.EntitySpawn.decode(ana.entity.encode_spawn(_server.get_tick(),

@@ -229,7 +229,7 @@ func test_each_coherence_rule() -> void:
 		[potion, {"max_stack": 0}, "max_stack fuera de rango"],
 		[potion, {"camp_refill": 16}, "camp_refill debe caber"],
 		[potion, {"camp_refill": -1}, "camp_refill debe caber"],
-		[potion, {"required_level": 41}, "required_level fuera de rango"],
+		[potion, {"required_level": 61}, "required_level fuera de rango"],
 		[potion, {"required_level": 0}, "required_level fuera de rango"],
 		[potion, {"base_value": -1}, "base_value negativo"],
 		[potion, {"display_name": "  "}, "sin nombre"],
