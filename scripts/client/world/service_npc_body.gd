@@ -1,0 +1,38 @@
+class_name ServiceNpcBody
+extends RefCounted
+## The body of a service NPC in the client's world (MUN-18, MUN-55, ART-26): the zone scene marks the NPC with an
+## [InteractableNode] and the server never draws it; the client stands a character of the NPC's people at that spot, idle,
+## wearing the default look of its realm. It is a stand-in until the civilian kit (ART-26) gives the named NPCs their own looks.
+## [br][br]
+## Client only.
+
+const NODE_NAME: String = "ServiceBody"
+
+
+## Stands a character at [param marker], of the people of the realm named [param realm_id]. Returns the visual, or null if the
+## marker already has a body or the character could not be built.
+static func attach(marker: Node3D, realm_id: StringName) -> HumanoidVisual:
+	if marker == null or marker.has_node(NODE_NAME):
+		return null
+	var scene: PackedScene = load("res://scenes/characters/player_character.tscn") as PackedScene
+	var body: PlayerCharacter = scene.instantiate() as PlayerCharacter if scene != null else null
+	if body == null:
+		return null
+	body.name = NODE_NAME
+	# Nobody simulates it: without this the animator would see it in the air and show the fall pose.
+	body.grounded = true
+	marker.add_child(body)
+	var visual: HumanoidVisual = HumanoidVisual.install_replacing_placeholder(body)
+	if visual == null:
+		return null
+	var realm_code: int = _code_of(realm_id)
+	AppearanceApplier.apply_bytes(visual, PackedByteArray(), realm_code)
+	return visual
+
+
+# The wire code of a realm id (Vardheim when it is unknown).
+static func _code_of(realm_id: StringName) -> int:
+	for code: int in [NetProtocol.Realm.VARDHEIM, NetProtocol.Realm.SOLMARCH, NetProtocol.Realm.ASKARRA]:
+		if RealmCatalog.id_of_code(code) == realm_id:
+			return code
+	return NetProtocol.Realm.VARDHEIM

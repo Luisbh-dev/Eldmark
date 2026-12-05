@@ -94,6 +94,11 @@ const MSG_ENTITY_EVENT: int = 0x23
 ## the object it means; the server answers with the code of the decision.
 const MSG_INTERACT_REQUEST: int = 0x24
 const MSG_INTERACT_RESULT: int = 0x25
+## Dialogue with an NPC (docs/npcs.md section 6.2, MUN-18): the server shows a node (by index), the player chooses an option
+## or closes, and either side can close.
+const MSG_DIALOGUE_SHOW: int = 0x26
+const MSG_DIALOGUE_CHOOSE: int = 0x27
+const MSG_DIALOGUE_CLOSE: int = 0x28
 const MSG_NOTICE: int = 0x30
 const MSG_HANDOFF: int = 0x31        # reserved (phase 6)
 ## Zone scoreboard (S→C, phase 4).

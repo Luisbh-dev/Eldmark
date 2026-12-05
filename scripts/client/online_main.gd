@@ -748,7 +748,19 @@ func _setup_interaction(character: PlayerCharacter) -> void:
 	_interaction.name = "InteractionDetector"
 	add_child(_interaction)
 	_interaction.bind(_world, character, _camera_rig, _client, prompt, window, _ui_root)
-	_interaction_ui = [prompt, window]
+	var dialogue: DialogueWindow = DialogueWindow.new()
+	if _ui_root != null:
+		_ui_root.get_layer(UIRoot.Layer.WINDOWS).add_child(dialogue)
+		_ui_root.register_window(dialogue, UIRoot.POLICY_WINDOW)
+	else:
+		add_child(dialogue)
+	dialogue.bind_camera(_camera_rig)
+	dialogue.bind(_client, _interaction.get_registry(), func() -> String: return config.display_name)
+	# The service NPCs of the zone get a body: the server only knows them as markers.
+	for item: Interactable in _interaction.get_registry().get_all():
+		if item.type == Interactable.Type.NPC and item.source is Node3D:
+			ServiceNpcBody.attach(item.source as Node3D, item.source.get(&"realm"))
+	_interaction_ui = [prompt, window, dialogue]
 
 
 # Frees the detector and the prompt and window it built (a session ends or restarts).

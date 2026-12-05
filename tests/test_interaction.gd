@@ -190,10 +190,10 @@ func test_the_messages_round_trip_and_reject_garbage() -> void:
 
 # --- The server in the test scene ----------------------------------------------------------------------------------
 
-func test_the_scene_registers_its_three_objects_on_both_sides() -> void:
+func test_the_scene_registers_its_four_objects_on_both_sides() -> void:
 	await _start()
 	var registry: InteractableRegistry = _server._zone_interactions.get_registry()
-	assert_eq(registry.size(), 3)
+	assert_eq(registry.size(), 4)
 	assert_eq(registry.by_index(1).id, &"test_door", "scene order is the index")
 	assert_eq(registry.by_key(Interactable.key_of(CHEST_KEY_ID)).type, Interactable.Type.CHEST)
 	assert_eq(registry.by_key(Interactable.key_of(CHEST_KEY_ID)).channel_ticks, 90, "1.5 s at 60 Hz")

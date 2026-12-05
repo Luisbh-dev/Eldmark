@@ -506,6 +506,7 @@ func _remove_player(entity: NetEntity, s: int, reason: int, bleed: bool = true,
 	_z._lingering_save_reasons.erase(net_id)
 	_z._scores.forget(net_id)
 	_z._zone_interactions.on_departure(net_id)
+	_z._zone_dialogues.on_departure(net_id)
 	if _z._progress != null:
 		_z._progress.on_departure(net_id)
 	_z._combat.remove(net_id, s)

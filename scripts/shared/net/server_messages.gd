@@ -56,6 +56,11 @@ const RANGES: Array[Dictionary] = [
 # id -> [key, [[param name, Param kind], ...]]
 const _DEFS: Dictionary = {
 	LEGACY_TEXT: [&"legacy.text", [["text", Param.TEXT]]],
+	# Interaction and dialogue (docs/npcs.md section 6.2): 800-805 stay reserved for the interaction refusals.
+	806: [&"dialogue.too_far", []],
+	807: [&"dialogue.option_unavailable", []],
+	808: [&"service.in_combat", []],
+	809: [&"service.unavailable", []],
 }
 
 

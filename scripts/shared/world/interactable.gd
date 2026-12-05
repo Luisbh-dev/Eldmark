@@ -38,6 +38,8 @@ var radius: float = RADIUS_OBJECT
 var channel_ticks: int = 0
 ## true if each player gets the effect once (a camp chest); false for what everyone shares (a door).
 var personal: bool = false
+## The dialogue an NPC opens when talked to ([code]data/dialogues/<id>.tres[/code]); empty for anything else.
+var dialogue_id: StringName = &""
 ## Level the character needs.
 var required_level: int = 0
 ## true if it cannot be used in combat.

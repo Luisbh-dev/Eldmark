@@ -71,3 +71,11 @@ script = ExtResource("2_node")
 object_id = &"test_inscription"
 type = 5
 focus_height = 1.3
+
+[node name="Sergeant" type="Node3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 0, -4)
+script = ExtResource("2_node")
+object_id = &"test_sergeant"
+type = 0
+focus_height = 1.3
+dialogue_id = &"test_sergeant"

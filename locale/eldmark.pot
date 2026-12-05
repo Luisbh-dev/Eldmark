@@ -10,6 +10,81 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. The quartermaster speaks to someone she has already met. {player} is the character's name; do not use a gendered form.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "Back again, {player}. The wall does not hold itself. What do you need?"
+msgstr ""
+
+#. Background on the contested ford, from the Vardheim side. The Hollow are the hostile ember-touched dead; keep the name.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "The Vado Gris, where the river is narrow enough to cross and nobody has been able to keep the crossing. Solmarch holds the far bank. The Hollow walk between us after dark, and they take no side."
+msgstr ""
+
+#. Points at the supply chest of the camp. 'Issue' means a ration of supplies handed out to a soldier.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "The chest by the notice board holds one issue for each soldier. Take yours and do not come back asking for a second. The merchant's wagon will come when the road is safe to travel."
+msgstr ""
+
+#. Sends a veteran to the fort. 'The Embers' is a Vardheim blessing; keep the capital letter.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "Then cross by the bridge, in pairs, and keep your shield up. The Ford Captain does not bargain, and neither does the river. Go with the Embers, {player}."
+msgstr ""
+
+#. The Vardheim quartermaster greets a new arrival. Brisk and tired, not unfriendly. Keep her short sentences.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "You are new at the Frost Wall camp. I am Eira, the quartermaster. Everything that keeps this camp fed, shod and armed passes through my hands, so do not waste any of it."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "I am ready to take the fort."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "I only came to look around."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "I will."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Nothing, quartermaster."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Tell me about the ford."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Thank you."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Understood."
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "What is this place?"
+msgstr ""
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Where do I get supplies?"
+msgstr ""
+
 #: scenes/ui/realm_select.tscn
 msgid "Choose your realm"
 msgstr ""
@@ -217,6 +292,26 @@ msgstr ""
 #: scripts/client/l10n/server_message_text.gd
 msgctxt "server"
 msgid "Message from the server."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That is no longer an option."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That service is not available yet."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You cannot do that in combat."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You walked away from the conversation."
 msgstr ""
 
 #: scripts/client/map/world_map.gd
@@ -958,6 +1053,21 @@ msgstr ""
 #: scripts/client/unstuck_channel.gd
 msgctxt "stuck"
 msgid "You cannot use Stuck in combat."
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "dialogue_hint"
+msgid "Press 1-6 or click to answer. Esc to leave."
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Quartermaster Eira"
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Sergeant"
 msgstr ""
 
 #: scripts/client/world/interaction_texts.gd

@@ -25,11 +25,15 @@ extends Node3D
 @export var personal: bool = false
 @export var required_level: int = 0
 @export var requires_out_of_combat: bool = false
+## The dialogue an NPC opens (an id of [code]data/dialogues/[/code]); only for [constant Interactable.Type.NPC].
+@export var dialogue_id: StringName = &""
 ## Height (m) above the node of the point the player aims at.
 @export_range(0.0, 3.0, 0.05) var focus_height: float = 0.9
 ## What a chest holds: an item id of the item database and how many.
 @export var content_item: StringName = &""
 @export_range(1, 99) var content_count: int = 1
+## The people of an NPC ([code]&"vardheim"[/code]): the client stands a character of that realm at the marker.
+@export var realm: StringName = &""
 ## Builds a stand-in model for the type when the node has no children.
 @export var placeholder_visual: bool = true
 ## Degrees a door's leaf swings when open.
@@ -66,6 +70,7 @@ func to_interactable() -> Interactable:
 	item.personal = personal
 	item.required_level = required_level
 	item.requires_out_of_combat = requires_out_of_combat
+	item.dialogue_id = dialogue_id
 	item.source = self
 	return item
 

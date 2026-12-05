@@ -2987,6 +2987,93 @@ class InteractResult:
 		return result
 
 
+## DIALOGUE_SHOW (S→C, channel 3, only to the player who talks): 13 B,
+## [code]u8 type, u16 session, u32 key, u16 node, u16 mask, u16 npc[/code] (docs/npcs.md section 6.2, MUN-18). [member key] is
+## the [method DialogueDefinition.get_key] of the dialogue, [member node] the index of the node in it and [member mask] has
+## bit i set if option i is offered to this player. [member npc] is the [member Interactable.index] of the NPC that speaks.
+## No text travels: the client reads the node from its own copy of the dialogue.
+class DialogueShow:
+	const SIZE: int = 13
+	var session: int = 0
+	var key: int = 0
+	var node: int = 0
+	var mask: int = 0
+	var npc: int = 0
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_DIALOGUE_SHOW
+		bytes.encode_u16(1, session)
+		bytes.encode_u32(3, key)
+		bytes.encode_u16(7, node)
+		bytes.encode_u16(9, mask)
+		bytes.encode_u16(11, npc)
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> DialogueShow:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_DIALOGUE_SHOW:
+			return null
+		var show := DialogueShow.new()
+		show.session = bytes.decode_u16(1)
+		show.key = bytes.decode_u32(3)
+		show.node = bytes.decode_u16(7)
+		show.mask = bytes.decode_u16(9)
+		show.npc = bytes.decode_u16(11)
+		return show
+
+
+## DIALOGUE_CHOOSE (C→S, channel 3): 4 B, [code]u8 type, u16 session, u8 option[/code]. The server checks the session, that the
+## option is visible, its conditions again and the distance before it executes anything.
+class DialogueChoose:
+	const SIZE: int = 4
+	var session: int = 0
+	var option: int = 0
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_DIALOGUE_CHOOSE
+		bytes.encode_u16(1, session)
+		bytes[3] = option
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> DialogueChoose:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_DIALOGUE_CHOOSE or bytes[3] >= DialogueNode.MAX_OPTIONS:
+			return null
+		var choose := DialogueChoose.new()
+		choose.session = bytes.decode_u16(1)
+		choose.option = bytes[3]
+		return choose
+
+
+## DIALOGUE_CLOSE (both ways, channel 3): 3 B, [code]u8 type, u16 session[/code]. The player closed the window, or the server
+## ended the session (the dialogue finished, the player walked away, combat began).
+class DialogueClose:
+	const SIZE: int = 3
+	var session: int = 0
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_DIALOGUE_CLOSE
+		bytes.encode_u16(1, session)
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> DialogueClose:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_DIALOGUE_CLOSE:
+			return null
+		var close := DialogueClose.new()
+		close.session = bytes.decode_u16(1)
+		return close
+
+
 ## UNSTUCK_REQUEST (C→S, channel 3): 1 B. The player requests /atascado (docs/fortress.md, section 5): it is its own
 ## message and is valid without [code]--debug-commands[/code]. The server decides whether it proceeds (out of
 ## combat, 5 min cooldown...).

@@ -92,3 +92,63 @@ func test_a_door_opens_for_everyone_and_a_far_request_is_refused() -> void:
 	var server_door: InteractableNode = NetHarness.get_world(_server_viewport).get_node("Interactables/Door") as InteractableNode
 	assert_eq(server_door.get_leaf().collision_layer, 0, "the server's door no longer collides")
 	assert_eq(int(_client.get_stats()["malformed_packets"]), 0, "not a single malformed packet")
+
+
+func test_a_dialogue_travels_over_the_network_by_indices() -> void:
+	DialogueCatalog.reset()
+	var first := DialogueNode.new()
+	first.node_id = &"first"
+	first.text = "Hello."
+	first.translator_note = "Test."
+	var next_option := DialogueOption.new()
+	next_option.text = "More."
+	next_option.next_node = &"second"
+	var hidden_option := DialogueOption.new()
+	hidden_option.text = "Veterans only."
+	var veteran := DialogueCondition.new()
+	veteran.kind = DialogueCondition.Kind.LEVEL_AT_LEAST
+	veteran.amount = 30
+	hidden_option.conditions = [veteran] as Array[DialogueCondition]
+	var leave_option := DialogueOption.new()
+	leave_option.text = "Bye."
+	first.options = [next_option, hidden_option, leave_option] as Array[DialogueOption]
+	var second := DialogueNode.new()
+	second.node_id = &"second"
+	second.text = "Goodbye."
+	second.translator_note = "Test."
+	second.options = [leave_option] as Array[DialogueOption]
+	var definition := DialogueDefinition.new()
+	definition.id = &"test_sergeant"
+	definition.speaker_tag = &"test_sergeant"
+	definition.entries = [&"first"] as Array[StringName]
+	definition.nodes = [first, second] as Array[DialogueNode]
+	assert_true(DialogueCatalog.register(definition))
+	var shown: Array[Array] = []
+	var closed: Array[int] = []
+	if not assert_true(await _connect(), "the bot enters the world"):
+		DialogueCatalog.reset()
+		return
+	_client.dialogue_shown.connect(func(session: int, key: int, node: int, mask: int, npc: int) -> void:
+		shown.append([session, key, node, mask, npc]))
+	_client.dialogue_closed.connect(func(session: int) -> void: closed.append(session))
+	_server.teleport(_client.get_net_id(), Vector3(-3.0, 0.0, -2.0))
+	await wait_physics_frames(15)
+	assert_true(_client.send_interact(Interactable.key_of(&"test_sergeant")))
+	assert_true(await _wait_until(func() -> bool: return not shown.is_empty()), "DIALOGUE_SHOW arrives")
+	assert_eq(shown[0][1], definition.get_key())
+	assert_eq(shown[0][2], 0, "the entry node")
+	assert_eq(shown[0][3], 0b101, "the veteran option is hidden from a level 1 player")
+	assert_eq(shown[0][4], 4, "the sergeant is the fourth object of the scene")
+	var session: int = shown[0][0]
+	assert_true(_client.send_dialogue_choose(session, 1))
+	await wait_physics_frames(20)
+	assert_eq(shown.size(), 1, "a hidden option is refused: nothing new is shown")
+	assert_true(_client.send_dialogue_choose(session, 0))
+	assert_true(await _wait_until(func() -> bool: return shown.size() == 2), "the next node arrives")
+	assert_eq(shown[1][2], 1)
+	assert_true(_client.send_dialogue_choose(session, 0), "Bye closes it")
+	assert_true(await _wait_until(func() -> bool: return not closed.is_empty()), "the server closes the dialogue")
+	assert_eq(closed[0], session)
+	assert_false(_server._zone_dialogues.is_talking(_client.get_net_id()))
+	assert_eq(int(_client.get_stats()["malformed_packets"]), 0)
+	DialogueCatalog.reset()

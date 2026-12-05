@@ -13,6 +13,81 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#. The quartermaster speaks to someone she has already met. {player} is the character's name; do not use a gendered form.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "Back again, {player}. The wall does not hold itself. What do you need?"
+msgstr "Otra vez por aquí, {player}. El Muro no se sostiene solo. ¿Qué necesitas?"
+
+#. Background on the contested ford, from the Vardheim side. The Hollow are the hostile ember-touched dead; keep the name.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "The Vado Gris, where the river is narrow enough to cross and nobody has been able to keep the crossing. Solmarch holds the far bank. The Hollow walk between us after dark, and they take no side."
+msgstr "El Vado Gris, donde el río es lo bastante estrecho para cruzarlo y nadie ha logrado conservar el paso. Solmarch tiene la otra orilla. Los Huecos andan entre nosotros después del anochecer, y no toman partido."
+
+#. Points at the supply chest of the camp. 'Issue' means a ration of supplies handed out to a soldier.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "The chest by the notice board holds one issue for each soldier. Take yours and do not come back asking for a second. The merchant's wagon will come when the road is safe to travel."
+msgstr "El cofre junto al tablón guarda una ración por soldado. Coge la tuya y no vuelvas a pedir otra. El carro del mercader llegará cuando el camino sea seguro."
+
+#. Sends a veteran to the fort. 'The Embers' is a Vardheim blessing; keep the capital letter.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "Then cross by the bridge, in pairs, and keep your shield up. The Ford Captain does not bargain, and neither does the river. Go with the Embers, {player}."
+msgstr "Entonces cruza por el puente, de dos en dos, y mantén alzado el escudo. El Capitán del Vado no negocia, y el río tampoco. Que las Brasas te acompañen, {player}."
+
+#. The Vardheim quartermaster greets a new arrival. Brisk and tired, not unfriendly. Keep her short sentences.
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue"
+msgid "You are new at the Frost Wall camp. I am Eira, the quartermaster. Everything that keeps this camp fed, shod and armed passes through my hands, so do not waste any of it."
+msgstr "Eres nuevo en el campamento del Muro de Escarcha. Soy Eira, la intendente. Todo lo que mantiene a este campamento alimentado, calzado y armado pasa por mis manos, así que no desperdicies nada."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "I am ready to take the fort."
+msgstr "Estoy listo para tomar el fuerte."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "I only came to look around."
+msgstr "Solo he venido a echar un vistazo."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "I will."
+msgstr "Lo haré."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Nothing, quartermaster."
+msgstr "Nada, intendente."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Tell me about the ford."
+msgstr "Háblame del vado."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Thank you."
+msgstr "Gracias."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Understood."
+msgstr "Entendido."
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "What is this place?"
+msgstr "¿Qué es este lugar?"
+
+#: data/dialogues/vado_gris_vardheim_quartermaster.tres
+msgctxt "dialogue_option"
+msgid "Where do I get supplies?"
+msgstr "¿Dónde consigo provisiones?"
+
 #: scenes/ui/realm_select.tscn
 msgid "Choose your realm"
 msgstr "Elige tu reino"
@@ -221,6 +296,26 @@ msgstr "Vardheim"
 msgctxt "server"
 msgid "Message from the server."
 msgstr "Mensaje del servidor."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That is no longer an option."
+msgstr "Ya no es una opción."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That service is not available yet."
+msgstr "Ese servicio todavía no está disponible."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You cannot do that in combat."
+msgstr "No puedes hacer eso en combate."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You walked away from the conversation."
+msgstr "Te has alejado de la conversación."
 
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
@@ -962,6 +1057,21 @@ msgstr "Atascado estará disponible de nuevo en {time}."
 msgctxt "stuck"
 msgid "You cannot use Stuck in combat."
 msgstr "No puedes usar Atascado en combate."
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "dialogue_hint"
+msgid "Press 1-6 or click to answer. Esc to leave."
+msgstr "Pulsa 1-6 o haz clic para responder. Esc para salir."
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Quartermaster Eira"
+msgstr "Intendente Eira"
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Sergeant"
+msgstr "Sargento"
 
 #: scripts/client/world/interaction_texts.gd
 msgctxt "interact_notice"

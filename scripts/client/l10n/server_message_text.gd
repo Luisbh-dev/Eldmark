@@ -11,6 +11,10 @@ const CONTEXT: StringName = &"server"
 ## Templates by catalog key: the placeholders are exactly the parameter names of the message
 ## (a test checks every catalog key against this table, except the transitional [code]legacy.text[/code]).
 const TEMPLATES: Dictionary = {  # l10n ctx=server
+	&"dialogue.too_far": "You walked away from the conversation.",
+	&"dialogue.option_unavailable": "That is no longer an option.",
+	&"service.in_combat": "You cannot do that in combat.",
+	&"service.unavailable": "That service is not available yet.",
 }
 
 ## Ids already reported by [method push_warning], so an unknown message warns once.

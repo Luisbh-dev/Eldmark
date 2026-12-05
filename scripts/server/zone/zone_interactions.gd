@@ -226,6 +226,10 @@ func _apply(entity: NetEntity, item: Interactable, verb: int, s: int) -> int:
 				item.state = target
 				_apply_to_node(item)
 				_broadcast_state(item, s)
+		Interactable.Type.NPC, Interactable.Type.CIVILIAN:
+			# Talking: the dialogue subsystem shows the first node. An NPC without a dialogue has nothing to say.
+			if not _z._zone_dialogues.open(entity, item):
+				return InteractionRules.Result.NOT_ALLOWED
 		Interactable.Type.CHEST:
 			var granted: int = _grant_content(entity, item)
 			if granted != InteractionRules.Result.OK:

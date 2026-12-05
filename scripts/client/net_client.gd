@@ -138,6 +138,11 @@ signal interact_result(key: int, code: int, channel_ticks: int)
 ## The shared state of a door or lever changed (OBJECT_STATE with [constant Interactable.STATE_FIELD_ID]): the object's
 ## 1-based index in the zone's [InteractableRegistry] and its new state.
 signal interactable_state(index: int, state: int)
+## The server shows a dialogue node (DIALOGUE_SHOW, MUN-18): the session, the dialogue's key, the node index, the mask of the
+## options offered and the 1-based index of the speaking NPC in the zone's [InteractableRegistry].
+signal dialogue_shown(session: int, key: int, node: int, mask: int, npc_index: int)
+## The server ended a dialogue (DIALOGUE_CLOSE): the player walked away, died or the conversation finished.
+signal dialogue_closed(session: int)
 
 enum State {
 	## Without [method start].
@@ -513,6 +518,25 @@ func send_interact(key: int, verb: int = 0) -> bool:
 	request.key = key
 	request.verb = verb
 	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, request.encode()) == OK
+
+
+## Chooses option [param option] of the dialogue [param session] (DIALOGUE_CHOOSE, MUN-18). The server validates it.
+func send_dialogue_choose(session: int, option: int) -> bool:
+	if _state != State.IN_WORLD:
+		return false
+	var message := NetMessages.DialogueChoose.new()
+	message.session = session
+	message.option = option
+	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, message.encode()) == OK
+
+
+## Tells the server the player closed the dialogue [param session] (DIALOGUE_CLOSE).
+func send_dialogue_close(session: int) -> bool:
+	if _state != State.IN_WORLD:
+		return false
+	var message := NetMessages.DialogueClose.new()
+	message.session = session
+	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, message.encode()) == OK
 
 
 ## Sends a DEBUG_COMMAND ([constant NetProtocol.DEBUG_TELEPORT]...). The server only accepts it
@@ -1622,6 +1646,18 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 				_malformed_packets += 1
 			else:
 				interact_result.emit(interact.key, interact.code, interact.channel_ticks)
+		NetProtocol.MSG_DIALOGUE_SHOW:
+			var shown: NetMessages.DialogueShow = NetMessages.DialogueShow.decode(bytes)
+			if shown == null:
+				_malformed_packets += 1
+			else:
+				dialogue_shown.emit(shown.session, shown.key, shown.node, shown.mask, shown.npc)
+		NetProtocol.MSG_DIALOGUE_CLOSE:
+			var closed_dialogue: NetMessages.DialogueClose = NetMessages.DialogueClose.decode(bytes)
+			if closed_dialogue == null:
+				_malformed_packets += 1
+			else:
+				dialogue_closed.emit(closed_dialogue.session)
 		NetProtocol.MSG_SCOREBOARD:
 			_on_scoreboard(bytes)
 		NetProtocol.MSG_PARTY_ROSTER:

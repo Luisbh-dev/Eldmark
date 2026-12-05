@@ -387,6 +387,7 @@ var _zone_intents: ZoneIntents
 var _zone_events: ZoneEvents
 var _zone_bodies: ZoneBodies
 var _zone_interactions: ZoneInteractions
+var _zone_dialogues: ZoneDialogues
 
 
 ## Player record for the report: what is known about them while present and on leaving.
@@ -527,6 +528,7 @@ func _init() -> void:
 	_zone_events = ZoneEvents.new(self)
 	_zone_bodies = ZoneBodies.new(self)
 	_zone_interactions = ZoneInteractions.new(self)
+	_zone_dialogues = ZoneDialogues.new(self)
 
 
 func _ready() -> void:
@@ -1136,6 +1138,7 @@ func _physics_process(delta: float) -> void:
 	_zone_lingering._process_unstuck(s)
 	_metrics.end_section(SECTION_WAR)
 	_zone_interactions.step(s)
+	_zone_dialogues.step(s)
 	if _npc_system != null:
 		_metrics.begin_section(SECTION_NPC)
 		_npc_system.step(s)
