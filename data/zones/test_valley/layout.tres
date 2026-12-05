@@ -15,12 +15,14 @@
 script = ExtResource("1_cf0f6")
 id = &"east_wood"
 polygon = PackedVector2Array(330, -420, 560, -380, 590, -150, 430, -90, 300, -230)
+ground = 5
 density = 0.9
 
 [sub_resource type="Resource" id="Resource_pytdy"]
 script = ExtResource("1_cf0f6")
 id = &"south_wood"
 polygon = PackedVector2Array(-420, 520, -200, 560, -120, 470, -300, 400)
+ground = 5
 density = 0.85
 
 [sub_resource type="Resource" id="Resource_6tn7x"]
