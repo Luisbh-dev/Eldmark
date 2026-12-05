@@ -117,8 +117,11 @@ static func color_for(variant: StringName) -> Color:
 ## Looks for the [code]TrailBase[/code] and [code]TrailTip[/code] marks in the sword model [param model].
 ## With another model (another variant) it is called again and the samples are forgotten.
 func bind(model: Node) -> void:
-	_base = model.find_child(String(SwordModel.TRAIL_BASE_NAME), true, false) as Node3D
-	_tip = model.find_child(String(SwordModel.TRAIL_TIP_NAME), true, false) as Node3D
+	var definition: WeaponVisualDefinition = WeaponVisualDefinition.for_weapon(WeaponVisualDefinition.FALLBACK)
+	var base_name: StringName = definition.trail_base_marker if definition != null 			else SwordModel.TRAIL_BASE_NAME
+	var tip_name: StringName = definition.trail_tip_marker if definition != null 			else SwordModel.TRAIL_TIP_NAME
+	_base = model.find_child(String(base_name), true, false) as Node3D
+	_tip = model.find_child(String(tip_name), true, false) as Node3D
 	_samples.clear()
 	_rebuild()
 

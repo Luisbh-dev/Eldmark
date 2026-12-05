@@ -498,7 +498,7 @@ Every weapon is modeled by a Blender script with the conventions of [4.9](#49-cu
 the hilt pieces, so that the realm reads from the game camera. The first ones are the hatchet and the life staff (ART-66); the rest
 of the catalog (fire staff, crossbow, frost gauntlet, war hammer, greatsword, spear) follows ART-67 in the order the weapons arrive.
 
-`WeaponVisualDefinition` (ART-65, `data/weapons/visuals/<weapon>.tres`, client only) gathers per weapon: the model per realm, the
+`WeaponVisualDefinition` (ART-65, `data/visual/weapons/<weapon>.tres`, client only) gathers per weapon: the model per realm, the
 grip offset and rotation in the hand, the left-hand marker for two-handed weapons, the stance (idle pose and sheathing), the trail
 markers and the LOD ranges. `WeaponProps` reads it instead of constants per weapon. The server never loads it.
 

@@ -54,6 +54,26 @@ static func instantiate(variant: StringName = BASE, with_lods: bool = true) -> N
 	return root
 
 
+## Like [method instantiate] but from a GLB [param path] and with the LOD names and distances of
+## [param definition] (ART-65). Null if the GLB cannot be loaded.
+static func instantiate_from(path: String, definition: WeaponVisualDefinition) -> Node3D:
+	var scene: PackedScene = load(path) as PackedScene
+	if scene == null:
+		return null
+	var root: Node3D = scene.instantiate() as Node3D
+	if root == null:
+		return null
+	var near: MeshInstance3D = root.find_child(definition.lod0_name, true, false) as MeshInstance3D
+	var far: MeshInstance3D = root.find_child(definition.lod1_name, true, false) as MeshInstance3D
+	if near != null:
+		near.visibility_range_end = definition.lod_distance_m
+		near.visibility_range_end_margin = definition.lod_margin_m
+	if far != null:
+		far.visibility_range_begin = definition.lod_distance_m
+		far.visibility_range_begin_margin = definition.lod_margin_m
+	return root
+
+
 ## Distributes the visibility ranges: LOD0 up to [constant LOD_DISTANCE] and LOD1 from there.
 static func setup_lods(root: Node) -> void:
 	var near: MeshInstance3D = root.find_child(LOD0_NAME, true, false) as MeshInstance3D

@@ -18,6 +18,11 @@ extends RefCounted
 ## accessories of the weapon being carried (the bow, or the sword and shield) on remote players too: the
 ## active weapon comes from the weapon pair and the slot bit of its record (PRG-07 is visible).
 
+## [br][br]
+## [b]Data.[/b] What each hand carries, the realm models, the grip (rotation, offset and roll) and the trail
+## markers come from [WeaponVisualDefinition] ([code]data/visual/weapons/<weapon>.tres[/code], ART-65); the
+## constants below are only the values a definition falls back to, and the geometry of the placeholders.
+
 ## Names of the nodes that are created.
 const SWORD_ATTACHMENT: StringName = &"SwordAttachment"
 const SHIELD_ATTACHMENT: StringName = &"ShieldAttachment"
@@ -128,14 +133,16 @@ static func show_weapon(skeleton: Skeleton3D, weapon_id: int) -> bool:
 	var sword: BoneAttachment3D = skeleton.get_node_or_null(NodePath(SWORD_ATTACHMENT)) as BoneAttachment3D
 	var left: BoneAttachment3D = skeleton.get_node_or_null(NodePath(SHIELD_ATTACHMENT)) as BoneAttachment3D
 	var weapon: WeaponTicks = CombatCatalog.weapon(weapon_id)
-	var bow: bool = weapon != null and weapon.name == BOW_WEAPON
+	var definition: WeaponVisualDefinition = WeaponVisualDefinition.for_weapon(
+			weapon.name if weapon != null else WeaponVisualDefinition.FALLBACK)
+	var bow: bool = definition != null and definition.off_hand_prop == WeaponVisualDefinition.PROP_BOW
 	if sword != null:
-		sword.visible = not bow
+		sword.visible = definition == null or definition.main_hand_prop == WeaponVisualDefinition.PROP_SWORD
 	if left == null:
 		return bow
 	var shield: Node3D = left.get_node_or_null(NodePath(SHIELD_MESH)) as Node3D
 	if shield != null:
-		shield.visible = not bow
+		shield.visible = definition == null or definition.off_hand_prop == WeaponVisualDefinition.PROP_SHIELD
 	var bow_node: Node3D = left.get_node_or_null(NodePath(BOW_MESH)) as Node3D
 	if bow_node == null and bow:
 		bow_node = _make_bow()
@@ -153,16 +160,17 @@ static func set_sword_variant(skeleton: Skeleton3D, variant: StringName) -> void
 	var root: Node3D = _sword_root(skeleton)
 	if root == null:
 		return
-	var key: StringName = variant if SwordModel.MODELS.has(variant) else SwordModel.BASE
+	var definition: WeaponVisualDefinition = _sword_definition()
+	var key: StringName = variant if definition.has_variant(variant) else definition.base_variant
 	var current: Node3D = root.get_node_or_null(NodePath(SWORD_MODEL_INSTANCE)) as Node3D
 	if current == null or StringName(current.get_meta(&"variant", &"")) == key:
 		return
-	var model: Node3D = SwordModel.instantiate(key)
+	var model: Node3D = SwordModel.instantiate_from(definition.model_path(key), definition)
 	if model == null:
 		return
 	model.name = SWORD_MODEL_INSTANCE
 	model.set_meta(&"variant", key)
-	model.rotation_degrees = Vector3(0.0, SWORD_ROLL_DEG, 0.0)
+	model.rotation_degrees = Vector3(0.0, definition.roll_deg, 0.0)
 	root.remove_child(current)
 	current.queue_free()
 	root.add_child(model)
@@ -199,6 +207,23 @@ static func get_sword_node(skeleton: Skeleton3D) -> Node3D:
 	return _sword_root(skeleton)
 
 
+# The visual definition of the sword in the right hand: the one of the sword and shield, or, if the data is
+# missing, one built from the constants of this class (the grip the sword always had).
+static func _sword_definition() -> WeaponVisualDefinition:
+	var definition: WeaponVisualDefinition = WeaponVisualDefinition.for_weapon(WeaponVisualDefinition.FALLBACK)
+	if definition != null and not definition.models.is_empty():
+		return definition
+	var fallback := WeaponVisualDefinition.new()
+	fallback.weapon_id = WeaponVisualDefinition.FALLBACK
+	fallback.main_hand_prop = WeaponVisualDefinition.PROP_SWORD
+	fallback.off_hand_prop = WeaponVisualDefinition.PROP_SHIELD
+	fallback.models = SwordModel.MODELS.duplicate()
+	fallback.grip_rotation_deg = SWORD_GRIP_ROTATION_DEG
+	fallback.grip_offset = SWORD_GRIP_OFFSET
+	fallback.roll_deg = SWORD_ROLL_DEG
+	return fallback
+
+
 # The [constant SWORD_MODEL_NODE] node of the sword, or null (no sword installed or with the fallback box).
 static func _sword_root(skeleton: Skeleton3D) -> Node3D:
 	if skeleton == null:
@@ -224,21 +249,22 @@ static func _attach(skeleton: Skeleton3D, node_name: StringName, bone: StringNam
 # The real sword: the SwordModel model inside a node that places it in the hand. If the GLB does not
 # load, the usual box.
 static func _make_sword_node() -> Node3D:
-	var model: Node3D = SwordModel.instantiate(SwordModel.BASE)
+	var definition: WeaponVisualDefinition = _sword_definition()
+	var model: Node3D = SwordModel.instantiate_from(definition.model_path(definition.base_variant), definition)
 	if model == null:
 		push_warning("[WeaponProps] No carga el modelo de la espada: se usa la caja de reserva")
 		return _make_sword()
 	var root := Node3D.new()
 	root.name = SWORD_MODEL_NODE
 	root.set_meta(&"placeholder", false)
-	root.rotation_degrees = SWORD_GRIP_ROTATION_DEG
-	root.position = SWORD_GRIP_OFFSET
+	root.rotation_degrees = definition.grip_rotation_deg
+	root.position = definition.grip_offset
 	model.name = SWORD_MODEL_INSTANCE
-	model.set_meta(&"variant", SwordModel.BASE)
-	model.rotation_degrees = Vector3(0.0, SWORD_ROLL_DEG, 0.0)
+	model.set_meta(&"variant", definition.base_variant)
+	model.rotation_degrees = Vector3(0.0, definition.roll_deg, 0.0)
 	root.add_child(model)
 	var trail := SwordTrail.new()
-	trail.set_tint(SwordTrail.color_for(SwordModel.BASE))
+	trail.set_tint(SwordTrail.color_for(definition.base_variant))
 	root.add_child(trail)
 	trail.bind(model)
 	return root
