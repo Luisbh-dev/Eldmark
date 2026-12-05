@@ -2350,7 +2350,7 @@ registered:
   built earlier in that attempt. `build`, `acknowledge` and `is_dirty` receive the `net_id`, and are never
   called after `finish` or `drop`. `track` goes in `_process_arrivals` as soon as the entity exists, before the
   `on_arrival` spot, and a `mark_critical(net_id, &"starter_kit")` done in `on_arrival` goes out in the `step` of that same
-  tick (after "registrations"). `on_departure(net_id)` goes in `ZoneServer._remove_player` right after
+  tick (after "registrations"). `on_departure(net_id)` goes in `ZoneBodies._remove_player` right after
   `_scores.forget(net_id)`. Through there pass the "Exit", the body withdrawn after a combat exit and the departure
   without save (`_on_save_rejected` and the `revoked` `lease_lost`), whose `finish` no longer does anything after the `drop`. In
   both shutdowns (`stop` and `close_instance`), the `finish` calls are in `ZoneServer._wind_down`, before

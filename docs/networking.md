@@ -433,7 +433,7 @@ never sent the HELLO held one until the 5 s `auth_timeout` (and reopens within o
 with about 68 sockets left the zone inaccessible, and legitimate clients did not even receive a
 REJECT because ENet silently drops their connection. Therefore:
 
-- **Per-IP cap on connect.** `ZoneServer._on_peer_authenticating` counts the connections from the
+- **Per-IP cap on connect.** `ZoneSessions._on_peer_authenticating` counts the connections from the
   same IP (those still authenticating count too) and, if there are already 4 and it is not
   loopback, answers `REJECT TOO_MANY_CONNECTIONS` and disconnects, without waiting for the HELLO.
   IPv6 addresses are counted by /64 prefix (`ServerAuth.address_group`): whoever has IPv6 has a
@@ -1415,7 +1415,9 @@ func _physics_process(delta: float) -> void:
 This is a phase 2 sketch: the normative order, with all the steps that have been added since (NPC
 brains, combat with abilities, projectiles, effects and the phase 4 knocked-down state
 ([abilities.md 4.1](abilities.md#41-tick-order-completes-fortressmd-17)), forts, NPCs, the social step and the
-per-section metrics), is the one in the header of `scripts/server/zone_server.gd`.
+per-section metrics), is the one in the header of `scripts/server/zone_server.gd`, which is also the code that calls
+the steps: the work of each one lives in the subsystems of `scripts/server/zone/` (TEC-65, see
+[architecture.md](architecture.md#zones-and-processes)), but their order is decided only in `_physics_process`.
 
 - **Staggered sends.** Each client receives its snapshot on the ticks matching the parity of its
   `net_id`, so the cost is spread across the two ticks of the interval. Each party's PARTY_STATUS
@@ -1746,7 +1748,7 @@ a rate excess.
 **Cooldown after a kick (finding S6).** Warnings and buckets live in the `ServerPeer`,
 which is created new and full on every connection: a kicked client came back within one RTT with 0 warnings and
 full bursts (measured: 10 kicks per second with the same name and the same IP, without any
-REJECT). Now `ZoneServer._kick` records a 30 s `_kick_until` entry:
+REJECT). Now `ZoneSessions._kick` records a 30 s `_kick_until` entry:
 
 - **Key.** `ip:<group>` (`ServerAuth.address_group`) if the IP is not loopback; if it is (there is no per-IP
   cap), `name:<normalized name>` with the name it had already given. Kicks that are not the client's
