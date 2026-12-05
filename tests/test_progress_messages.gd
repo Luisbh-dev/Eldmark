@@ -477,11 +477,11 @@ func test_player_spawn_carries_level_and_appearance() -> void:
 	spawn.appearance = PackedByteArray([1, 2, 3])
 	assert_eq(spawn.encode().slice(name_end + 1), PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]), "8 B a 0")
 	assert_null(NetMessages.EntitySpawn.decode(bytes.slice(0, bytes.size() - 1)), "one byte short")
-	# The NPC does not change: its u16 npc_def_id after the name.
+	# The NPC carries its u16 npc_def_id and, since MUN-50, 7 B more after the name.
 	spawn.kind = NetProtocol.EntityKind.NPC
 	spawn.npc_def_id = 0x0102
 	var npc: PackedByteArray = spawn.encode()
-	assert_eq(npc.size(), name_end + 2, "the NPC still has 2 B after the name")
+	assert_eq(npc.size(), name_end + 9, "the NPC has 2 B and the 7 B of MUN-50 after the name")
 	assert_eq(npc.decode_u16(name_end), 0x0102, "its npc_def_id")
 	var npc_back: NetMessages.EntitySpawn = NetMessages.EntitySpawn.decode(npc)
 	if assert_not_null(npc_back, "decode of the NPC"):
