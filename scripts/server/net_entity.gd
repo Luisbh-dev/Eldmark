@@ -51,6 +51,11 @@ var flags: int = 0
 var node: Node3D
 ## Rises (modulo 4) with each teleport, so the client does not interpolate the jump.
 var teleport_counter: int = 0
+## true while the activity LOD has this NPC asleep (MUN-51): combat, history and the simulation loop skip it. Change it with
+## [method set_dormant].
+var dormant: bool = false
+## Counts every change of [member dormant] in the process, so whoever caches a list of the awake can tell it is stale.
+static var dormancy_changes: int = 0
 ## Quantized health carried by its snapshot record ([method EntityRecord.quantize_health]).
 var health_q: int = EntityRecord.HEALTH_Q_FULL
 ## Health, max health, state bits ([constant NetMessages.STATUS_IN_COMBAT] and company) and respawn
@@ -82,6 +87,13 @@ var appearance: PackedByteArray = PackedByteArray()
 
 
 ## Global position of the entity (the feet, if it is a player).
+## Puts the entity to sleep or wakes it (see [member dormant]).
+func set_dormant(value: bool) -> void:
+	if dormant != value:
+		dormant = value
+		dormancy_changes += 1
+
+
 func get_position() -> Vector3:
 	if not is_instance_valid(node):
 		return Vector3.ZERO

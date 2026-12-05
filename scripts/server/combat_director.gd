@@ -132,6 +132,10 @@ var _pick_spawn: Callable
 var _combatants: Dictionary[int, Combatant] = {}
 var _sorted: Array[Combatant] = []
 var _sorted_dirty: bool = false
+# The awake subset of _sorted and what it was built from (see get_active_sorted).
+var _active: Array[Combatant] = []
+var _active_source: Array[Combatant] = []
+var _active_version: int = -1
 # The zone's static list of respawn points (all of them, in scene order), read the
 # first time.
 var _all_respawn_points: Array[Node3D] = []
@@ -229,6 +233,22 @@ func get_sorted() -> Array[Combatant]:
 	return _sorted
 
 
+## The combatants of [method get_sorted] that are not asleep ([member NetEntity.dormant], MUN-51): the ones the tick works on.
+## It is the same array while nobody falls asleep or wakes.
+func get_active_sorted() -> Array[Combatant]:
+	var sorted: Array[Combatant] = get_sorted()
+	if _active_source == sorted and _active_version == NetEntity.dormancy_changes:
+		return _active
+	_active_source = sorted
+	_active_version = NetEntity.dormancy_changes
+	var active: Array[Combatant] = []
+	for combatant: Combatant in sorted:
+		if not combatant.entity.dormant:
+			active.append(combatant)
+	_active = active
+	return _active
+
+
 func size() -> int:
 	return _combatants.size()
 
@@ -239,7 +259,7 @@ func size() -> int:
 ## own commitment effects, resolves, applies, status effects, environment, respawns and
 ## publishing. [param space] is the world's physics space (line of sight).
 func process_tick(s: int, space: PhysicsDirectSpaceState3D) -> void:
-	var list: Array[Combatant] = get_sorted()
+	var list: Array[Combatant] = get_active_sorted()
 	if list.is_empty():
 		return
 	# Step 2: freeze.

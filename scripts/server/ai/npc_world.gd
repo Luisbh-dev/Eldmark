@@ -28,6 +28,9 @@ var tick: int = 0
 
 # Possible targets for this tick: alive, without respawn protection and not dummies.
 var _candidates: Array[Combatant] = []
+# The same candidates grouped by realm code (each group in ascending net_id): a query only walks the realms hostile to
+# the asker, which for the neutral bestiary is the players alone.
+var _by_realm: Dictionary[int, Array] = {}
 var _candidates_tick: int = -1
 # (NPC's side · 16 + the other's side) -> whether there is damage between them in the zone.
 var _hostile_cache: Dictionary[int, bool] = {}
@@ -62,21 +65,27 @@ func query_targets(position: Vector3, radius: float, realm: int, ignores_safe_ar
 	if _candidates_tick != tick:
 		_rebuild_candidates()
 	var radius_squared: float = radius * radius
-	for candidate: Combatant in _candidates:
-		var other: Vector3 = candidate.entity.get_position()
-		var dx: float = other.x - position.x
-		var dz: float = other.z - position.z
-		if dx * dx + dz * dz > radius_squared:
+	var groups_used: int = 0
+	for other_realm: int in _by_realm:
+		if not _is_hostile(realm, other_realm):
 			continue
-		if not _is_hostile(realm, candidate.get_realm()):
-			continue
-		var in_own_camp: bool = safe_areas != null and safe_areas.contains_own(realm, other)
-		if ignores_safe_area:
-			if not in_own_camp:
+		groups_used += 1
+		for candidate: Combatant in _by_realm[other_realm]:
+			var other: Vector3 = candidate.entity.get_position()
+			var dx: float = other.x - position.x
+			var dz: float = other.z - position.z
+			if dx * dx + dz * dz > radius_squared:
 				continue
-		elif safe_areas != null and safe_areas.contains_own(candidate.get_realm(), other):
-			continue
-		_results.append(candidate)
+			var in_own_camp: bool = safe_areas != null and safe_areas.contains_own(realm, other)
+			if ignores_safe_area:
+				if not in_own_camp:
+					continue
+			elif safe_areas != null and safe_areas.contains_own(candidate.get_realm(), other):
+				continue
+			_results.append(candidate)
+	if groups_used > 1:
+		# Ascending net_id, as the whole list used to come (ties between equal scores break the same way).
+		_results.sort_custom(func(a: Combatant, b: Combatant) -> bool: return a.get_id() < b.get_id())
 	return _results
 
 
@@ -181,17 +190,22 @@ func clear() -> void:
 	_groups.clear()
 	tokens.clear()
 	_candidates.clear()
+	_by_realm.clear()
 	_candidates_tick = -1
 
 
 func _rebuild_candidates() -> void:
 	_candidates_tick = tick
 	_candidates.clear()
+	_by_realm.clear()
 	for candidate: Combatant in combat.get_sorted():
 		# An invisible GM is not a target for NPCs (docs/platform.md §9.1).
 		if candidate.is_dead() or candidate.immortal or candidate.is_protected(tick) or candidate.is_gm_invisible():
 			continue
 		_candidates.append(candidate)
+		var group: Array = _by_realm.get(candidate.get_realm(), [])
+		group.append(candidate)
+		_by_realm[candidate.get_realm()] = group
 
 
 func _is_hostile(my_realm: int, other_realm: int) -> bool:

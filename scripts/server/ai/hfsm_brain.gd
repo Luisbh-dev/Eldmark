@@ -331,6 +331,7 @@ func sleep(tick: int) -> void:
 	_look_yaw = _rest_yaw
 	_path = PackedVector3Array()
 	_position = _post
+	_combatant.heal_full()
 	_rest_until = tick + _rng.randi_range(PATROL_REST_TICKS.x, PATROL_REST_TICKS.y)
 
 

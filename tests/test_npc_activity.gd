@@ -132,3 +132,65 @@ func test_with_the_lod_off_everything_thinks_at_the_combat_rate() -> void:
 	var thinks: int = brain.get_think_count()
 	await _rig.advance(120)
 	assert_true(brain.get_think_count() - thinks >= 18 and brain.get_think_count() - thinks <= 22)
+
+
+func test_a_sleeping_npc_is_out_of_the_combat_and_history_loops_and_a_woken_one_is_back() -> void:
+	var player: int = await _start(1, FAR_PLAYER)
+	await _rig.advance(NpcActivity.EVALUATION_TICKS * 2)
+	var net_id: int = _first_brain().get_net_id()
+	var entity: NetEntity = _rig.entity(net_id)
+	assert_true(entity.dormant, "the entity is dormant")
+	var combat: CombatDirector = _rig.server.get_combat()
+	assert_false(combat.get_active_sorted().has(combat.get_combatant(net_id)), "combat does not work on it")
+	assert_true(combat.get_active_sorted().has(combat.get_combatant(player)), "but it does on the player")
+	var tick: int = _rig.server.get_tick()
+	assert_false(_rig.server.get_history().has_tick(net_id, tick), "history does not record it")
+	assert_true(_rig.server.get_history().has_tick(player, tick), "and records the player")
+	_rig.server.teleport(player, CAMP + Vector3(60.0, 0.0, 0.0))
+	await _rig.advance(NpcActivity.EVALUATION_TICKS * 2)
+	assert_false(entity.dormant, "woken")
+	assert_true(combat.get_active_sorted().has(combat.get_combatant(net_id)), "combat works on it again")
+
+
+func test_a_camp_sleeping_back_at_its_post_heals_its_npcs_and_returns_them() -> void:
+	var player: int = await _start(1, CAMP + Vector3(100.0, 0.0, 0.0))
+	await _rig.advance(NpcActivity.EVALUATION_TICKS * 2)
+	var brain: HfsmBrain = _first_brain()
+	var combatant: Combatant = _rig.combatant(brain.get_net_id())
+	combatant.health = maxi(combatant.max_health / 2, 1)
+	_rig.character(brain.get_net_id()).global_position += Vector3(3.0, 0.0, 0.0)
+	_rig.server.teleport(player, FAR_PLAYER)
+	await _rig.advance(NpcActivity.EVALUATION_TICKS * 3)
+	assert_true(_activity().is_asleep(brain.get_net_id()))
+	assert_eq(combatant.health, combatant.max_health, "it sleeps healed")
+	assert_true(_rig.character(brain.get_net_id()).global_position.distance_to(CAMP) < 0.5, "and at its post")
+
+
+func test_the_realm_grouped_query_returns_the_same_targets_in_the_same_order_as_a_full_scan() -> void:
+	await _start(1, FAR_PLAYER)
+	var other: int = _rig.add_player(NpcRig.SOLMARCH, Vector3(-30.0, 0.05, 0.0))
+	var third: int = _rig.add_player(NpcRig.VARDHEIM, Vector3(-20.0, 0.05, 5.0))
+	await _rig.advance(NpcActivity.EVALUATION_TICKS * 2)
+	var world: NpcWorld = _rig.npcs().get_world()
+	world.begin_tick(_rig.server.get_tick() + 1)
+	var found: Array[Combatant] = world.query_targets(Vector3(-25.0, 0.0, 0.0), 40.0, RealmCatalog.NEUTRAL_CODE, false)
+	var ids: Array[int] = []
+	for combatant: Combatant in found:
+		ids.append(combatant.get_id())
+	var expected: Array[int] = []
+	for combatant: Combatant in _rig.server.get_combat().get_sorted():
+		var offset: Vector3 = combatant.entity.get_position() - Vector3(-25.0, 0.0, 0.0)
+		if combatant.is_alive() and not combatant.is_protected(world.tick) and Vector2(offset.x, offset.z).length() <= 40.0 \
+				and combatant.entity.kind == NetProtocol.EntityKind.PLAYER:
+			expected.append(combatant.get_id())
+	assert_true(ids.has(other) and ids.has(third), "both realms' players are found")
+	assert_eq(ids, expected, "ascending net_id, as the whole list used to give")
+
+
+func test_the_stress_scene_puts_most_of_the_camps_to_sleep_and_reports_its_cost() -> void:
+	var scene := NpcStress.new()
+	var result: Dictionary = await scene.run(tree, 20, 4, 5, 120, true, 150, 7, true)
+	await scene.stop()
+	assert_eq(result["npcs"], 80, "20 camps of 4")
+	assert_true(int(result["asleep"]) >= 60, "with the bots in one corner almost everything sleeps: %d" % int(result["asleep"]))
+	assert_true(int(result["npc_p50_us"]) >= 0 and result["sections"].has("npc_cost"), "the NPC cost is measured per tick")

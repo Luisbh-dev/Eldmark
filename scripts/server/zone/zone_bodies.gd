@@ -157,6 +157,7 @@ func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector
 	if entity == null:
 		return -1
 	_z._npcs[entity.net_id] = brain
+	_z._npc_ids_dirty = true
 	var combatant: Combatant = _z._combat.get_combatant(entity.net_id)
 	if definition != null:
 		# Its definition rules: health, weapon, safe zone and the number the client sees (model and boss bar).
@@ -512,6 +513,7 @@ func _remove_player(entity: NetEntity, s: int, reason: int, bleed: bool = true,
 	_z._queues.erase(net_id)
 	_z._fakes.erase(net_id)
 	_z._npcs.erase(net_id)
+	_z._npc_ids_dirty = true
 	_z._lingering.erase(net_id)
 	_z._lingering_save_reasons.erase(net_id)
 	_z._scores.forget(net_id)
@@ -548,6 +550,7 @@ func _clear_players() -> void:
 	_z._queues.clear()
 	_z._fakes.clear()
 	_z._npcs.clear()
+	_z._npc_ids_dirty = true
 	_z._lingering.clear()
 	_z._lingering_save_reasons.clear()
 	_z._scores.clear()

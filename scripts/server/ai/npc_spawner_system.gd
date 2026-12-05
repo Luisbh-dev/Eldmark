@@ -310,8 +310,8 @@ func step(tick: int) -> void:
 	for slot: Slot in _slots:
 		_step_slot(slot, tick)
 	_remove_corpses(tick)
-	if _activity != null and tick % NpcActivity.EVALUATION_TICKS == 0:
-		_activity.evaluate(tick, _slots, _player_positions())
+	if _activity != null:
+		_activity.evaluate(tick, _slots, Callable(self, "_player_positions"))
 	if tick % FULL_RESPAWN_CHECK_TICKS == 0:
 		_check_full_respawns(tick)
 	if _debug_enabled and tick % DEBUG_INTERVAL_TICKS == 0:
@@ -403,6 +403,9 @@ func _desired(slot: Slot) -> Dictionary:
 
 func _step_slot(slot: Slot, tick: int) -> void:
 	var key: int = slot.state.owner * 8 + slot.state.phase if slot.state != null else 0
+	# Nothing to do for an active post that is full, whose wanted state did not change and with no respawn pending.
+	if slot.active and key == slot.state_key and not slot.need_fill and slot.due.is_empty():
+		return
 	if key != slot.state_key or slot.wanted.is_empty():
 		slot.state_key = key
 		slot.wanted = _desired(slot)
