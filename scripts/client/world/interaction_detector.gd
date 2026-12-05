@@ -83,7 +83,7 @@ func _process(delta: float) -> void:
 	var dir: Vector3 = Vector3.FORWARD
 	if is_instance_valid(_rig):
 		dir = _rig.get_aim_ray().get("direction", Vector3.FORWARD)
-	var blocked: bool = _ui_root != null and _ui_root.is_input_blocked()
+	var blocked: bool = _ui_root != null and _ui_root.has_open_window()
 	update_target(chest, dir, _downed_ally_near(), blocked or _channel_key != 0 or _is_dead())
 	if _channel_key != 0:
 		_channel_elapsed += delta

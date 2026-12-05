@@ -736,12 +736,12 @@ func _setup_interaction(character: PlayerCharacter) -> void:
 	var prompt: InteractionPrompt = InteractionPrompt.new()
 	prompt.name = "InteractionPrompt"
 	var window: InscriptionWindow = InscriptionWindow.new()
+	# The prompt lives with the HUD (its own layer is the HUD's); the window goes with the other windows.
+	add_child(prompt)
 	if _ui_root != null:
-		_ui_root.get_layer(UIRoot.Layer.HUD).add_child(prompt)
 		_ui_root.get_layer(UIRoot.Layer.WINDOWS).add_child(window)
 		_ui_root.register_window(window, UIRoot.POLICY_WINDOW)
 	else:
-		add_child(prompt)
 		add_child(window)
 	window.bind_camera(_camera_rig)
 	_interaction = InteractionDetector.new()
