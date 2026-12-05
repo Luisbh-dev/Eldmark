@@ -32,3 +32,8 @@ updates:
       interval: weekly
     commit-message:
       prefix: "Platform"
+    # PostgreSQL is a major upgrade of the database itself (16 to 19 needs dump/restore or pg_upgrade
+    # and a plan for the data), not a base-image bump. Minor and patch releases of 16 still come.
+    ignore:
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
