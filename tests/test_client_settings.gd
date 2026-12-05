@@ -82,11 +82,12 @@ func test_the_schema_covers_every_requested_setting() -> void:
 			ClientSettings.SHADOWS, ClientSettings.GRASS_DISTANCE, ClientSettings.ANTIALIASING,
 			ClientSettings.MOUSE_SENSITIVITY, ClientSettings.INVERT_Y, ClientSettings.FOV,
 			ClientSettings.DEFAULT_SHOULDER, ClientSettings.LANGUAGE, ClientSettings.DAMAGE_NUMBERS,
-			ClientSettings.NAMEPLATES, ClientSettings.HINTS, ClientSettings.HELP_BAR]:
+			ClientSettings.NAMEPLATES, ClientSettings.HINTS, ClientSettings.HELP_BAR,
+			ClientSettings.LIGHT_EFFECTS]:
 		assert_true(ids.has(id), "setting %s is missing" % id)
 	for bus: StringName in AudioBuses.ALL:
 		assert_true(ids.has(ClientSettings.volume_id(bus)), "the volume of %s is missing" % bus)
-	assert_eq(ids.size(), 17 + AudioBuses.ALL.size())
+	assert_eq(ids.size(), 18 + AudioBuses.ALL.size())
 	var seen_ids: Dictionary = {}
 	var seen_keys: Dictionary = {}
 	for spec: Dictionary in ClientSettings.get_schema():
@@ -692,3 +693,35 @@ func test_the_real_hud_nodes_follow_the_interface_settings() -> void:
 	settings.reset_all()
 	assert_true(hud.get_damage_numbers().visible)
 	assert_true(hud.get_nameplates().visible)
+
+
+# --- Light effects (C14) -----------------------------------------------------------------------
+
+func test_light_effects_option_hides_the_group_and_leaves_game_information() -> void:
+	assert_eq(ClientSettings.get_default(ClientSettings.LIGHT_EFFECTS), true, "on by default")
+	assert_eq(ClientSettings.get_spec(ClientSettings.LIGHT_EFFECTS)["tab"], ClientSettings.TAB_GRAPHICS)
+	var effect := Node3D.new()
+	effect.add_to_group(LevelUpBurst.GROUP)
+	var information := Node3D.new()  # as the capture ring: game information, not in the group
+	tree.root.add_child(effect)
+	tree.root.add_child(information)
+	var settings := ClientSettings.new()
+	settings.set_value(ClientSettings.LIGHT_EFFECTS, false)
+	settings.apply_value(ClientSettings.LIGHT_EFFECTS, tree)
+	assert_false(effect.visible, "the light effect is hidden")
+	assert_true(information.visible, "game information is not")
+	assert_false(LevelUpBurst.enabled, "and new flashes are not created")
+	assert_true(LevelUpBurst.spawn_on(information) == null)
+	settings.set_value(ClientSettings.LIGHT_EFFECTS, true)
+	settings.apply_value(ClientSettings.LIGHT_EFFECTS, tree)
+	assert_true(effect.visible and LevelUpBurst.enabled, "turning it on brings them back")
+	assert_false(CaptureRing.new().is_in_group(LevelUpBurst.GROUP), "the capture ring stays out of the group")
+	effect.free()
+	information.free()
+	# It is saved and read back with the rest of the settings.
+	settings.set_value(ClientSettings.LIGHT_EFFECTS, false)
+	assert_eq(settings.save_file("user://test_light_effects.cfg"), OK)
+	var back := ClientSettings.load_from("user://test_light_effects.cfg")
+	assert_eq(back.get_value(ClientSettings.LIGHT_EFFECTS), false, "persisted in the client config")
+	DirAccess.remove_absolute(ProjectSettings.globalize_path("user://test_light_effects.cfg"))
+	LevelUpBurst.enabled = true

@@ -419,6 +419,10 @@ msgid "Language"
 msgstr ""
 
 #: scripts/client/ui/client_settings.gd
+msgid "Light effects"
+msgstr ""
+
+#: scripts/client/ui/client_settings.gd
 msgid "Mouse sensitivity"
 msgstr ""
 
