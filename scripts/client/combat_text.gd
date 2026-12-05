@@ -199,12 +199,16 @@ static func status_title(status_id: int) -> String:
 	var status: StatusTicks = CombatCatalog.status(status_id)
 	if status == null:
 		return ""
+	if StatusText.has(status.name):
+		return StatusText.title(status.name)
 	return STATUS_TITLES.get(status.name, String(status.name).capitalize())
 
 
 ## Short description of effect [param status_id] (empty if it has none).
 static func status_description(status_id: int) -> String:
 	var status: StatusTicks = CombatCatalog.status(status_id)
+	if status != null and StatusText.has(status.name):
+		return StatusText.description(status.name)
 	return STATUS_DESCRIPTIONS.get(status.name, "") if status != null else ""
 
 

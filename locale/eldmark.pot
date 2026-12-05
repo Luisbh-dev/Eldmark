@@ -214,6 +214,66 @@ msgctxt "realm"
 msgid "Vardheim"
 msgstr ""
 
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "Staggers and knockbacks do not move you."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You deal less damage. Each stack adds to it."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You receive less healing."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You take less damage."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You take more damage. Each stack adds to it."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "Your hits heal you for part of the damage they deal."
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Fortified"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Lifesteal"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Unstoppable"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Vulnerable"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Weakened"
+msgstr ""
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Wounds that will not close"
+msgstr ""
+
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"

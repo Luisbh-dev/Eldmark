@@ -217,6 +217,66 @@ msgctxt "realm"
 msgid "Vardheim"
 msgstr "Vardheim"
 
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "Staggers and knockbacks do not move you."
+msgstr "Los tambaleos y empujones no te mueven."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You deal less damage. Each stack adds to it."
+msgstr "Haces menos daño. Cada acumulación suma."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You receive less healing."
+msgstr "Recibes menos curación."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You take less damage."
+msgstr "Recibes menos daño."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "You take more damage. Each stack adds to it."
+msgstr "Recibes más daño. Cada acumulación suma."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_description"
+msgid "Your hits heal you for part of the damage they deal."
+msgstr "Tus golpes te curan parte del daño que hacen."
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Fortified"
+msgstr "Fortalecido"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Lifesteal"
+msgstr "Robo de vida"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Unstoppable"
+msgstr "Imparable"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Vulnerable"
+msgstr "Vulnerable"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Weakened"
+msgstr "Debilitado"
+
+#: scripts/client/l10n/status_text.gd
+msgctxt "status_title"
+msgid "Wounds that will not close"
+msgstr "Heridas que no cierran"
+
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"

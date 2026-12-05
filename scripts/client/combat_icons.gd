@@ -46,6 +46,12 @@ const STATUS_COLORS: Dictionary[StringName, Color] = {
 	&"slowed": Color(0.3, 0.42, 0.72, 1.0),
 	&"rooted": Color(0.48, 0.36, 0.18, 1.0),
 	&"potion_regen": Color(0.24, 0.58, 0.3, 1.0),
+	&"fortified": Color(0.28, 0.46, 0.7, 1.0),
+	&"vulnerable": Color(0.74, 0.3, 0.14, 1.0),
+	&"weaken": Color(0.5, 0.34, 0.6, 1.0),
+	&"healing_down": Color(0.55, 0.5, 0.18, 1.0),
+	&"lifesteal": Color(0.7, 0.14, 0.34, 1.0),
+	&"unstoppable": Color(0.82, 0.62, 0.2, 1.0),
 }
 const HARMFUL_COLOR: Color = Color(0.55, 0.15, 0.2, 1.0)
 const BENEFICIAL_COLOR: Color = Color(0.22, 0.52, 0.3, 1.0)
