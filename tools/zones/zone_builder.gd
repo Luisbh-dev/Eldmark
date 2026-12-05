@@ -229,12 +229,22 @@ func _timed(step: StringName, work: Callable) -> void:
 	print("[zone] %s: %.2f s" % [step, timings[step]])
 
 
+## Writes validate.json. A run of only some steps (the plan view, say) keeps what an earlier run measured
+## (times, terrain size) and, if it did not validate, the problems it found.
 func _write_report(steps: Array[StringName]) -> void:
+	var previous: Dictionary = {}
+	if FileAccess.file_exists(report_dir + "/validate.json"):
+		var parsed: Variant = JSON.parse_string(FileAccess.get_file_as_string(report_dir + "/validate.json"))
+		if parsed is Dictionary:
+			previous = parsed
+	var merged_timings: Dictionary = previous.get("timings_s", {})
+	merged_timings.merge(timings, true)
+	var validated: bool = steps.has(&"validate") or not previous.has("problems")
 	var report: Dictionary = {
 		"zone": String(layout.zone_id),
 		"steps": steps.map(func(s: StringName) -> String: return String(s)),
-		"timings_s": timings,
-		"problems": Array(problems),
+		"timings_s": merged_timings,
+		"problems": Array(problems) if validated or not problems.is_empty() else previous["problems"],
 	}
 	if field != null:
 		var roads: Dictionary = {}
