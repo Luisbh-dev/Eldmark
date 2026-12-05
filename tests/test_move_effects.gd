@@ -81,7 +81,7 @@ func test_speed_factor_takes_the_slowest_and_the_fastest() -> void:
 	assert_true(d.out.rooted, "rooted")
 	assert_false(d.out.allow_jump, "no jump")
 	# An effect that speeds up (> 1) multiplies with the slowest one.
-	_mutate("res://data/combat/slowed.tres", &"move_speed_scale", 1.5)
+	_mutate("res://data/combat/shared/status/slowed.tres", &"move_speed_scale", 1.5)
 	var fast := _driver()
 	ActionMachine.impose_move_effect(fast.c, CombatCatalog.status_id(&"slowed"), fast.tick + 100)
 	fast.step()

@@ -2,9 +2,9 @@
 
 [ext_resource type="Script" path="res://scripts/shared/combat/combat_rules.gd" id="1_rules"]
 [ext_resource type="Script" path="res://scripts/shared/combat/ability_definition.gd" id="2_ability"]
-[ext_resource type="Resource" path="res://data/combat/potion_health.tres" id="3_potion_health"]
-[ext_resource type="Resource" path="res://data/combat/potion_stamina.tres" id="4_potion_stamina"]
-[ext_resource type="Resource" path="res://data/combat/squire.tres" id="5_squire"]
+[ext_resource type="Resource" path="res://data/combat/shared/consumables/potion_health.tres" id="3_potion_health"]
+[ext_resource type="Resource" path="res://data/combat/shared/consumables/potion_stamina.tres" id="4_potion_stamina"]
+[ext_resource type="Resource" path="res://data/combat/templates/squire.tres" id="5_squire"]
 
 [resource]
 script = ExtResource("1_rules")

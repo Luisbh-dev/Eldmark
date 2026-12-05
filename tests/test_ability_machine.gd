@@ -82,7 +82,7 @@ func test_the_edge_starts_the_ability_and_the_commit_sets_its_cooldown() -> void
 
 
 func test_cast_zero_commits_on_the_tick_it_starts() -> void:
-	_mutate("res://data/combat/shield_bash.tres", &"cast_s", 0.0)
+	_mutate("res://data/combat/sword_shield/abilities/shield_bash.tres", &"cast_s", 0.0)
 	var bash: AbilityTicks = _ability(&"shield_bash")
 	assert_eq(bash.cast_ticks, 0, "cast 0")
 	var d := _sword_driver()
@@ -213,7 +213,7 @@ func test_releasing_moving_and_the_cap_end_the_channel() -> void:
 	assert_eq(capped.c.action, Action.NONE, "at 372 ticks it ends on its own")
 	assert_eq(capped.c.ability_ready[2], q + 372 + 1080, "with its cooldown")
 	# Moving, if the data says so.
-	_mutate("res://data/combat/shield_wall.tres", &"channel_breaks_on_move", true)
+	_mutate("res://data/combat/sword_shield/abilities/shield_wall.tres", &"channel_breaks_on_move", true)
 	var mover := _sword_driver()
 	mover.step(ABILITY_3)
 	var m: int = mover.tick

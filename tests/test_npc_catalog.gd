@@ -135,7 +135,7 @@ func test_only_the_captains_heavy_strike_is_unblockable() -> void:
 
 func test_the_unblockable_flag_is_server_only_and_does_not_change_the_prediction_hash() -> void:
 	var with_flag: int = CombatCatalog.prediction_hash()
-	var crush: AttackDefinition = load("res://data/combat/npc_captain_crush.tres") as AttackDefinition
+	var crush: AttackDefinition = load("res://data/combat/npc/npc_captain_crush.tres") as AttackDefinition
 	assert_true(crush.unblockable)
 	crush.unblockable = false
 	CombatCatalog.reload()
