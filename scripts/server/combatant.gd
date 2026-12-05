@@ -132,6 +132,12 @@ var last_buttons_tick: int = NO_BUTTONS_TICK
 ## Current loadout template (catalog id; 0 = none). The pending one is in
 ## [member ServerPeer.pending_template_id].
 var template_id: int = 0
+## Physical and elemental armor (CMB-57). -1 = no equipment data: the reference armor of [CombatRules] applies
+## (a normalized zone, bots, dummies), so mitigation relative to the reference is exactly 1.
+var armor_physical: int = -1
+var armor_elemental: int = -1
+## Resistance per damage type in permille (index = [enum DamageFormula.DamageType]); all 0 without equipment.
+var resistances: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0])
 ## Attack (by its start tick) being resolved, and whom it has already hit: one impact per
 ## action and target.
 var swing_action_tick: int = -1
@@ -288,6 +294,19 @@ static func _freeze_wall(sample: Frozen, state: CombatState, yaw: float) -> void
 	sample.wall = Transform3D(basis, sample.position
 			+ basis * Vector3(0.0, ability.wall_half_extents.y, -ability.wall_forward_m))
 	sample.wall_half_extents = ability.wall_half_extents
+
+
+## Armor that mitigates [param damage_type] (the class's reference armor if this combatant has no equipment data).
+func armor_for(damage_type: int, rules: CombatRules) -> int:
+	var own: int = armor_elemental if DamageFormula.is_elemental(damage_type) else armor_physical
+	return own if own >= 0 else rules.armor_ref_for(damage_type)
+
+
+## Resistance (permille) to [param damage_type]; 0 for an unknown type.
+func resistance_for(damage_type: int) -> int:
+	if damage_type < 0 or damage_type >= resistances.size():
+		return 0
+	return resistances[damage_type]
 
 
 ## Removes up to [param amount] of health and returns what it actually removed. A dummy

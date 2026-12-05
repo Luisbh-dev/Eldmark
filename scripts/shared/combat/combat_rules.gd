@@ -90,7 +90,15 @@ extends Resource
 @export var structure_slash_multiplier: float = 0.35
 @export var structure_pierce_multiplier: float = 0.2
 @export var structure_blunt_multiplier: float = 1.0
+## [code]structure_elemental_multiplier[/code] is the one of fire (type 3); frost (4) and light (5) have their own
+## (docs/weapons.md, section 3.5).
 @export var structure_elemental_multiplier: float = 0.6
+@export var structure_frost_multiplier: float = 0.3
+@export var structure_radiant_multiplier: float = 0.2
+## Reference armor of the damage classes (docs/combat.md, section 4.4): the medium set at item level 52. A
+## combatant with no equipment data takes these, so mitigation relative to them is exactly 1 (CMB-57).
+@export var armor_reference: int = 393
+@export var armor_reference_elemental: int = 347
 ## Downed health (docs/abilities.md, section 4.5).
 @export var downed_health: int = 400
 ## Seconds a knocked down character takes to bleed out.
@@ -122,6 +130,15 @@ func structure_multiplier(damage_type: int) -> float:
 			return structure_pierce_multiplier
 		DamageFormula.DamageType.BLUNT:
 			return structure_blunt_multiplier
-		DamageFormula.DamageType.ELEMENTAL:
+		DamageFormula.DamageType.FIRE:
 			return structure_elemental_multiplier
+		DamageFormula.DamageType.FROST:
+			return structure_frost_multiplier
+		DamageFormula.DamageType.LIGHT:
+			return structure_radiant_multiplier
 	return 1.0
+
+
+## Reference armor of the class of [param damage_type]: physical for types 0-2, elemental for 3-5.
+func armor_ref_for(damage_type: int) -> int:
+	return armor_reference_elemental if DamageFormula.is_elemental(damage_type) else armor_reference

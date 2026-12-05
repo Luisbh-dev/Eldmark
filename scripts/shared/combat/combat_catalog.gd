@@ -42,7 +42,7 @@ const _HASH_FORMAT: int = 2
 const _MAX_STAMINA: int = 0xFFFF
 const _MAX_BUFFER_TICKS: int = 15
 const _MAX_CHARGE_TICKS: int = 255
-const _MAX_DAMAGE_TYPE: int = 3
+const _MAX_DAMAGE_TYPE: int = DamageFormula.MAX_DAMAGE_TYPE
 ## 8-bit IDs (effects and templates).
 const _MAX_U8_IDS: int = 255
 ## 16-bit IDs (weapons and projectiles).
@@ -440,8 +440,10 @@ static func _validate_rules(rules_value: CombatRules, errors: PackedStringArray)
 		errors.append("health_max debe ser positivo")
 	if rules_value.structure_slash_multiplier < 0.0 or rules_value.structure_pierce_multiplier < 0.0 \
 			or rules_value.structure_blunt_multiplier < 0.0 \
-			or rules_value.structure_elemental_multiplier < 0.0:
+			or rules_value.structure_elemental_multiplier < 0.0 			or rules_value.structure_frost_multiplier < 0.0 or rules_value.structure_radiant_multiplier < 0.0:
 		errors.append("los multiplicadores contra estructuras no pueden ser negativos")
+	if rules_value.armor_reference < 0 or rules_value.armor_reference_elemental < 0:
+		errors.append("la armadura de referencia no puede ser negativa")
 	# Phase 4 (docs/abilities.md, section 2.1).
 	if seconds_to_ticks(rules_value.swap_s) < 1:
 		errors.append("swap_s debe durar al menos un tick")

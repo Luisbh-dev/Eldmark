@@ -7,8 +7,13 @@ extends RefCounted
 ## [codeblock]
 ## raw     = base × charge × crit × damage_scale
 ## mitig.  = raw × max(block_mitigation − mitigation_penalty, 0)    (only if blocking)
-## final   = roundi((raw − mitig.) × 1000 / (1000 + armor)), minimum 1 if anything is left
+## final   = roundi((raw − mitig.) × (1000 + armor_ref) / (1000 + armor) × (1 − resistance/1000)),
+##           minimum 1 if anything is left
 ## [/codeblock]
+## [code]armor_ref[/code] is the reference armor of the damage's class (docs/combat.md, section 4.4): with 0 (the
+## default) the formula is the original [code]1000 / (1000 + armor)[/code]; with the reference of
+## [CombatRules] a combatant wearing exactly the reference armor takes the raw figure, so a normalized zone keeps
+## today's balance. [code]resistance[/code] is the per-type resistance in permille (CMB-57).
 ## [code]damage_scale[/code] and [code]mitigation_penalty[/code] are the modifiers from status
 ## effects (docs/abilities.md, section 4.3): [code]1 + Σ DAMAGE_UP[/code] of the attacker and
 ## [code]Σ MITIGATION_DOWN[/code] of the victim; with no effects they are 1 and 0 and the result is the usual
@@ -17,9 +22,16 @@ extends RefCounted
 ## stamina. If it is not enough, the shield only absorbs the part proportional to the stamina
 ## it had, the rest goes through as damage and there is a guard break.
 
-## Damage types. In phase 3 all attacks are [code]SLASH[/code] and the per-type
-## resistances are 0.
-enum DamageType { SLASH, PIERCE, BLUNT, ELEMENTAL }
+## Damage types (docs/weapons.md, section 3.5): slashing 0, piercing 1 and blunt 2 are physical; fire 3, frost 4 and
+## light 5 are elemental. [code]ELEMENTAL[/code] is the old name of fire (same value 3) and stays so that
+## existing data and tests keep working.
+enum DamageType { SLASH, PIERCE, BLUNT, FIRE, FROST, LIGHT, ELEMENTAL = 3 }
+## Highest damage type value.
+const MAX_DAMAGE_TYPE: int = DamageType.LIGHT
+## Resistances travel in permille: 1000 is immunity (the minimum of 1 still applies).
+const RESISTANCE_SCALE: int = 1000
+## Upper bound of a resistance, in permille, applied by [method resistance_factor].
+const MAX_RESISTANCE: int = 1000
 
 ## Multiplier of a critical hit from behind (the value of
 ## [code]CombatRules.crit_multiplier[/code]).
@@ -78,11 +90,15 @@ static func charge_factor(charge_ticks: int, charge_min_ticks: int, charge_max_t
 ## [param damage_scale] (0 or more) multiplies the raw damage (more damage from the attacker) and
 ## [param mitigation_penalty] lowers the fraction absorbed by the block (less mitigation from the
 ## victim), without going below 0.
+## [br][br]
+## [param armor_ref] (0 or more) is the reference armor: the damage is multiplied by
+## [code](1000 + armor_ref) / (1000 + armor)[/code]. [param resistance] (permille) is the victim's resistance to the hit's
+## damage type ([method resistance_factor]). Use [method armor_class_of] to choose which armor goes in.
 static func compute(base_damage: int, charge_ticks: int, charge_min_ticks: int,
 		charge_max_ticks: int, charge_damage_scale: float, critical: bool, blocked: bool,
 		block_mitigation: float, block_stamina_per_damage: float, defender_stamina: int,
 		armor: int, crit_multiplier: float = CRIT_MULTIPLIER, damage_scale: float = 1.0,
-		mitigation_penalty: float = 0.0) -> DamageFormula.Result:
+		mitigation_penalty: float = 0.0, armor_ref: int = 0, resistance: int = 0) -> DamageFormula.Result:
 	var result := Result.new()
 	result.critical = critical
 	var gross: float = float(base_damage) \
@@ -107,9 +123,34 @@ static func compute(base_damage: int, charge_ticks: int, charge_min_ticks: int,
 		result.absorbed = roundi(absorbed)
 	var remaining: float = gross - absorbed
 	if remaining > _MIN_REMAINING:
-		var armor_scale: float = float(ARMOR_BASE) / float(ARMOR_BASE + maxi(armor, 0))
-		result.damage = maxi(roundi(remaining * armor_scale), 1)
+		var scaled: float = remaining * armor_scale(armor, armor_ref)
+		if resistance != 0:
+			scaled *= resistance_factor(resistance)
+		result.damage = maxi(roundi(scaled), 1)
 	return result
+
+
+## Multiplier of the armor: [code](1000 + armor_ref) / (1000 + armor)[/code] (both clamped at 0 or more). With
+## [param armor_ref] 0 it is the original [code]1000 / (1000 + armor)[/code].
+static func armor_scale(armor: int, armor_ref: int = 0) -> float:
+	return float(ARMOR_BASE + maxi(armor_ref, 0)) / float(ARMOR_BASE + maxi(armor, 0))
+
+
+## Multiplier of a per-type resistance in permille: [code]1 − resistance/1000[/code], with the resistance clamped to
+## 0..[constant MAX_RESISTANCE] (a negative one, a weakness, is not part of this phase).
+static func resistance_factor(resistance: int) -> float:
+	return 1.0 - float(clampi(resistance, 0, MAX_RESISTANCE)) / float(RESISTANCE_SCALE)
+
+
+## true if [param damage_type] is elemental (fire, frost or light): the elemental armor mitigates it.
+static func is_elemental(damage_type: int) -> bool:
+	return damage_type >= DamageType.FIRE and damage_type <= MAX_DAMAGE_TYPE
+
+
+## The armor that mitigates [param damage_type]: [param physical_armor] for types 0-2 and
+## [param elemental_armor] for types 3-5.
+static func armor_class_of(damage_type: int, physical_armor: int, elemental_armor: int) -> int:
+	return elemental_armor if is_elemental(damage_type) else physical_armor
 
 
 ## true if [param attacker_pos] is behind the victim: more than

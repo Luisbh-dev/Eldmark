@@ -620,8 +620,9 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage,
 			_charge_of(hit), attack.charge_min_ticks, attack.charge_max_ticks,
 			attack.charge_damage_scale, hit.critical, blocked, mitigation, stamina_per_damage,
-			victim_character.combat.stamina, 0, rules.crit_multiplier,
-			scale, status.mitigation_penalty(victim))
+			victim_character.combat.stamina, victim.armor_for(attack.damage_type, rules),
+			rules.crit_multiplier, scale, status.mitigation_penalty(victim),
+			rules.armor_ref_for(attack.damage_type), victim.resistance_for(attack.damage_type))
 	var applied: int = victim.take_damage(result.damage, s)
 	victim.ledger.record(s, attacker.get_id(), applied)
 	victim.note_enemy_hit(attacker.get_id(), attack.id, s)
@@ -826,7 +827,9 @@ func _apply_pulse(target: Combatant, author_id: int, effect: StatusTicks, amount
 	var author: Combatant = _combatants.get(author_id) if author_id > 0 else null
 	var rules: CombatRules = CombatCatalog.rules()
 	var result: DamageFormula.Result = DamageFormula.compute(amount, 0, 0, 0, 1.0, false, false, 0.0,
-			0.0, 0, 0, rules.crit_multiplier, status.damage_scale(author), 0.0)
+			0.0, 0, target.armor_for(effect.damage_type, rules), rules.crit_multiplier,
+			status.damage_scale(author), 0.0, rules.armor_ref_for(effect.damage_type),
+			target.resistance_for(effect.damage_type))
 	var applied: int = target.take_damage(result.damage, s)
 	var source: int = CombatSource.make(CombatSource.Kind.STATUS, effect.id)
 	var attacker_id: int = author.get_id() if author != null else 0

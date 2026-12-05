@@ -976,7 +976,7 @@ func _break_attack(attack: AttackDefinition, what: String) -> void:
 		"damage":
 			attack.base_damage = -1
 		"type":
-			attack.damage_type = 4
+			attack.damage_type = 6
 		"knockback":
 			attack.knockback_speed = 400.0
 		"speed":
