@@ -28,7 +28,7 @@ Contents:
 
 - Godot 4.7 (standard build, GDScript). CI uses 4.7.2-stable.
 - Git. Models, textures, audio, terrain region files and native binaries are normal files in the repository (see `.gitattributes`); Git LFS is not used.
-- For the platform service: Go 1.26 (1.26.10, `GOTOOLCHAIN=local`) and PostgreSQL 16 binaries.
+- For the platform service: Go 1.26 (1.26.11, `GOTOOLCHAIN=local`) and PostgreSQL 16 binaries.
 - For the capture bench: Python 3 with Pillow, and a machine with a window and a GPU.
 
 ```bash
