@@ -386,6 +386,7 @@ var _zone_lingering: ZoneLingering
 var _zone_intents: ZoneIntents
 var _zone_events: ZoneEvents
 var _zone_bodies: ZoneBodies
+var _zone_interactions: ZoneInteractions
 
 
 ## Player record for the report: what is known about them while present and on leaving.
@@ -525,6 +526,7 @@ func _init() -> void:
 	_zone_intents = ZoneIntents.new(self)
 	_zone_events = ZoneEvents.new(self)
 	_zone_bodies = ZoneBodies.new(self)
+	_zone_interactions = ZoneInteractions.new(self)
 
 
 func _ready() -> void:
@@ -612,6 +614,8 @@ func start(config: ServerConfig, world: Node3D, transport: NetTransport,
 		_fortress_persistence.load_records(_platform.fortress_records(), _tick)
 		_fortresses.war_event_emitted.connect(_fortress_persistence.on_war_event)
 	_setup_npcs(world)
+	_zone_interactions.setup(world)
+	_zone_interactions.content_granter = Callable(self, "_grant_world_item")
 	_commands.audit_sink = Callable(self, "_log")
 	_zone_commands._register_commands()
 	_social = SocialService.new(Callable(self, "_social_peers"), Callable(self, "_social_send"),
@@ -1131,6 +1135,7 @@ func _physics_process(delta: float) -> void:
 		_fortress_persistence.step(s)
 	_zone_lingering._process_unstuck(s)
 	_metrics.end_section(SECTION_WAR)
+	_zone_interactions.step(s)
 	if _npc_system != null:
 		_metrics.begin_section(SECTION_NPC)
 		_npc_system.step(s)
@@ -1437,6 +1442,14 @@ func _is_relevant(observer: NetEntity, entity: NetEntity, was_relevant: bool) ->
 func _send(peer: ServerPeer, channel: int, bytes: PackedByteArray) -> void:
 	if _transport != null:
 		_transport.send(peer.peer_id, channel, bytes)
+
+
+# What a world object's content does (a chest, MUN-16): into the bag through the progress service. A player with no
+# inventory (a fake one) takes nothing and the chest counts as used.
+func _grant_world_item(net_id: int, item_id: StringName, count: int) -> int:
+	if _progress == null or not _progress.has_inventory(net_id):
+		return InteractionRules.Result.OK
+	return InteractionRules.Result.OK if _progress.grant_world_item(net_id, item_id, count) == InventoryOps.Result.OK 			else InteractionRules.Result.NO_ROOM
 
 
 # What the social service needs from the server: the peers in the world and sending over the reliable channel.

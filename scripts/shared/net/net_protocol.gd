@@ -86,6 +86,10 @@ const MSG_ENTITY_DESPAWN: int = 0x21
 ## Replicated state of an object (S→C, phase 4): individual fields of a structure.
 const MSG_OBJECT_STATE: int = 0x22
 const MSG_ENTITY_EVENT: int = 0x23
+## Interaction with world objects (docs/npcs.md section 5.2, MUN-16; 0x26-0x28 are the dialogue, MUN-18). The client names
+## the object it means; the server answers with the code of the decision.
+const MSG_INTERACT_REQUEST: int = 0x24
+const MSG_INTERACT_RESULT: int = 0x25
 const MSG_NOTICE: int = 0x30
 const MSG_HANDOFF: int = 0x31        # reserved (phase 6)
 ## Zone scoreboard (S→C, phase 4).

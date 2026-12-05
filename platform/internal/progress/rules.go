@@ -189,10 +189,10 @@ type Rules struct {
 type opKinds struct{ player, gameplay, starterKit, gm, reversal, migration int }
 
 // kindReasonNames are the reasons of each operation type that S2 admits (progression.md §13.3,
-// the zone's EconomyOp.KIND_REASONS): PLAYER 64; GAMEPLAY 2–6 and 65; STARTER_KIT 1; GM 7 and 66; REVERSAL 128.
+// the zone's EconomyOp.KIND_REASONS): PLAYER 64; GAMEPLAY 2–6, 8 and 65; STARTER_KIT 1; GM 7 and 66; REVERSAL 128.
 var kindReasonNames = map[string][]string{
 	"player":      {"player_destroy"},
-	"gameplay":    {"camp_refill", "pvp_kill", "pvp_assist", "objective", "npc_kill", "consume"},
+	"gameplay":    {"camp_refill", "pvp_kill", "pvp_assist", "objective", "npc_kill", "loot", "consume"},
 	"starter_kit": {"starter_kit"},
 	"gm":          {"gm_grant", "gm_remove"},
 	"reversal":    {"reversal"},

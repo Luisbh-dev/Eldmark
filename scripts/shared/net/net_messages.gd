@@ -2691,6 +2691,79 @@ class RespawnRequest:
 		return request
 
 
+## INTERACT_REQUEST (C→S, channel 3): 6 B, [code]u8 type, u32 key, u8 verb[/code] (docs/npcs.md section 5.2, MUN-16). The
+## player names the object the prompt showed ([member Interactable.key]); [member verb] is 0 for its primary action and 1
+## for the secondary one (a door's close). The server validates distance, sight, state, requirements and rate and answers
+## with an [InteractResult].
+class InteractRequest:
+	const SIZE: int = 6
+	const VERB_PRIMARY: int = 0
+	const VERB_SECONDARY: int = 1
+	var key: int = 0
+	var verb: int = VERB_PRIMARY
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_INTERACT_REQUEST
+		bytes.encode_u32(1, key)
+		bytes[5] = verb
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> InteractRequest:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_INTERACT_REQUEST:
+			return null
+		if bytes[5] > VERB_SECONDARY:
+			return null
+		var request := InteractRequest.new()
+		request.key = bytes.decode_u32(1)
+		request.verb = bytes[5]
+		return request
+
+
+## INTERACT_RESULT (S→C, channel 3, only to the requester): 8 B, [code]u8 type, u32 key, u8 code, u16 channel_ticks[/code].
+## [member code] is an [enum InteractionRules.Result]; [member channel_ticks] is the length of the channel on a
+## [code]STARTED[/code] and 0 otherwise. What an inscription says or what a chest held is not in it: the client has the
+## text in its own scene and the items arrive as an INVENTORY_DELTA.
+class InteractResult:
+	const SIZE: int = 8
+	var key: int = 0
+	var code: int = 0
+	var channel_ticks: int = 0
+
+
+	static func make(object_key: int, result_code: int, ticks: int = 0) -> InteractResult:
+		var result := InteractResult.new()
+		result.key = object_key
+		result.code = result_code
+		result.channel_ticks = ticks
+		return result
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_INTERACT_RESULT
+		bytes.encode_u32(1, key)
+		bytes[5] = code
+		bytes.encode_u16(6, channel_ticks)
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> InteractResult:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_INTERACT_RESULT:
+			return null
+		if bytes[5] > InteractionRules.MAX_RESULT:
+			return null
+		var result := InteractResult.new()
+		result.key = bytes.decode_u32(1)
+		result.code = bytes[5]
+		result.channel_ticks = bytes.decode_u16(6)
+		return result
+
+
 ## UNSTUCK_REQUEST (C→S, channel 3): 1 B. The player requests /atascado (docs/fortress.md, section 5): it is its own
 ## message and is valid without [code]--debug-commands[/code]. The server decides whether it proceeds (out of
 ## combat, 5 min cooldown...).
