@@ -20,3 +20,9 @@ scripts/client/l10n/name_rule_text.gd
 # L1c: the title screen (sign in, forgot password) and the base of the front screens.
 scripts/client/ui/front_screen.gd
 scripts/client/ui/title_screen.gd
+
+# UI-27 (MUN-16): the "Press E" prompt, the window of inscriptions and the texts of the interactables.
+scripts/client/world/interaction_texts.gd
+scripts/client/world/interaction_detector.gd
+scripts/client/ui/interaction_prompt.gd
+scripts/client/ui/inscription_window.gd
