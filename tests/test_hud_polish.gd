@@ -228,7 +228,7 @@ func test_the_progress_pieces_do_not_overlap_the_rest_of_the_hud() -> void:
 			screen.y - RewardFeed.BOTTOM_CLEARANCE - RewardFeed.LINE_HEIGHT * RewardFeed.MAX_LINES),
 			Vector2(RewardFeed.WIDTH, RewardFeed.LINE_HEIGHT * RewardFeed.MAX_LINES))
 	var banner := Rect2(Vector2((screen.x - LevelUpBanner.WIDTH) * 0.5, LevelUpBanner.TOP_MARGIN),
-			Vector2(LevelUpBanner.WIDTH, LevelUpBanner.HEIGHT))
+			Vector2(LevelUpBanner.WIDTH, LevelUpBanner.HEIGHT + LevelUpBanner.LIST_HEIGHT))
 	var report := Rect2(Vector2(screen.x - BattleReport.RIGHT_MARGIN - BattleReport.WIDTH, BattleReport.TOP_MARGIN),
 			Vector2(BattleReport.WIDTH, 330.0))
 	var pieces: Dictionary[String, Rect2] = {"xp_bar": bar, "reward_feed": feed, "level_banner": banner, "battle_report": report}
@@ -239,8 +239,9 @@ func test_the_progress_pieces_do_not_overlap_the_rest_of_the_hud() -> void:
 			assert_false(rect.intersects(rects[other]), "%s does not overlap %s" % [piece, other])
 	assert_false(feed.intersects(report), "the feed and the report do not overlap")
 	# The title pops in 1.45 times larger around its centre: the biggest rectangle it ever covers.
-	var pop: Vector2 = banner.size * LevelUpBanner.POP_SCALE
-	var popped := Rect2(banner.get_center() - pop * 0.5, pop)
+	# It grows around the centre of the title, with the list of unlocks hanging under it.
+	var pivot: Vector2 = banner.position + Vector2(LevelUpBanner.WIDTH, LevelUpBanner.HEIGHT) * 0.5
+	var popped := Rect2(pivot - (pivot - banner.position) * LevelUpBanner.POP_SCALE, banner.size * LevelUpBanner.POP_SCALE)
 	for other: String in rects:
 		assert_false(popped.intersects(rects[other]), "level_banner (at its largest) does not overlap %s" % other)
 	assert_true(rects["capture_panel"].size.y > 116.0, "the capture panel in its tallest state is measured, not assumed")

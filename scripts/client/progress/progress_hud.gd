@@ -30,6 +30,8 @@ var _banner: LevelUpBanner = null
 var _report: BattleReport = null
 var _plays: Dictionary[StringName, int] = {}
 var _bursts: int = 0
+## Level the notice last covered (so a jump over several levels lists everything it crossed).
+var _shown_level: int = 0
 var _last_xp_sound_msec: int = -100000
 
 
@@ -65,6 +67,7 @@ func bind(client: NetClient, feedback: CombatFeedback, marker: HitMarker) -> voi
 	var progress: ClientProgress = client.get_progress()
 	if progress != null and progress.has_progress():
 		_bar.set_state(progress.get_level(), progress.get_xp_in_level(), progress.get_xp_to_next())
+		_shown_level = progress.get_level()
 
 
 func get_xp_bar() -> XpBar:
@@ -118,7 +121,8 @@ func _on_combat_event(event: NetMessages.EntityEvent, _is_own: bool) -> void:
 	if event.event != NetMessages.EntityEvent.Kind.LEVEL_UP or not is_instance_valid(_client):
 		return
 	if event.net_id == _client.get_net_id():
-		_banner.show_level(event.level)
+		_banner.show_level(event.level, LevelRewards.shared().unlocks_between(_shown_level, event.level))
+		_shown_level = event.level
 		_burst_on(_client.get_character())
 		_play(SOUND_LEVEL_UP)
 		return

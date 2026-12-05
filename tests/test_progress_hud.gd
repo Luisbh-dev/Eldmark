@@ -286,6 +286,26 @@ func test_the_level_title_pops_holds_and_fades() -> void:
 	assert_false(banner.visible)
 
 
+func test_the_level_title_lists_what_the_level_opens() -> void:
+	var banner: LevelUpBanner = _track(LevelUpBanner.new()) as LevelUpBanner
+	var rewards: LevelRewards = LevelRewards.shared()
+	banner.show_level(3, rewards.unlocks_at(3))
+	assert_eq(banner.get_unlock_lines(), PackedStringArray(["Ability slot 2"]), "level 3 in English")
+	banner.show_level(10, rewards.unlocks_at(10))
+	assert_eq(banner.get_unlock_lines(), PackedStringArray(["Specialization: choose yours (rank I)", "Ultimate ability (F)",
+			"New places: Zone 2, Vado Gris"]), "level 10 in English, the places merged")
+	with_locale("es")
+	banner.show_level(3, rewards.unlocks_at(3))
+	assert_eq(banner.get_unlock_lines(), PackedStringArray(["Hueco de habilidad 2"]), "level 3 in Spanish")
+	banner.show_level(10, rewards.unlocks_at(10))
+	assert_eq(banner.get_unlock_lines(), PackedStringArray(["Especialización: elige la tuya (rango I)",
+			"Habilidad definitiva (F)", "Lugares nuevos: Zona 2, Vado Gris"]), "level 10 in Spanish")
+	banner.show_level(4, rewards.unlocks_at(4))
+	assert_true(banner.get_unlock_lines().is_empty(), "a level that opens nothing shows only the title")
+	banner.show_level(20, rewards.unlocks_at(20))
+	assert_true(banner.get_unlock_lines().size() <= LevelUpBanner.MAX_UNLOCK_LINES, "never more than the room it has")
+
+
 func test_the_level_flash_is_a_light_effect_that_frees_itself() -> void:
 	var character := Node3D.new()
 	_track(character)

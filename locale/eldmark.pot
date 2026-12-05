@@ -315,6 +315,100 @@ msgctxt "reward_source"
 msgid "Reward"
 msgstr ""
 
+#: scripts/client/progress/unlock_text.gd
+msgid "Ability slot {slot}"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Both weapon slots"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Eldrun"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Item upgrades +6 to +10"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Level cap reached: veteranship"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "New place: {places}"
+msgid_plural "New places: {places}"
+msgstr[0] ""
+msgstr[1] ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Ossuaries of Eld"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Potions"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Reassigning attributes is no longer free"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Specialization rank IV: improved ultimate"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Specialization rank {rank}"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Specialization: choose yours (rank I)"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Talent row 2: 4th and 5th ability of each weapon"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Talent row 4: variants"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Talent row 5: capstones"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Talent row {row}"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "The Frontier"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Ultimate ability (F)"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Vado Gris"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Weapon mastery"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Zone 2"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Zone 3"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Zone 4"
+msgstr ""
+
 #: scripts/client/progress/xp_bar.gd
 msgid "Lv {level}"
 msgstr ""
