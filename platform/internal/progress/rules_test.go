@@ -141,15 +141,15 @@ func TestEmbeddedRules(t *testing.T) {
 	if r.RaceIndex("race_elf") != -1 {
 		t.Error("RaceIndex of a race that does not exist")
 	}
-	if r.LevelCurve.LevelCap != 40 || len(r.LevelCurve.XPToNext) != 39 {
+	if r.LevelCurve.LevelCap != 60 || len(r.LevelCurve.XPToNext) != 59 {
 		t.Fatalf("curve: cap %d with %d values", r.LevelCurve.LevelCap, len(r.LevelCurve.XPToNext))
 	}
-	for level, want := range map[int]int64{1: 0, 2: 500, 6: 5350, 11: 25060, 21: 140320, 40: 783780, 41: 783780, 0: 0} {
+	for level, want := range map[int]int64{1: 0, 2: 800, 6: 11470, 11: 37450, 21: 136880, 40: 538330, 60: 1327360, 61: 1327360, 0: 0} {
 		if got := r.TotalTo(level); got != want {
 			t.Errorf("TotalTo(%d) = %d, expected %d", level, got, want)
 		}
 	}
-	for level := 1; level <= 40; level++ {
+	for level := 1; level <= 60; level++ {
 		if got := r.LevelFor(r.TotalTo(level)); got != level {
 			t.Errorf("LevelFor(TotalTo(%d)) = %d", level, got)
 		}
@@ -159,7 +159,7 @@ func TestEmbeddedRules(t *testing.T) {
 			}
 		}
 	}
-	if r.LevelFor(12345) != 8 || r.LevelFor(-1) != 1 || r.LevelFor(1<<40) != 40 {
+	if r.LevelFor(12345) != 6 || r.LevelFor(-1) != 1 || r.LevelFor(1<<40) != 60 {
 		t.Errorf("LevelFor: 12345 -> %d, -1 -> %d, 2^40 -> %d", r.LevelFor(12345), r.LevelFor(-1), r.LevelFor(1<<40))
 	}
 	if len(r.Currencies) != 2 || r.Currencies[0].Cap != 1_000_000_000 || r.Currencies[1].ID != "merits" {
@@ -286,7 +286,12 @@ func TestLoadRulesRejectsBrokenFiles(t *testing.T) {
 		"índice que no existe": mutate(func(m map[string]any) { obj(m, "races", 0)["skin_tones"] = []int{99} }),
 		"índice repetido":      mutate(func(m map[string]any) { obj(m, "races", 0)["skin_tones"] = []int{0, 0} }),
 		"raza sin ojos":        mutate(func(m map[string]any) { obj(m, "races", 1)["eye_colors"] = []int{} }),
-		"curva corta":          mutate(func(m map[string]any) { obj(m, "level_curve")["level_cap"] = 41 }),
+		"curva corta":          mutate(func(m map[string]any) { obj(m, "level_curve")["level_cap"] = 61 }),
+		"tope 61 con 60 valores": mutate(func(m map[string]any) {
+			c := obj(m, "level_curve")
+			c["level_cap"] = 61
+			c["xp_to_next"] = append(c["xp_to_next"].([]any), 50000.0)
+		}),
 		"curva con un 0": mutate(func(m map[string]any) {
 			obj(m, "level_curve")["xp_to_next"].([]any)[3] = 0
 		}),

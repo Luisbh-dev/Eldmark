@@ -120,6 +120,10 @@ type Combat struct {
 	HealthMax int `json:"health_max"`
 }
 
+// MaxLevelCap is the highest level cap the platform accepts (advancement.md §1, PRG-46): a curve for 61 levels is
+// rejected, like the level_cap column of character_progress (migration 0011).
+const MaxLevelCap = 60
+
 // Item categories (ItemDefinition.Category, progression.md §2.1).
 const (
 	CategoryWeapon     = 1
@@ -345,8 +349,8 @@ func (r *Rules) check() error {
 		}
 	}
 	c := r.LevelCurve
-	if c.LevelCap < 2 || len(c.XPToNext) != c.LevelCap-1 {
-		fail("level_curve: %d valores para el tope %d", len(c.XPToNext), c.LevelCap)
+	if c.LevelCap < 2 || c.LevelCap > MaxLevelCap || len(c.XPToNext) != c.LevelCap-1 {
+		fail("level_curve: %d valores para el tope %d (2-%d)", len(c.XPToNext), c.LevelCap, MaxLevelCap)
 	}
 	for i, xp := range c.XPToNext {
 		if xp <= 0 {
