@@ -818,8 +818,8 @@ fall inside the zone's range ±2 and that the total fits the budget.
 | Passes and arrivals | `scripts/server/world/zone_portal_system.gd` (over the `ZonePortal` of TEC-30) | TEC-30 |
 | Travel | `scripts/server/world/travel_service.gd` | MUN-33 |
 | Discovery | `scripts/server/world/discovery_tracker.gd` | MUN-58 |
-| Generator | `tools/zones/build_zone.gd -- --zone=<id> [--steps=plan,terrain,water,roads,pois,markers,cams,validate]` over `ZoneBuilder`, with `ZoneHeightField` (relief, rivers, roads), `ZoneTerrainBuilder`, `ZonePaintBuilder`, `ZoneWaterBuilder`, `ZoneRoadBuilder`, `ZonePoiPlacer`, `ZoneMarkerBuilder`, `ZoneReviewCameras`, `ZonePlanView` and `ZoneLayoutValidator` (MUN-14, done). A zone composed by hand has a profile instead (`tools/zones/profiles/<id>_profile.gd`: the Vado Gris). `scatter_builder`, the `nav` and `map` steps and `build_world.gd` (every zone, with the cache) are MUN-45 and TEC-67 | MUN-14, MUN-45 |
-| Validator | `tools/zones/validate_zone.gd` and `tests/test_world_data.gd` | MUN-45, MUN-13 |
+| Generator | `tools/zones/build_zone.gd -- --zone=<id> [--steps=plan,terrain,water,roads,pois,markers,scatter,cams,nav,validate]` over `ZoneBuilder`, with `ZoneHeightField` (relief, rivers, roads), `ZoneTerrainBuilder`, `ZonePaintBuilder`, `ZoneWaterBuilder`, `ZoneRoadBuilder`, `ZonePoiPlacer`, `ZoneMarkerBuilder`, `ZoneReviewCameras`, `ZonePlanView` and `ZoneLayoutValidator` (MUN-14, done). A zone composed by hand has a profile instead (`tools/zones/profiles/<id>_profile.gd`: the Vado Gris). `ZoneScatterBuilder` (seeded scatter by cells, the `scatter` step), `ZoneNavBuilder` (tiles, the `nav` step) and `ZoneNavValidator` (validator B) are MUN-45 (done); the `map` step and `build_world.gd` (every zone, with the cache) are TEC-67 | MUN-14, MUN-45 |
+| Validator | `ZoneNavValidator` (run by the `validate` step when the zone has navigation) and `tests/test_world_data.gd` | MUN-45, MUN-13 |
 | Export to the platform | `tools/world/export_world.gd` → `world_rules.json` (ids, types, capacities, realms and entry zone), like `progression_rules_export.gd` | MUN-61 |
 
 Existing files that change: `scripts/shared/zones.gd`, `scripts/shared/net/net_zones.gd` and `scripts/shared/war/realm_catalog.gd`
@@ -841,6 +841,37 @@ Each zone is split into two layers (MUN-05 applied to every zone):
 | Terrain with collision, cell colliders, buildings with collision, deep water (until MUN-44), markers, passes, fortresses, navigation | Meshes, MultiMesh per cell with visibility range, grass, water, `Environment`, lights, audio, particles, HLOD, occluders |
 
 `ZoneDefinition.budget.max_server_rss_mb` is measured with the server loading only the gameplay layer.
+
+### 9.2b Scatter, navigation and validator B (MUN-45)
+
+- **Scatter rules** are data (`LayoutScatterRule` in the `ZoneLayout`: meshes of `assets/models/environment/nature/`, spacing, density,
+  scale, collider cylinder, slope, clearances, visibility range). A `LayoutArea` names its rule in `scatter_rule`; a rule no area
+  names scatters nothing. `ZoneScatterBuilder` walks a jittered grid per area with a generator seeded from the zone seed,
+  the area and the rule, and keeps what is inside the area and the playable rectangle (6 m margin), under the slope, off roads,
+  water, points of interest and passes, and not within 0.55 spacings of another instance. Same layout, same data.
+- **`ZoneScatterData`** (`scripts/world/`) holds the records by 64 m cell (variant, x, y, z, yaw, scale, collider radius and height).
+  `CellColliders` makes one static body per cell with a cylinder per trunk on the `PhysicsServer3D` (shapes shared by size);
+  `CellScatterVisual` makes one `MultiMeshInstance3D` per cell and variant with `visibility_range_end` and fade. The first is in the
+  gameplay layer, the second in the visual layer, both pointing at the same saved data.
+- **Navigation** (`ZoneNavBuilder`): one `NavigationMesh` per 256 m tile on the region grid of Terrain3D (a terrain whose corner is
+  not on that grid, such as 256 m, loses ground in the tiles: zones should be multiples of 512 m), cell 0.5 m, agent 0.5 m by
+  1.8 m, 40 degrees, with Recast's own 2 m border so that neighbors meet. Trunks, deep water (more than 1 m) and the invisible limits
+  are cut out as projected obstructions (the band along the limits is 6 m wide with the wall's inner edge, so that the 2 m grid of the
+  validator cannot step over it). Godot's default path search stops after 4096 polygons, which a half-meter mesh reaches in a few
+  hundred meters: use `ZoneNavBuilder.find_path`, which lifts it. The map must be synchronous (`map_set_use_async_iterations(false)`)
+  and waited for (`wait_for_map`).
+- **Validator B** (`ZoneNavValidator`, in the `validate` step; output in `validate.json` under `nav` and the image `validate_layers.png`):
+  arrivals, passes and centers of points of interest reachable by a navigation path from the default arrival; closed outline
+  (nothing reachable more than 10 m outside the rectangle); no trunk on a road; **shrine coverage** (every reachable point within 450 m
+  of walking from a shrine, a Dijkstra over a 2 m grid of the walkable ground, shrines being the points of interest of template
+  `shrine`); estimated budget (draw calls and triangles seen in a 120 degree wedge from each cell, triangles by distance band).
+  Image: reachable ground from green (at a shrine) to yellow (450 m), red beyond, blue for ground the arrival cannot reach, dark dots
+  for trunks and rocks, white rings for shrines, red frames for cells over budget.
+- **The estimate is a floor.** In the valley it says 109 draw calls and 0.96 M triangles at worst; the capture bench measured up to 998
+  calls and 1.94 M primitives (aerial of the watchtower): terrain, shadow cascades and cells seen from height are not in the estimate.
+  The measured figure of the bench (`metrics.json`) decides; the estimate only catches a zone that is far over.
+- **Not yet:** the step-to-step road times of 6.3, the kill capacity of camps (no spawners yet, MUN-22/25), and the ray cast along the
+  edge of the outline (the closed-outline check is by navigation and by the rise of the ridge).
 
 ### 9.3 Generated zone data (pending decision P1)
 
@@ -874,6 +905,14 @@ paint and Terrain3D 4 s, saving the 36 regions 7 s); the regions weigh **16.7 MB
 is client-side, W10), against the 0.85 MB estimated above and the 2.5 MB of the Vado Gris with its saved instancer data; the gameplay layer
 loads in 0.33 s and is instantiated in 0.5 s (headless, 125 MB of static memory). The figure **with** grass saved is not measured: no zone
 saves it any more. At that weight Hondal and Isenholm come to about 35 MB each in all, before scatter and navigation.
+
+**Measured at K5 (MUN-45, 2026-12-05, same valley, scatter and navigation added):** a region with **grass saved** weighs far more
+than without: the region (0, 0) goes from 0.465 MB to **6.84 MB** with 228,480 tufts (the Vado Gris recipe: one 1 m cell in ten
+empty, four tufts per cell, off roads and water; about 30 B per tuft), 14.7 times as much. The same recipe over the 25 regions of the
+playable area would be about 170 MB for a 1.5 km zone, which is why no zone saves grass (`build_zone.gd --grass-sample` measures it).
+Scatter data of the valley: 3,230 trunks and rocks in 395 cells, a `.tres` of about 0.5 MB; navigation: 36 tiles of 256 m,
+206,824 polygons at a 0.5 m cell, 3.7 MB in `.res`; baking them takes about 10 s and validator B about 9 s. All of it stays in
+`build/zones/<id>/` out of git (P1).
 
 **Interim rule (until the user decides):** the **grass is not saved** (the client generates it, W10) and the Terrain3D regions are
 **versioned only when an increment closes**, never at every intermediate regeneration. The first measurement (K3) of the zone kit
@@ -1113,7 +1152,7 @@ parity: Eldrun normalizes, so what counts is that every realm has a route to the
      layer hash and the **test valley** (`test_valley`, 1.5 km) is generated as a gray model. Measured: generation time, MB per
      region without grass and load time (section 9.3); with grass is not measured.
    - **K4** TEC-67: generated data out of git, cache, `build_world` and `zone_build_hash` (if P1 is accepted).
-   - **K5** MUN-45: scatter by cells with colliders as data, client grass (ART-81) and the validator with its image.
+   - **K5** MUN-45 (done): scatter by cells with colliders as data and validator B with its image; client grass (ART-81) stays open.
    - **K6** MUN-57: the 13 point-of-interest templates as gray models and a gallery scene; contact sheet.
    - **K7** MUN-60 (done, except the route demo): automatic cameras, `run.py mundo --zone`, metrics in JSON and the index.
    - **K8** MUN-51 and TEC-32 in PvE and the load test (TEC-68) in the test valley with 48 bots and 200 NPCs; the measured p99 fixes the

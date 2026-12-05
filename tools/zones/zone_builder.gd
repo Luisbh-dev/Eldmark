@@ -35,6 +35,9 @@ var _gameplay: Node3D
 var _visual: Node3D
 var _terrain: Terrain3D
 var _images: Array[Image] = []
+## Measurement only (docs/world.md 9.3): puts the grass of the Vado Gris recipe on the region (0, 0) and reports how
+## much heavier its file gets. No zone saves grass; the client generates it (ART-81).
+var grass_sample: bool = false
 var _scatter: ZoneScatterData
 var _nav_tiles: Array[ZoneNavBuilder.Tile] = []
 ## Per scatter rule, the instances placed (filled by the scatter step).
@@ -154,16 +157,44 @@ func _step_terrain() -> void:
 	var height_image: Image = ZoneTerrainBuilder.image_from_heights(field.heights, field.size)
 	var control_image: Image = ZoneTerrainBuilder.build_control(origin, field.size, field.heights, paint.paint)
 	var color_image: Image = ZoneTerrainBuilder.build_color(origin, field.size, field.heights, paint.color_at)
-	var assets: Terrain3DAssets = ZoneTerrainBuilder.build_assets(out_dir.path_join("%s_terrain_assets.tres" % layout.zone_id))
+	var mesh_specs: Array[Array] = []
+	if grass_sample:
+		mesh_specs.append(["grass_common_short.gltf", "Short grass", 48.0, false])
+	var assets: Terrain3DAssets = ZoneTerrainBuilder.build_assets(out_dir.path_join("%s_terrain_assets.tres" % layout.zone_id),
+			mesh_specs, ZoneScatterBuilder.MESH_DIR)
 	_terrain = ZoneTerrainBuilder.create_terrain(_gameplay, assets, [height_image, control_image, color_image], origin, WORLD_LAYER)
+	if grass_sample:
+		timings["grass_instances"] = _add_grass_sample()
 	var dir: String = out_dir.path_join("terrain")
 	var files: Array[String] = ZoneTerrainBuilder.save_regions(_terrain, dir)
+	if grass_sample:
+		timings["grass_region_mb"] = snappedf(FileAccess.get_file_as_bytes(dir.path_join("terrain3d_00_00.res")).size() / 1048576.0, 0.001)
 	var bytes: int = 0
 	for file_name: String in files:
 		bytes += FileAccess.get_file_as_bytes(dir.path_join(file_name)).size()
 	timings["terrain_regions"] = _terrain.data.get_region_count()
 	timings["terrain_mb"] = snappedf(bytes / 1048576.0, 0.01)
 	timings["mb_per_region"] = snappedf(bytes / 1048576.0 / maxf(float(files.size()), 1.0), 0.001)
+
+
+## Grass as the Vado Gris has it: a 1 m cell in nine keeps four tufts, off the roads and the water, on the region
+## (0, 0) (x and z from 0 to 256). Returns the number of tufts.
+func _add_grass_sample() -> int:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = layout.rng_seed
+	var transforms: Array[Transform3D] = []
+	for z: int in range(0, 256):
+		for x: int in range(0, 256):
+			if rng.randf() > 0.9 or field.road_edge[field.index_of(x, z)] < 2.4 or field.river_edge[field.index_of(x, z)] < 10.0:
+				continue
+			for tuft: int in 4:
+				var px: float = x + rng.randf()
+				var pz: float = z + rng.randf()
+				var scale: float = rng.randf_range(0.2, 0.36)
+				var basis: Basis = Basis(Vector3.UP, rng.randf_range(0.0, TAU)).scaled(Vector3(scale, scale, scale))
+				transforms.append(Transform3D(basis, Vector3(px, field.height_at(px, pz) - 0.03, pz)))
+	_terrain.instancer.add_transforms(0, transforms)
+	return transforms.size()
 
 
 func _step_roads() -> void:

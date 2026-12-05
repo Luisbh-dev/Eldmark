@@ -405,7 +405,7 @@ python tools/quality/run.py mundo                            # 66 player-height 
 python tools/quality/run.py combate                          # skirmishes, hit on block and isolated remotes
 python tools/quality/run.py video --seconds 60               # a minute of combat with --write-movie
 python tools/quality/run.py todo --port 24721                # the six areas in a row
-python tools/quality/run.py mundo --zone=test_valley          # one zone from its review cameras (MUN-60): build/zones/<id>/index.md
+python tools/quality/run.py mundo --zone=test_valley          # one zone from its review cameras (MUN-60): build/zones/<id>/index.md; steps scatter, nav and validate (MUN-45) write validate.json and validate_layers.png
 python tools/quality/run.py indice --out build/calidad       # only regenerate the index
 python tools/quality/run.py listar                           # areas and steps
 ```

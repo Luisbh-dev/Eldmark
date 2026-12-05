@@ -4,8 +4,8 @@ extends SceneTree
 ## [codeblock]
 ## godot --headless --path . -s res://tools/zones/build_zone.gd -- --zone=<id> [--steps=plan,terrain,...] [--out=res://dir]
 ## [/codeblock]
-## Steps: plan, terrain, water, roads, pois, markers, cams, validate (see [ZoneBuilder]); scatter, nav
-## and map belong to MUN-45. Without [code]--steps[/code] it runs them all. [code]--list[/code] prints the
+## Steps: plan, terrain, water, roads, pois, markers, scatter, cams, nav, validate (see [ZoneBuilder]); map
+## belongs to TEC-67. [code]--grass-sample[/code] puts grass on one region to measure it. Without [code]--steps[/code] it runs them all. [code]--list[/code] prints the
 ## zones that can be built.
 ##
 ## A zone is built in one of two ways: from its [ZoneLayout] in [code]data/zones/<id>/layout.tres[/code]
@@ -25,6 +25,7 @@ func _run(default_zone: String = "") -> void:
 	var zone_id: String = default_zone
 	var steps: Array[StringName] = []
 	var out_dir: String = ""
+	var grass_sample: bool = false
 	for arg: String in OS.get_cmdline_user_args():
 		if arg.begins_with("--zone="):
 			zone_id = arg.trim_prefix("--zone=")
@@ -33,6 +34,8 @@ func _run(default_zone: String = "") -> void:
 				steps.append(StringName(step))
 		elif arg.begins_with("--out="):
 			out_dir = arg.trim_prefix("--out=")
+		elif arg == "--grass-sample":
+			grass_sample = true
 		elif arg == "--list":
 			for id: String in list_zones():
 				print(id)
@@ -42,7 +45,7 @@ func _run(default_zone: String = "") -> void:
 		printerr("Usage: build_zone.gd -- --zone=<id> [--steps=a,b] [--out=res://dir] | --list")
 		quit(2)
 		return
-	var ok: bool = await build(zone_id, steps, out_dir)
+	var ok: bool = await build(zone_id, steps, out_dir, grass_sample)
 	quit(0 if ok else 1)
 
 
@@ -62,7 +65,7 @@ static func list_zones() -> Array[String]:
 
 
 ## Builds [param zone_id]. True if it went well.
-func build(zone_id: String, steps: Array[StringName], out_dir: String = "") -> bool:
+func build(zone_id: String, steps: Array[StringName], out_dir: String = "", grass_sample: bool = false) -> bool:
 	var profile_path: String = PROFILE_PATH % zone_id
 	var layout_path: String = LAYOUT_PATH % zone_id
 	var layout: ZoneLayout = load(layout_path) as ZoneLayout if FileAccess.file_exists(layout_path) else null
@@ -72,6 +75,7 @@ func build(zone_id: String, steps: Array[StringName], out_dir: String = "") -> b
 		printerr("No layout (%s) or profile (%s) for the zone '%s'" % [layout_path, profile_path, zone_id])
 		return false
 	var builder := ZoneBuilder.new(layout, out_dir)
+	builder.grass_sample = grass_sample
 	var ok: bool = await builder.run(self, steps)
 	for problem: String in builder.problems:
 		printerr("[zone] %s" % problem)
