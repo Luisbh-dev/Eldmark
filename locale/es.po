@@ -41,12 +41,12 @@ msgstr "Entonces cruza por el puente, de dos en dos, y mantén alzado el escudo.
 #: data/dialogues/vado_gris_vardheim_quartermaster.tres
 msgctxt "dialogue"
 msgid "You are new at the Frost Wall camp. I am Eira, the quartermaster. Everything that keeps this camp fed, shod and armed passes through my hands, so do not waste any of it."
-msgstr "Eres nuevo en el campamento del Muro de Escarcha. Soy Eira, la intendente. Todo lo que mantiene a este campamento alimentado, calzado y armado pasa por mis manos, así que no desperdicies nada."
+msgstr "Acabas de llegar al campamento del Muro de Escarcha. Soy Eira, la intendente. Todo lo que mantiene a este campamento alimentado, calzado y armado pasa por mis manos, así que no desperdicies nada."
 
 #: data/dialogues/vado_gris_vardheim_quartermaster.tres
 msgctxt "dialogue_option"
 msgid "I am ready to take the fort."
-msgstr "Estoy listo para tomar el fuerte."
+msgstr "Voy a tomar el fuerte."
 
 #: data/dialogues/vado_gris_vardheim_quartermaster.tres
 msgctxt "dialogue_option"

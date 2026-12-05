@@ -10,8 +10,8 @@ var d: Variant
 ## Where the client stands for each object and where it looks (yaw in degrees: 180 looks along +z, towards the fort).
 const BOARD_SPOT: Vector2 = Vector2(-11.6, -133.2)
 const CHEST_SPOT: Vector2 = Vector2(10.6, -134.2)
-## In front of the quartermaster (she stands at x -5, z -130 facing the camp): 3.8 m to her side on the camp side, looking at her (yaw 212 turns from +z towards +x), so the player does not hide her.
-const NPC_SPOT: Vector2 = Vector2(-7.0, -133.2)
+## In front of the quartermaster (she stands at x -5, z -130 facing the camp): 3.9 m away and 25 degrees off the view axis, looking along +z, so the player's own back does not hide her.
+const NPC_SPOT: Vector2 = Vector2(-6.7, -133.6)
 
 
 func run(drv: Variant) -> void:
@@ -53,7 +53,7 @@ func _chest() -> void:
 
 # MUN-18 and UI-28: the quartermaster of the camp talks. First meeting, then the ford, then back to the greeting.
 func _npc() -> void:
-	await d.tp(NPC_SPOT.x, NPC_SPOT.y, 212.0, 3.0, NAN, 1.5)
+	await d.tp(NPC_SPOT.x, NPC_SPOT.y, 180.0, 3.0, NAN, 1.5)
 	await d.wait(1.0)
 	await d.shot("interaccion/prompt_intendente.png", "the Talk prompt in front of the camp quartermaster",
 			"online_driver + sc_interaccion: at 3.8 m from the quartermaster, looking at her")
