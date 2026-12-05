@@ -14,6 +14,12 @@ extends SceneTree
 ## [code]--no-template-duels[/code] (without the duels with the ranged template; the small-scale test skips them for time) and
 ## [code]--out=<path.json>[/code] (default [code]build/combat_balance.json[/code]).
 ## [br][br]
+## [b]Weapons pass[/b] (CMB-44): [code]--weapons=all[/code] runs only the weapon validator of docs/weapons.md section 5.7
+## ([WeaponValidator], V1 to V12 as far as the data goes), then measures with the server the DPS of every weapon that has a
+## measurement script (the sword and the bow today) and checks that what is measured equals what the validator computes
+## from the data (within [constant WEAPONS_TOLERANCE]). The process ends with code 1 if a weapon fails a rule or a
+## measurement disagrees. [code]--seconds=S[/code] and [code]--out=[/code] apply.
+## [br][br]
 ## The server is advanced by hand, one 1/60 s tick at a time and without waiting for the engine
 ## ([method _step]), so the simulation runs much faster than real time and the result does not
 ## depend on the machine ([code]Engine.time_scale[/code] is not used: it scales the physics [code]delta[/code] and
@@ -49,6 +55,9 @@ extends SceneTree
 ## sword (squires), and also, with both templates, ranged vs ranged, squire vs ranged and 2 vs 2
 ## with one squire and one ranged fighter on each side; with [code]--reference[/code], also the duels without abilities (the
 ## phase 3 brain) for comparison.
+
+## Largest relative difference between a DPS measured with the server and the one the validator computes from the data.
+const WEAPONS_TOLERANCE: float = 0.02
 
 ## Zone for the measurements (no safe zones or terrain).
 const ZONE_ID: String = "test_world"
@@ -124,6 +133,9 @@ func _run() -> void:
 	_team_runs = _int_option(args, "--team-runs=", maxi(_duels / 3, 5))
 	if _out_path.is_empty():
 		_out_path = ProjectSettings.globalize_path("res://build/combat_balance.json")
+	if _option(args, "--weapons=", "") == "all":
+		await _weapons_pass()
+		return
 	var result: Dictionary = {}
 	print("Eldmark · pasada de equilibrio (CMB-29; kits de la fase 4, H5): %d duelos, %d s de DPS" % [_duels,
 			_seconds])
@@ -153,6 +165,55 @@ func _run() -> void:
 		file.close()
 		print("Resultados en %s" % _out_path)
 	quit(0)
+
+
+# --- Weapons pass (CMB-44) ---------------------------------------------------------------
+
+# The validator over every player weapon plus the measured DPS against the computed one.
+func _weapons_pass() -> void:
+	print("Eldmark · weapons pass (CMB-44): validator V1-V12 and measured DPS, %d s" % _seconds)
+	var report: String = WeaponValidator.report()
+	print(report)
+	var failures := WeaponValidator.all_errors()
+	for rule: String in WeaponValidator.PENDING:
+		print("  pending %s: %s" % [rule, WeaponValidator.PENDING[rule]])
+	var tables: CombatTables = CombatCatalog.tables()
+	var sword: Dictionary = WeaponValidator.metrics(
+			CombatCatalog.weapon(CombatCatalog.weapon_id(CombatCatalog.DEFAULT_WEAPON)), tables)
+	var bow: Dictionary = WeaponValidator.metrics(CombatCatalog.weapon(CombatCatalog.weapon_id(&"bow")), tables)
+	var sword_dps: Dictionary = await _measure_dps()
+	var bow_dps: Dictionary = await _measure_bow_dps()
+	var compared: Array[Dictionary] = [
+		{"what": "sword light combo", "measured": sword_dps["combo"]["dps"], "computed": sword["light_dps"]},
+		{"what": "sword heavy at full charge", "measured": sword_dps["heavy_max"]["dps"],
+				"computed": sword["heavy_dps"]},
+		{"what": "bow quick shot", "measured": bow_dps["quick"]["dps"], "computed": bow["light_dps"]},
+		{"what": "bow drawn shot at full charge", "measured": bow_dps["drawn_max"]["dps"],
+				"computed": bow["heavy_dps"]},
+	]
+	print("
+Measured against computed:")
+	for entry: Dictionary in compared:
+		var computed: float = entry["computed"]
+		var difference: float = absf(float(entry["measured"]) - computed) / maxf(computed, 0.001)
+		var verdict: String = "ok" if difference <= WEAPONS_TOLERANCE else "FAIL"
+		print("  %-30s measured %6.1f, computed %6.1f (%.2f %%) %s" % [entry["what"], entry["measured"],
+				computed, difference * 100.0, verdict])
+		if difference > WEAPONS_TOLERANCE:
+			failures.append("%s: measured %.1f DPS, computed %.1f" % [entry["what"], entry["measured"], computed])
+	var out: String = _out_path if not _out_path.is_empty() 			else ProjectSettings.globalize_path("res://build/combat_weapons.json")
+	DirAccess.make_dir_recursive_absolute(out.get_base_dir())
+	var file: FileAccess = FileAccess.open(out, FileAccess.WRITE)
+	if file != null:
+		file.store_string(JSON.stringify({"report": report, "compared": compared, "failures": failures}, "	"))
+		file.close()
+	if failures.is_empty():
+		print("Weapons pass: every weapon inside its band and every measurement matches the data.")
+		quit(0)
+		return
+	for failure: String in failures:
+		printerr("FAIL " + failure)
+	quit(1)
 
 
 # --- What the data says -------------------------------------------------------------------

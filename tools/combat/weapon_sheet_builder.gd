@@ -78,12 +78,13 @@ static func _attributes(weapon: WeaponTicks) -> String:
 	return text
 
 
-# Ticks, damage and DPS of the light combo chained within its window.
-static func _combo(weapon: WeaponTicks) -> Dictionary:
+## Ticks, damage and DPS of the light combo chained within its window.
+static func combo(weapon: WeaponTicks, tables: CombatTables = null) -> Dictionary:
+	var source: CombatTables = tables if tables != null else CombatCatalog.tables()
 	var ticks: int = 0
 	var damage: int = 0
 	for light_id: int in weapon.light_ids:
-		var attack: AttackTicks = CombatCatalog.attack(light_id)
+		var attack: AttackTicks = source.attack(light_id)
 		if attack != null:
 			ticks += attack.total_ticks
 			damage += attack.base_damage
@@ -91,25 +92,26 @@ static func _combo(weapon: WeaponTicks) -> Dictionary:
 			"dps": float(damage) / (float(ticks) / 60.0) if ticks > 0 else 0.0}
 
 
-# Heavy at full charge: wait, windup, active and recovery.
-static func _heavy(weapon: WeaponTicks) -> Dictionary:
-	var heavy: AttackTicks = CombatCatalog.attack(weapon.heavy_id)
-	if heavy == null:
+## Heavy at full charge: wait, windup, active and recovery.
+static func heavy(weapon: WeaponTicks, tables: CombatTables = null) -> Dictionary:
+	var source: CombatTables = tables if tables != null else CombatCatalog.tables()
+	var strong: AttackTicks = source.attack(weapon.heavy_id)
+	if strong == null:
 		return {"ticks": 0, "damage": 0, "dps": 0.0}
-	var ticks: int = heavy.charge_max_ticks + heavy.windup_ticks + heavy.active_ticks + heavy.recovery_ticks
-	var damage: int = roundi(float(heavy.base_damage) * heavy.charge_damage_scale)
+	var ticks: int = strong.charge_max_ticks + strong.windup_ticks + strong.active_ticks + strong.recovery_ticks
+	var damage: int = roundi(float(strong.base_damage) * strong.charge_damage_scale)
 	return {"ticks": ticks, "damage": damage,
 			"dps": float(damage) / (float(ticks) / 60.0) if ticks > 0 else 0.0}
 
 
 static func _summary_row(weapon: WeaponTicks, tables: CombatTables) -> String:
-	var combo: Dictionary = _combo(weapon)
-	var heavy: Dictionary = _heavy(weapon)
-	var band: String = _band_text(weapon, tables, combo["dps"], heavy["dps"])
+	var combo_row: Dictionary = combo(weapon)
+	var heavy_row: Dictionary = heavy(weapon)
+	var band: String = _band_text(weapon, tables, combo_row["dps"], heavy_row["dps"])
 	var block: String = "%.1f" % weapon.block_mitigation if weapon.can_block else "no block"
 	return "| %s | %s | %s | %s | %s | %.1f DPS | %.1f DPS | %s |\n" % [
 		weapon.name, _bits(weapon.roles, _ROLE_NAMES), _bits(weapon.tags, _TAG_NAMES), band,
-		_attributes(weapon), combo["dps"], heavy["dps"], block,
+		_attributes(weapon), combo_row["dps"], heavy_row["dps"], block,
 	]
 
 
@@ -143,13 +145,13 @@ static func _weapon_section(weapon: WeaponTicks) -> String:
 			out += _attack_row(attack)
 	if weapon.heavy_id > 0:
 		out += _attack_row(CombatCatalog.attack(weapon.heavy_id))
-	var combo: Dictionary = _combo(weapon)
+	var combo_row: Dictionary = combo(weapon)
 	out += "\nLight combo: %d ticks (%.2f s), %d damage, %.1f DPS. " % [
-		combo["ticks"], float(combo["ticks"]) / 60.0, combo["damage"], combo["dps"],
+		combo_row["ticks"], float(combo_row["ticks"]) / 60.0, combo_row["damage"], combo_row["dps"],
 	]
-	var heavy: Dictionary = _heavy(weapon)
+	var heavy_row: Dictionary = heavy(weapon)
 	out += "Heavy at full charge: %d ticks, %d damage, %.1f DPS.\n" % [
-		heavy["ticks"], heavy["damage"], heavy["dps"],
+		heavy_row["ticks"], heavy_row["damage"], heavy_row["dps"],
 	]
 	var ability_rows: String = ""
 	for slot: int in weapon.ability_ids.size():

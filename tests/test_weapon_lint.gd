@@ -126,7 +126,135 @@ func test_the_weapon_sheet_lists_the_shipped_weapons() -> void:
 	assert_eq(sheet, WeaponSheet.build(), "the sheet is deterministic")
 
 
+# --- Validator V1-V12 (CMB-44) --------------------------------------------------------------
+
+func test_the_shipped_weapons_pass_the_validator() -> void:
+	var by_weapon: Dictionary = WeaponValidator.validate_all()
+	assert_true(by_weapon.has(&"sword_shield") and by_weapon.has(&"bow"), "both weapons are validated")
+	assert_false(by_weapon.has(&"npc_guard"), "NPC weapons are not balanced by band")
+	assert_eq(WeaponValidator.all_errors(), PackedStringArray(), "the sword and the bow pass every rule")
+	assert_true(WeaponValidator.report().contains("OK"), "the report says so")
+
+
+func test_the_validator_computes_the_reference_figures() -> void:
+	var tables: CombatTables = CombatCatalog.tables()
+	var sword: Dictionary = WeaponValidator.metrics(_weapon(tables, &"sword_shield"), tables)
+	assert_near(sword["light_dps"], 156.3, 0.05, "the sword combo is the reference 156.3 DPS")
+	assert_near(sword["heavy_dps"], 135.0, 0.05)
+	# Bash 60 / 12 s + rush 50 / 16 s; the wall does no damage.
+	assert_near(sword["abilities_dps"], 60.0 / 12.0 + 50.0 / 16.0, 0.001)
+	assert_true(sword["abilities_share"] < 0.25, "abilities under 25 % of the light")
+	# Bash stuns 0.8 s on a 12 s cooldown: two uses in 20 s.
+	assert_near(sword["control_s"], 1.6, 0.05, "control in 20 s")
+	assert_true(sword["burst_3s"] <= 500.0 and sword["burst_3s"] > 400.0, "burst of the lights alone")
+	assert_eq(sword["healing_hps"], 0.0)
+	var bow: Dictionary = WeaponValidator.metrics(_weapon(tables, &"bow"), tables)
+	assert_near(bow["light_dps"], 97.3, 0.05)
+	assert_true(bow["heavy_dps"] <= 135.0)
+
+
+func test_seeded_violations_fail_the_rule_they_break() -> void:
+	# Each case mutates a fresh catalog and expects its own rule among the errors, and only a sword that did
+	# not break it passes.
+	var cases: Array[Dictionary] = [
+		{"rule": "V4", "what": "a light combo above the shield band", "mutate":
+			func(t: CombatTables) -> void: t.attack(_weapon(t, &"sword_shield").light_ids[0]).base_damage = 400},
+		{"rule": "V4", "what": "a light combo below the band", "mutate":
+			func(t: CombatTables) -> void: t.attack(_weapon(t, &"sword_shield").light_ids[0]).base_damage = 10},
+		{"rule": "V4", "what": "a heavy above the band", "mutate":
+			func(t: CombatTables) -> void: t.attack(_weapon(t, &"bow").heavy_id).base_damage = 400},
+		{"rule": "V4", "what": "an unknown band", "mutate":
+			func(t: CombatTables) -> void: _weapon(t, &"bow").balance_band = &"nope"},
+		{"rule": "V3", "what": "a cooldown of 3 s", "mutate":
+			func(t: CombatTables) -> void: t.ability(_weapon(t, &"bow").ability_ids[0]).cooldown_ticks = 180},
+		{"rule": "V5", "what": "abilities that add more than 25 % of the light", "mutate":
+			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[0]).hit.base_damage = 900},
+		{"rule": "V6", "what": "a stun of 4 s", "mutate":
+			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[0]).hit.stun_ticks = 240},
+		{"rule": "V7", "what": "a burst above 500", "mutate":
+			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[0]).hit.base_damage = 900},
+		{"rule": "V8", "what": "healing above 117 HPS", "mutate":
+			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[2]).self_heal = 5000},
+		{"rule": "V9", "what": "a reach of 9 m", "mutate":
+			func(t: CombatTables) -> void: t.ability(_weapon(t, &"sword_shield").ability_ids[0]).hit.shape.range_m = 9.0},
+		{"rule": "V9", "what": "a hit of 200 with no warning", "mutate":
+			func(t: CombatTables) -> void:
+				var bash: AbilityTicks = t.ability(_weapon(t, &"sword_shield").ability_ids[0])
+				bash.hit.base_damage = 200
+				bash.cast_ticks = 5},
+		{"rule": "V2", "what": "uses_mana with no mana costs", "mutate":
+			func(t: CombatTables) -> void: _weapon(t, &"bow").uses_mana = true},
+		{"rule": "V1", "what": "no heavy attack", "mutate":
+			func(t: CombatTables) -> void: _weapon(t, &"bow").heavy_id = 0},
+		{"rule": "V1", "what": "five lights", "mutate":
+			func(t: CombatTables) -> void:
+				var sword: WeaponTicks = _weapon(t, &"sword_shield")
+				sword.light_ids = PackedInt32Array([sword.light_ids[0], sword.light_ids[0], sword.light_ids[0],
+						sword.light_ids[0], sword.light_ids[0]])},
+		{"rule": "V1", "what": "a pool of two", "mutate":
+			func(t: CombatTables) -> void:
+				var bow: WeaponTicks = _weapon(t, &"bow")
+				bow.ability_pool_ids = PackedInt32Array([bow.ability_ids[0], bow.ability_ids[1]])
+				bow.default_picks = PackedInt32Array([0, 1, 0])},
+		{"rule": "V1", "what": "a pick outside the pool", "mutate":
+			func(t: CombatTables) -> void:
+				var bow: WeaponTicks = _weapon(t, &"bow")
+				bow.ability_pool_ids = PackedInt32Array([1, 2, 3, 4, 5])
+				bow.default_picks = PackedInt32Array([0, 1, 9])},
+	]
+	for entry: Dictionary in cases:
+		var tables: CombatTables = CombatCatalog.build_from_directory("res://data/combat")
+		(entry["mutate"] as Callable).call(tables)
+		var errors: PackedStringArray = WeaponValidator.all_errors(tables)
+		var found: bool = false
+		for error: String in errors:
+			if error.contains(": %s:" % entry["rule"]):
+				found = true
+		assert_true(found, "%s fails %s (errors: %s)" % [entry["what"], entry["rule"], errors])
+
+
+func test_a_weapon_that_is_fine_after_a_harmless_change_still_passes() -> void:
+	var tables: CombatTables = CombatCatalog.build_from_directory("res://data/combat")
+	# 80 -> a few more points on the bash stay inside every budget.
+	tables.ability(_weapon(tables, &"sword_shield").ability_ids[0]).hit.base_damage = 70
+	assert_eq(WeaponValidator.all_errors(tables), PackedStringArray())
+
+
+func test_a_pool_of_five_with_three_picks_passes_the_structure_rules() -> void:
+	var tables: CombatTables = CombatCatalog.build_from_directory("res://data/combat")
+	var bow: WeaponTicks = _weapon(tables, &"bow")
+	# The three slot abilities plus two more of the catalog stand in for the pool until CMB-45 writes the real one.
+	bow.ability_pool_ids = PackedInt32Array([bow.ability_ids[0], bow.ability_ids[1], bow.ability_ids[2],
+			_weapon(tables, &"sword_shield").ability_ids[0], _weapon(tables, &"sword_shield").ability_ids[1]])
+	bow.default_picks = PackedInt32Array([0, 1, 2])
+	var by_weapon: Dictionary = WeaponValidator.validate_all(tables)
+	var structure := PackedStringArray()
+	for error: String in by_weapon[&"bow"]:
+		if error.begins_with("V1:"):
+			structure.append(error)
+	assert_eq(structure, PackedStringArray(), "pool and picks are well formed")
+	# Two weapons may not share a pool ability.
+	var sword: WeaponTicks = _weapon(tables, &"sword_shield")
+	sword.ability_pool_ids = PackedInt32Array(bow.ability_pool_ids)
+	sword.default_picks = PackedInt32Array([0, 1, 2])
+	var shared: bool = false
+	for error: String in WeaponValidator.all_errors(tables):
+		if error.contains("is in the pool of"):
+			shared = true
+	assert_true(shared, "an ability in two pools is reported")
+
+
+func test_the_pending_rules_name_the_package_that_brings_their_data() -> void:
+	for rule: String in WeaponValidator.PENDING:
+		assert_false(String(WeaponValidator.PENDING[rule]).is_empty(), rule)
+	assert_true(WeaponValidator.PENDING.has("V12"))
+
+
 # --- Helpers --------------------------------------------------------------------------------
+
+func _weapon(tables: CombatTables, weapon_name: StringName) -> WeaponTicks:
+	return tables.weapon(tables.weapon_ids[weapon_name])
+
 
 # Builds a catalog around a copy of the sword weapon after [param mutate] touches it.
 func _tables_with(mutate: Callable, with_bands: bool = false) -> CombatTables:
