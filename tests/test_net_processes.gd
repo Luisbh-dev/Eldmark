@@ -566,6 +566,9 @@ func test_killing_the_dedicated_server_in_a_match_leads_to_retry_and_back_in_und
 		await tree.create_timer(1.0).timeout
 		var notice: ConnectionNotice = online.get_connection_notice()
 		OS.kill(server_pid)
+		# Killed here: after_each must not ask the engine about it again. On Unix that check logs an engine
+		# error for a pid that is gone, and the runner fails a test on any logged engine error.
+		_pids.erase(server_pid)
 		var killed_msec: int = Time.get_ticks_msec()
 		var shown: bool = await _wait_for(func() -> bool: return notice.is_showing(), Time.get_ticks_msec())
 		var elapsed_ms: int = Time.get_ticks_msec() - killed_msec

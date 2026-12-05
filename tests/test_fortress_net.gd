@@ -506,6 +506,9 @@ func test_a_dropped_connection_in_combat_also_leaves_the_body() -> void:
 	var net_id: int = ana.own_spawn.net_id
 	_combatant(net_id).mark_combat(_server.get_tick() + 1)
 	await _run_frames(3)
+	# The client starts the disconnect, as it did before the plain-UDP rule: otherwise the server would only
+	# notice the drop by ENet timeout (3 to 8 s), outside the 300 frames this test waits.
+	ana.transport.set_client_starts_disconnect(true)
 	ana.transport.close()
 	var lingering: bool = await _run_until(func() -> bool: return _server.is_lingering(net_id), 300)
 	assert_true(lingering, "a disconnect in combat also leaves the body")

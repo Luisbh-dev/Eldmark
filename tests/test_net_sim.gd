@@ -631,6 +631,9 @@ func test_disconnect_waits_for_delayed_packets() -> void:
 	var client_id: int = server.connected[0]
 	var leave: PackedByteArray = PackedByteArray([NetProtocol.MSG_CLIENT_LEAVE, 0])
 	assert_eq(client.transport.send(1, NetProtocol.CH_RELIABLE, leave), OK)
+	# The client starts the disconnect, as it did before the plain-UDP rule: otherwise the server would only
+	# learn about it by ENet timeout (3 to 8 s with this RTT), outside the 300 ticks this test waits.
+	client.transport.set_client_starts_disconnect(true)
 	client.transport.disconnect_after_flush(1)
 	var done: bool = await _run_until(pair, func() -> bool:
 		return not server.disconnected.is_empty(), 300)
