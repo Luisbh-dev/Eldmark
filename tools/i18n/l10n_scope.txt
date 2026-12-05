@@ -20,3 +20,13 @@ scripts/client/l10n/name_rule_text.gd
 # L1c: the title screen (sign in, forgot password) and the base of the front screens.
 scripts/client/ui/front_screen.gd
 scripts/client/ui/title_screen.gd
+
+# UI-73: the NPC nameplate list (its drawing, nameplate.gd, waits for UIFonts.draw_text) and the translated names of the scaling NPC definitions.
+scripts/client/nameplates.gd
+scripts/client/l10n/npc_text.gd
+data/npcs/wolves/*.tres
+data/npcs/boars/*.tres
+data/npcs/fauna/*.tres
+data/npcs/bandits/*.tres
+data/npcs/forsworn/*.tres
+data/npcs/hollow/hollow_*.tres

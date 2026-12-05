@@ -10,6 +10,151 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: data/npcs/bandits/bandit_archer.tres
+msgctxt "npc"
+msgid "Bandit Archer"
+msgstr ""
+
+#: data/npcs/bandits/bandit_brute.tres
+msgctxt "npc"
+msgid "Bandit Brute"
+msgstr ""
+
+#: data/npcs/bandits/bandit_chief.tres
+msgctxt "npc"
+msgid "Bandit Chief"
+msgstr ""
+
+#: data/npcs/bandits/bandit_healer.tres
+msgctxt "npc"
+msgid "Bandit Healer"
+msgstr ""
+
+#: data/npcs/bandits/bandit_lieutenant.tres
+msgctxt "npc"
+msgid "Bandit Lieutenant"
+msgstr ""
+
+#: data/npcs/bandits/bandit_swordsman.tres
+msgctxt "npc"
+msgid "Bandit Swordsman"
+msgstr ""
+
+#: data/npcs/bandits/gunnar_halfhand.tres
+msgctxt "npc"
+msgid "Gunnar Halfhand"
+msgstr ""
+
+#: data/npcs/bandits/gunnar_halfhand.tres
+msgctxt "npc_title"
+msgid "Deserter Captain"
+msgstr ""
+
+#: data/npcs/boars/boar.tres
+msgctxt "npc"
+msgid "Boar"
+msgstr ""
+
+#: data/npcs/boars/fencebreaker.tres
+msgctxt "npc"
+msgid "Fencebreaker"
+msgstr ""
+
+#: data/npcs/boars/fencebreaker.tres
+msgctxt "npc_title"
+msgid "Terror of the Meadows"
+msgstr ""
+
+#: data/npcs/fauna/deer.tres
+msgctxt "npc"
+msgid "Deer"
+msgstr ""
+
+#: data/npcs/forsworn/eldhald_guardian.tres
+msgctxt "npc"
+msgid "Eldhald Guardian"
+msgstr ""
+
+#: data/npcs/forsworn/forsworn_emberbinder.tres
+msgctxt "npc"
+msgid "Forsworn Emberbinder"
+msgstr ""
+
+#: data/npcs/forsworn/forsworn_warden.tres
+msgctxt "npc"
+msgid "Forsworn Warden"
+msgstr ""
+
+#: data/npcs/forsworn/forsworn_zealot.tres
+msgctxt "npc"
+msgid "Forsworn Zealot"
+msgstr ""
+
+#: data/npcs/forsworn/hjalmar_forsworn.tres
+msgctxt "npc"
+msgid "Hjalmar the Forsworn"
+msgstr ""
+
+#: data/npcs/forsworn/hjalmar_forsworn.tres
+msgctxt "npc_title"
+msgid "Warlord of Hrimgard"
+msgstr ""
+
+#: data/npcs/hollow/hollow_archer.tres
+msgctxt "npc"
+msgid "Hollow Archer"
+msgstr ""
+
+#: data/npcs/hollow/hollow_ashcaller.tres
+msgctxt "npc"
+msgid "Hollow Ashcaller"
+msgstr ""
+
+#: data/npcs/hollow/hollow_ruin_captain.tres
+msgctxt "npc"
+msgid "Hollow Ruin Captain"
+msgstr ""
+
+#: data/npcs/hollow/hollow_soldier.tres
+msgctxt "npc"
+msgid "Hollow Soldier"
+msgstr ""
+
+#: data/npcs/hollow/hollow_standard.tres
+msgctxt "npc"
+msgid "Hollow Standard-Bearer"
+msgstr ""
+
+#: data/npcs/hollow/hollow_wanderer.tres
+msgctxt "npc"
+msgid "Hollow Wanderer"
+msgstr ""
+
+#: data/npcs/wolves/old_fang.tres
+msgctxt "npc"
+msgid "Old Fang"
+msgstr ""
+
+#: data/npcs/wolves/old_fang.tres
+msgctxt "npc_title"
+msgid "Greyfang"
+msgstr ""
+
+#: data/npcs/wolves/wolf.tres
+msgctxt "npc"
+msgid "Wolf"
+msgstr ""
+
+#: data/npcs/wolves/wolf_alpha.tres
+msgctxt "npc"
+msgid "Wolf Alpha"
+msgstr ""
+
+#: data/npcs/wolves/wolf_alpha.tres
+msgctxt "npc_title"
+msgid "Pack Alpha"
+msgstr ""
+
 #: scenes/ui/realm_select.tscn
 msgid "Choose your realm"
 msgstr ""
@@ -194,6 +339,26 @@ msgctxt "name_rule"
 msgid "{min} to {max} letters, starting with a capital letter"
 msgstr ""
 
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Boss"
+msgstr ""
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Dungeon Boss"
+msgstr ""
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Elite"
+msgstr ""
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "World Boss"
+msgstr ""
+
 #: scripts/client/l10n/realm_text.gd
 msgctxt "realm"
 msgid "Askarra"
@@ -217,6 +382,11 @@ msgstr ""
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"
+msgstr ""
+
+#: scripts/client/nameplate.gd
+msgctxt "nameplate"
+msgid "Lv {level}"
 msgstr ""
 
 #: scripts/client/progress/battle_report.gd

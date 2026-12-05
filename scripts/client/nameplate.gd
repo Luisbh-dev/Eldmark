@@ -10,6 +10,10 @@ extends Control
 ## [br][br]
 ## Phase 5 (docs/progression.md §7.3): in front of the name, the player's level ([method set_level]) in gray, only if
 ## known (an enemy's does not cross the network and arrives as 0).
+## [br][br]
+## UI-73 (docs/npcs.md section 1.4): an NPC's plate ([method set_npc]) carries its level colored by the difference with
+## the player's ([enum Con]: gray, green, white, orange, red and red with a skull), a frame on the bar by rank (silver
+## strong, gold elite and named, crimson boss) and, under the name, its title or its rank label.
 
 ## Size of the plate (px) and of the bar.
 const PLATE_SIZE: Vector2 = Vector2(160.0, 56.0)
@@ -28,7 +32,27 @@ const ENEMY_BAR_COLOR: Color = UIPalette.ENEMY
 const OUTLINE_COLOR: Color = Color(0.0, 0.0, 0.0, 0.85)
 ## Color of the level in front of the name. # TODO(art): provisional.
 const LEVEL_COLOR: Color = Color(0.78, 0.76, 0.7, 1.0)
-const TEXT_LEVEL: String = "Nv %d"
+const TEXT_LEVEL: String = "Lv {level}"  # l10n ctx=nameplate
+const TEXT_CONTEXT: StringName = &"nameplate"
+
+## Level difference classes of docs/npcs.md section 1.4, from the easiest to the hardest.
+enum Con { GRAY, GREEN, WHITE, ORANGE, RED, SKULL }
+## Color of each [enum Con] (the level number on an NPC's plate).
+const CON_COLORS: Array[Color] = [
+	Color(0.6, 0.6, 0.6, 1.0), Color(0.42, 0.82, 0.4, 1.0), Color(0.96, 0.95, 0.92, 1.0),
+	Color(1.0, 0.62, 0.2, 1.0), Color(0.95, 0.27, 0.22, 1.0), Color(0.95, 0.27, 0.22, 1.0),
+]
+## Frame of the health bar by rank (index = [enum NpcDefinition.Rank]): dark, dark, silver, gold, gold, crimson.
+const FRAME_NORMAL: Color = Color(0.0, 0.0, 0.0, 0.85)
+const FRAME_STRONG: Color = Color(0.78, 0.8, 0.84, 1.0)
+const FRAME_ELITE: Color = Color(0.95, 0.76, 0.28, 1.0)
+const FRAME_BOSS: Color = Color(0.86, 0.16, 0.18, 1.0)
+const SUBTITLE_COLOR: Color = Color(0.82, 0.78, 0.66, 1.0)
+const SUBTITLE_FONT_SIZE: int = 12
+## Wider bar of the boss ranks.
+const BOSS_BAR_FACTOR: float = 1.2
+## Side (px) of the skull before the level of a much higher NPC.
+const SKULL_SIZE: float = 11.0
 
 ## Side mark above the head (UI-56): none, ally (circle) or enemy (diamond).
 enum Mark { NONE, ALLY, ENEMY }
@@ -49,6 +73,11 @@ var _net_id: int = 0
 var _downed: bool = false
 var _statuses: StatusIcons = null
 var _level: int = 0
+var _level_color: Color = LEVEL_COLOR
+var _con: int = Con.WHITE
+## NPC (UI-73): rank (-1 = not an NPC's plate) and the line under the name.
+var _rank: int = -1
+var _subtitle: String = ""
 
 
 func _init() -> void:
@@ -94,6 +123,10 @@ func release() -> void:
 	_net_id = 0
 	_downed = false
 	_level = 0
+	_level_color = LEVEL_COLOR
+	_con = Con.WHITE
+	_rank = -1
+	_subtitle = ""
 	_mark = Mark.NONE
 	_near = false
 	var none: Array[StatusTracker.Entry] = []
@@ -133,9 +166,63 @@ func get_level() -> int:
 	return _level
 
 
-## Level text ("Nv 12", i.e. "Lv 12"; empty without a level).
+## Level text ("Lv 12" in English, "Nv 12" in Spanish; empty without a level).
 func get_level_text() -> String:
-	return TEXT_LEVEL % _level if _level > 0 else ""
+	return L10n.tf(TEXT_LEVEL, {"level": _level}, TEXT_CONTEXT) if _level > 0 else ""
+
+
+## Class of the level difference [param difference] (NPC level minus the player's), docs/npcs.md section 1.4.
+static func con_of(difference: int) -> int:
+	if difference <= -8:
+		return Con.GRAY
+	if difference <= -3:
+		return Con.GREEN
+	if difference <= 2:
+		return Con.WHITE
+	if difference <= 4:
+		return Con.ORANGE
+	if difference <= 7:
+		return Con.RED
+	return Con.SKULL
+
+
+## NPC plate data (UI-73): [param level] (0 = none: it has no level and no color), [param rank] ([enum NpcDefinition.Rank]),
+## the player's level [param player_level] (0 = unknown: the level stays white) and the line under the name
+## [param subtitle] (title or rank label; "" = none).
+func set_npc(level: int, rank: int, player_level: int, subtitle: String) -> void:
+	_rank = clampi(rank, 0, NetMessages.NPC_MAX_RANK)
+	_subtitle = subtitle
+	_con = con_of(level - player_level) if level > 0 and player_level > 0 else Con.WHITE
+	_level = maxi(level, 0)
+	_level_color = CON_COLORS[_con]
+	queue_redraw()
+
+
+func get_con() -> int:
+	return _con
+
+
+func get_rank() -> int:
+	return _rank
+
+
+func get_subtitle() -> String:
+	return _subtitle
+
+
+func get_level_color() -> Color:
+	return _level_color
+
+
+## Frame color of the health bar by rank.
+static func frame_color(rank: int) -> Color:
+	if rank >= NpcDefinition.Rank.BOSS:
+		return FRAME_BOSS
+	if rank >= NpcDefinition.Rank.ELITE:
+		return FRAME_ELITE
+	if rank == NpcDefinition.Rank.STRONG:
+		return FRAME_STRONG
+	return FRAME_NORMAL
 
 
 func get_net_id() -> int:
@@ -195,7 +282,8 @@ func is_near() -> bool:
 
 ## Size of the health bar right now.
 func get_bar_size() -> Vector2:
-	return BAR_SIZE_NEAR if _near else BAR_SIZE
+	var bar: Vector2 = BAR_SIZE_NEAR if _near else BAR_SIZE
+	return Vector2(bar.x * BOSS_BAR_FACTOR, bar.y + 2.0) if _rank >= NpcDefinition.Rank.BOSS else bar
 
 
 ## Rectangle (in plate coordinates) that what is drawn actually occupies: mark, name and bar. [Nameplates] uses it
@@ -212,8 +300,15 @@ func get_content_rect() -> Rect2:
 		var text: String = _text if _level <= 0 else "%s %s" % [get_level_text(), _text]
 		var name_width: float = UIFonts.body_semibold().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 				FONT_SIZE).x
+		if _con == Con.SKULL and _rank >= 0:
+			name_width += SKULL_SIZE + 3.0
 		width = maxf(width, name_width)
 		top -= FONT_SIZE + 7.0
+		if not _subtitle.is_empty():
+			var subtitle_width: float = UIFonts.body_semibold().get_string_size(_subtitle,
+					HORIZONTAL_ALIGNMENT_LEFT, -1.0, SUBTITLE_FONT_SIZE).x
+			width = maxf(width, subtitle_width)
+			top -= SUBTITLE_FONT_SIZE + 3.0
 	if _mark != Mark.NONE:
 		top -= MARK_SIZE + 3.0
 		width = maxf(width, MARK_SIZE)
@@ -237,16 +332,26 @@ func _draw() -> void:
 			var prefix: String = level_text + " "
 			var prefix_width: float = font.get_string_size(prefix, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
 			var name_width: float = font.get_string_size(_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE).x
-			var start: float = maxf((size.x - prefix_width - name_width) * 0.5, 0.0)
+			var skull: float = SKULL_SIZE + 3.0 if _con == Con.SKULL and _rank >= 0 else 0.0
+			var start: float = maxf((size.x - prefix_width - name_width - skull) * 0.5, 0.0)
+			if skull > 0.0:
+				_draw_skull(Vector2(start + SKULL_SIZE * 0.5, baseline - FONT_SIZE * 0.38))
+				start += skull
 			draw_string_outline(font, Vector2(start, baseline), prefix, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 					FONT_SIZE, OUTLINE_SIZE, OUTLINE_COLOR)
 			draw_string(font, Vector2(start, baseline), prefix, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE,
-					LEVEL_COLOR)
+					_level_color)
 			var name_x: float = start + prefix_width
 			draw_string_outline(font, Vector2(name_x, baseline), _text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 					FONT_SIZE, OUTLINE_SIZE, OUTLINE_COLOR)
 			draw_string(font, Vector2(name_x, baseline), _text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, FONT_SIZE,
 					_color)
+	if _show_name and not _text.is_empty() and not _subtitle.is_empty():
+		var subtitle_baseline: float = (bar_top - 5.0 if _show_bar else size.y - 6.0) - FONT_SIZE - 3.0
+		draw_string_outline(font, Vector2(0.0, subtitle_baseline), _subtitle, HORIZONTAL_ALIGNMENT_CENTER, size.x,
+				SUBTITLE_FONT_SIZE, OUTLINE_SIZE, OUTLINE_COLOR)
+		draw_string(font, Vector2(0.0, subtitle_baseline), _subtitle, HORIZONTAL_ALIGNMENT_CENTER, size.x,
+				SUBTITLE_FONT_SIZE, SUBTITLE_COLOR)
 	if _mark != Mark.NONE:
 		var mark_bottom: float = bar_top - 2.0
 		if _show_name and not _text.is_empty():
@@ -259,7 +364,13 @@ func _draw() -> void:
 		if _downed:
 			fill = DOWNED_BAR_COLOR
 		draw_rect(Rect2(rect.position, Vector2(rect.size.x * _fraction, rect.size.y)), fill)
-		draw_rect(rect, OUTLINE_COLOR, false, 1.0)
+		if _rank >= NpcDefinition.Rank.STRONG:
+			var frame: Color = frame_color(_rank)
+			draw_rect(rect.grow(1.0), frame, false, 1.5 if _rank >= NpcDefinition.Rank.ELITE else 1.0)
+			if _rank >= NpcDefinition.Rank.ELITE:
+				_draw_rank_caps(rect, frame)
+		else:
+			draw_rect(rect, OUTLINE_COLOR, false, 1.0)
 		if _downed:
 			# Knocked-down icon: a lavender triangle pointing down (someone who fell) to the left of the bar. Not a diamond,
 			# which is the enemy mark, and not amber, which is the telegraph (Q13).
@@ -272,6 +383,27 @@ func _draw() -> void:
 ## Vertices of the knocked-down mark around [param center]: a triangle with the tip down.
 static func downed_mark_points(center: Vector2) -> PackedVector2Array:
 	return PackedVector2Array([center + Vector2(-6.0, -5.0), center + Vector2(6.0, -5.0), center + Vector2(0.0, 6.0)])
+
+
+# Small skull before the level of an NPC far above the player: a pale cranium with two dark sockets and a jaw.
+func _draw_skull(center: Vector2) -> void:
+	var bone := Color(0.93, 0.9, 0.84, 1.0)
+	draw_circle(center + Vector2(0.0, -1.0), SKULL_SIZE * 0.45, OUTLINE_COLOR)
+	draw_circle(center + Vector2(0.0, -1.0), SKULL_SIZE * 0.38, bone)
+	draw_rect(Rect2(center + Vector2(-2.6, 2.0), Vector2(5.2, 3.2)), bone)
+	draw_circle(center + Vector2(-2.0, -1.0), 1.5, OUTLINE_COLOR)
+	draw_circle(center + Vector2(2.0, -1.0), 1.5, OUTLINE_COLOR)
+
+
+# End caps of the bar of an elite, named or boss NPC: a diamond on each side in the rank's color (bigger on bosses).
+func _draw_rank_caps(rect: Rect2, color: Color) -> void:
+	var half: float = 4.5 if _rank >= NpcDefinition.Rank.BOSS else 3.5
+	for side: float in [-1.0, 1.0]:
+		var center := Vector2(rect.get_center().x + side * (rect.size.x * 0.5 + half + 2.0), rect.get_center().y)
+		var diamond := PackedVector2Array([center + Vector2(0.0, -half), center + Vector2(half, 0.0),
+				center + Vector2(0.0, half), center + Vector2(-half, 0.0)])
+		draw_colored_polygon(diamond, color)
+		draw_polyline(diamond + PackedVector2Array([diamond[0]]), OUTLINE_COLOR, 1.0, true)
 
 
 # The side mark: a circle with a light ring for allies and a diamond with a dark ring for enemies,

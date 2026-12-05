@@ -54,7 +54,7 @@ import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí
 # Share (%) of the client's inputs the server may substitute during the video before it is marked as not valid.
 SUBSTITUTED_LIMIT_PCT = 5.0
 
-AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
+AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura", "placas")
 # What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
 TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
@@ -65,6 +65,7 @@ STEPS = {
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
     "captura": ("capturas", "video"),
+    "placas": ("placas",),
 }
 DRIVER = "res://tools/quality/online_driver.gd"
 SCENARIO = "res://tools/quality/%s"
@@ -561,9 +562,22 @@ def area_captura(ctx):
             _FAILED.append("captura_video")
 
 
+# UI-73: a camp of standing NPCs of mixed level and rank seen with their nameplates (sc_placas_pnj.gd).
+PLACAS_CAMP = ("deer:1,wolf:4,wolf:9,boar:10,bandit_swordsman:13,wolf_alpha:16,old_fang:12,bandit_lieutenant:14,"
+               "bandit_brute:20,hjalmar_forsworn:25")
+
+
+def area_placas(ctx):
+    """UI-73: the nameplates of a camp of NPCs of mixed levels and ranks, at the player's level (sc_placas_pnj.gd)."""
+    if ctx.want("placas"):
+        extra = ("--no-npcs", "--no-dummies", "--demo-camp=" + PLACAS_CAMP, "--demo-camp-at=-44,-30,0")
+        with server(ctx, "placas", extra=extra):
+            driver(ctx, "sc_placas_pnj.gd", "placas", realm="vardheim", name="Testigo", timeout=300)
+
+
 AREA_FUNCS = {
     "animacion": area_animacion, "mapa": area_mapa, "interfaz": area_interfaz, "mundo": area_mundo,
-    "combate": area_combate, "video": area_video, "captura": area_captura,
+    "combate": area_combate, "video": area_video, "captura": area_captura, "placas": area_placas,
 }
 
 

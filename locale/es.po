@@ -13,6 +13,151 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: data/npcs/bandits/bandit_archer.tres
+msgctxt "npc"
+msgid "Bandit Archer"
+msgstr "Arquero bandido"
+
+#: data/npcs/bandits/bandit_brute.tres
+msgctxt "npc"
+msgid "Bandit Brute"
+msgstr "Bruto bandido"
+
+#: data/npcs/bandits/bandit_chief.tres
+msgctxt "npc"
+msgid "Bandit Chief"
+msgstr "Jefe bandido"
+
+#: data/npcs/bandits/bandit_healer.tres
+msgctxt "npc"
+msgid "Bandit Healer"
+msgstr "Curandero bandido"
+
+#: data/npcs/bandits/bandit_lieutenant.tres
+msgctxt "npc"
+msgid "Bandit Lieutenant"
+msgstr "Lugarteniente bandido"
+
+#: data/npcs/bandits/bandit_swordsman.tres
+msgctxt "npc"
+msgid "Bandit Swordsman"
+msgstr "Espadachín bandido"
+
+#: data/npcs/bandits/gunnar_halfhand.tres
+msgctxt "npc"
+msgid "Gunnar Halfhand"
+msgstr "Gunnar Manomedia"
+
+#: data/npcs/bandits/gunnar_halfhand.tres
+msgctxt "npc_title"
+msgid "Deserter Captain"
+msgstr "Capitán desertor"
+
+#: data/npcs/boars/boar.tres
+msgctxt "npc"
+msgid "Boar"
+msgstr "Jabalí"
+
+#: data/npcs/boars/fencebreaker.tres
+msgctxt "npc"
+msgid "Fencebreaker"
+msgstr "Rompevallas"
+
+#: data/npcs/boars/fencebreaker.tres
+msgctxt "npc_title"
+msgid "Terror of the Meadows"
+msgstr "Terror de los prados"
+
+#: data/npcs/fauna/deer.tres
+msgctxt "npc"
+msgid "Deer"
+msgstr "Ciervo"
+
+#: data/npcs/forsworn/eldhald_guardian.tres
+msgctxt "npc"
+msgid "Eldhald Guardian"
+msgstr "Guardián de Eldhald"
+
+#: data/npcs/forsworn/forsworn_emberbinder.tres
+msgctxt "npc"
+msgid "Forsworn Emberbinder"
+msgstr "Ligabrasas desjurado"
+
+#: data/npcs/forsworn/forsworn_warden.tres
+msgctxt "npc"
+msgid "Forsworn Warden"
+msgstr "Custodio desjurado"
+
+#: data/npcs/forsworn/forsworn_zealot.tres
+msgctxt "npc"
+msgid "Forsworn Zealot"
+msgstr "Fanático desjurado"
+
+#: data/npcs/forsworn/hjalmar_forsworn.tres
+msgctxt "npc"
+msgid "Hjalmar the Forsworn"
+msgstr "Hjalmar el Desjurado"
+
+#: data/npcs/forsworn/hjalmar_forsworn.tres
+msgctxt "npc_title"
+msgid "Warlord of Hrimgard"
+msgstr "Caudillo de Hrimgard"
+
+#: data/npcs/hollow/hollow_archer.tres
+msgctxt "npc"
+msgid "Hollow Archer"
+msgstr "Arquero Hueco"
+
+#: data/npcs/hollow/hollow_ashcaller.tres
+msgctxt "npc"
+msgid "Hollow Ashcaller"
+msgstr "Invocacenizas Hueco"
+
+#: data/npcs/hollow/hollow_ruin_captain.tres
+msgctxt "npc"
+msgid "Hollow Ruin Captain"
+msgstr "Capitán Hueco de las ruinas"
+
+#: data/npcs/hollow/hollow_soldier.tres
+msgctxt "npc"
+msgid "Hollow Soldier"
+msgstr "Soldado Hueco"
+
+#: data/npcs/hollow/hollow_standard.tres
+msgctxt "npc"
+msgid "Hollow Standard-Bearer"
+msgstr "Portaestandarte Hueco"
+
+#: data/npcs/hollow/hollow_wanderer.tres
+msgctxt "npc"
+msgid "Hollow Wanderer"
+msgstr "Errante Hueco"
+
+#: data/npcs/wolves/old_fang.tres
+msgctxt "npc"
+msgid "Old Fang"
+msgstr "Colmillo Viejo"
+
+#: data/npcs/wolves/old_fang.tres
+msgctxt "npc_title"
+msgid "Greyfang"
+msgstr "Canoso"
+
+#: data/npcs/wolves/wolf.tres
+msgctxt "npc"
+msgid "Wolf"
+msgstr "Lobo"
+
+#: data/npcs/wolves/wolf_alpha.tres
+msgctxt "npc"
+msgid "Wolf Alpha"
+msgstr "Lobo alfa"
+
+#: data/npcs/wolves/wolf_alpha.tres
+msgctxt "npc_title"
+msgid "Pack Alpha"
+msgstr "Alfa de la manada"
+
 #: scenes/ui/realm_select.tscn
 msgid "Choose your realm"
 msgstr "Elige tu reino"
@@ -197,6 +342,26 @@ msgctxt "name_rule"
 msgid "{min} to {max} letters, starting with a capital letter"
 msgstr "de {min} a {max} letras, empezando por mayúscula"
 
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Boss"
+msgstr "Jefe"
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Dungeon Boss"
+msgstr "Jefe de mazmorra"
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Elite"
+msgstr "Élite"
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "World Boss"
+msgstr "Jefe del mundo"
+
 #: scripts/client/l10n/realm_text.gd
 msgctxt "realm"
 msgid "Askarra"
@@ -221,6 +386,11 @@ msgstr "Vardheim"
 msgctxt "map_legend"
 msgid "Party members"
 msgstr "Compañeros de grupo"
+
+#: scripts/client/nameplate.gd
+msgctxt "nameplate"
+msgid "Lv {level}"
+msgstr "Nv {level}"
 
 #: scripts/client/progress/battle_report.gd
 #: scripts/client/progress/reward_feed.gd

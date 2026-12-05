@@ -4,7 +4,7 @@ extends TestCase
 ## world, like [NetHarness]): Ana and Bruno from Vardheim and Carla from Solmarch, all ephemeral characters with
 ## inventory (§9.4). What §15 asks for:
 ## [br]- The level: Ana goes up to 3 (DEBUG_COMMAND 43) before the other two get in: Ana's SPAWN carries 3 to
-## Bruno and 0 to Carla (§7.3); in the world she goes up to 4 and the LEVEL_UP reaches Bruno (his view and his nameplate, "Nv 4") and
+## Bruno and 0 to Carla (§7.3); in the world she goes up to 4 and the LEVEL_UP reaches Bruno (his view and his nameplate, "Lv 4") and
 ## not Carla.
 ## [br]- Equipping the bow from the bag with the inventory window (double click, [method InventoryWindow.activate_item]):
 ## the optimistic view, the confirmation, the LOADOUT that changes Ana's weapons as seen by Bruno and Carla, Ana's
@@ -226,8 +226,8 @@ func test_inventory_levels_and_potions_over_the_network() -> void:
 	var plate_shown: bool = await _wait_until(func() -> bool:
 		bruno_hud.get_nameplates().refresh(0.016)
 		var plate: Nameplate = bruno_hud.get_nameplates().get_plate_for(ana_id)
-		return plate != null and plate.get_level_text() == "Nv 4", 120)
-	assert_true(plate_shown, "Ana's nameplate in Bruno's HUD says \"Nv 4\"")
+		return plate != null and plate.get_level_text() == "Lv 4", 120)
+	assert_true(plate_shown, "Ana's nameplate in Bruno's HUD says \"Lv 4\"")
 	carla_hud.get_nameplates().refresh(0.016)
 	var enemy_plate: Nameplate = carla_hud.get_nameplates().get_plate_for(ana_id)
 	assert_eq(enemy_plate.get_level_text() if enemy_plate != null else "", "", "and in Carla's, without a level")
