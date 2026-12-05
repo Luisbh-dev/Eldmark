@@ -661,8 +661,8 @@ func _on_disconnected(text: String) -> void:
 	_fail(text)
 
 
-func _on_notice(code: int, text: String) -> void:
-	print("[Eldmark] Aviso del servidor (%d): %s" % [code, text])
+func _on_notice(code: int, block: NetMessages.MessageBlock) -> void:
+	print("[Eldmark] Aviso del servidor (%d): %s" % [code, ServerMessages.describe(block)])
 
 
 # --- The local character spawns ---------------------------------------------------------------

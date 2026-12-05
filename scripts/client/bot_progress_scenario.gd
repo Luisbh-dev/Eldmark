@@ -64,7 +64,8 @@ var _error: String = ""
 func _init(client: NetClient) -> void:
 	_client = client
 	client.get_inventory().request_rejected.connect(_on_request_rejected)
-	client.notice_received.connect(func(_code: int, text: String) -> void: _last_notice = text)
+	client.notice_received.connect(func(_code: int, block: NetMessages.MessageBlock) -> void:
+		_last_notice = ServerMessageText.render(block))
 
 
 ## Advances one tick. It starts when the client is in the world with its inventory and balances.

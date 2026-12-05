@@ -80,12 +80,7 @@ func _packets(peer: ServerPeer, msg_type: int) -> Array[PackedByteArray]:
 
 
 func _system_texts(peer: ServerPeer) -> PackedStringArray:
-	var texts := PackedStringArray()
-	for bytes: PackedByteArray in _packets(peer, NetProtocol.MSG_CHAT_MESSAGE):
-		var message: NetMessages.ChatMessage = NetMessages.ChatMessage.decode(bytes)
-		if message != null and message.channel == ChatChannel.Id.SYSTEM:
-			texts.append(message.text)
-	return texts
+	return SystemLines.texts(_packets(peer, NetProtocol.MSG_NOTICE))
 
 
 func _last_system(peer: ServerPeer) -> String:

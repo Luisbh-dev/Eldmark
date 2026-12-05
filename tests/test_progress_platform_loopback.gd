@@ -381,7 +381,8 @@ func test_a_persistent_character_keeps_everything_across_two_sessions() -> void:
 	assert_true(absi(left_ticks - (UNSTUCK_COOLDOWN_S - AWAY_S) * 60) <= 60,
 			"the /atascado reuse delay, minus the 100 s away: %d ticks" % left_ticks)
 	var notices: Array[String] = []
-	again.notice_received.connect(func(_code: int, text: String) -> void: notices.append(text))
+	again.notice_received.connect(func(_code: int, block: NetMessages.MessageBlock) -> void:
+		notices.append(ServerMessageText.render(block)))
 	(again.get_meta(&"transport") as NetTransport).send(NetClient.SERVER_PEER_ID, NetProtocol.CH_RELIABLE,
 			NetMessages.UnstuckRequest.new().encode())
 	var refused: bool = await _wait_until(func() -> bool: return not notices.is_empty(), 120)

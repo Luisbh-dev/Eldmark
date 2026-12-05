@@ -254,15 +254,17 @@ func test_chat_and_party_messages_reach_a_bot_without_counting_as_malformed() ->
 	assert_true(client.send_chat(ChatChannel.Id.ZONE, "", "hola a todos"), "speaks in the zone chat")
 	assert_true(client.send_chat(ChatChannel.Id.WHISPER, bot.get_display_name(), "psst"), "whispers to the bot")
 	assert_true(client.send_party_invite(bot.get_display_name()), "invites it to the party")
-	# Zone, whisper and the system notice of the invitation (three CHAT_MESSAGEs) and the invitation.
+	# Zone and whisper (two CHAT_MESSAGEs), the system notice of the invitation (a NOTICE with the CHAT code) and the invitation.
 	var arrived: bool = await _wait_until(func() -> bool:
-		return received.get(NetProtocol.MSG_CHAT_MESSAGE, 0) >= 3 \
+		return received.get(NetProtocol.MSG_CHAT_MESSAGE, 0) >= 2 \
+				and received.get(NetProtocol.MSG_NOTICE, 0) >= 1 \
 				and received.get(NetProtocol.MSG_PARTY_INVITATION, 0) >= 1)
 	assert_true(arrived, "the chat and the invitation reach it (%s)" % received)
 	var stats: Dictionary = bot.get_stats()
 	assert_eq(int(stats["malformed_packets"]), 0, "chat and parties do not count as malformed")
-	assert_eq(int(stats.get("chat_messages_seen", -1)), received.get(NetProtocol.MSG_CHAT_MESSAGE, 0),
-			"counts every CHAT_MESSAGE that reaches it")
+	assert_eq(int(stats.get("chat_messages_seen", -1)),
+			received.get(NetProtocol.MSG_CHAT_MESSAGE, 0) + received.get(NetProtocol.MSG_NOTICE, 0),
+			"counts every CHAT_MESSAGE and system line that reaches it")
 	assert_eq(int(stats.get("party_messages_seen", -1)), received.get(NetProtocol.MSG_PARTY_INVITATION, 0),
 			"and every PARTY_INVITATION")
 	assert_eq(bot.get_state(), SwarmBot.State.IN_WORLD, "and keeps playing")
@@ -277,8 +279,8 @@ func test_party_roster_and_status_are_discarded_and_broken_ones_count_as_malform
 	roster.members.append(NetMessages.PartyRoster.Member.make(5, NameRules.bot_name(40)))
 	var status := NetMessages.PartyStatus.new()
 	status.members.append(NetMessages.PartyStatus.MemberStatus.make(3, 200, 255, 0, Vector3(1.0, 0.0, 2.0)))
-	var system := NetMessages.ChatMessage.new()
-	system.channel = ChatChannel.Id.SYSTEM
+	var system := NetMessages.Notice.new()
+	system.code = NetProtocol.NoticeCode.CHAT
 	system.text = "Ya no estás en un grupo."
 	for bytes: PackedByteArray in [roster.encode(), NetMessages.PartyRoster.new().encode(), status.encode(),
 			system.encode()]:
@@ -290,7 +292,7 @@ func test_party_roster_and_status_are_discarded_and_broken_ones_count_as_malform
 
 	# Truncated: only the type, or the good message with one byte less.
 	var broken: Array[PackedByteArray] = []
-	for msg_type: int in [NetProtocol.MSG_CHAT_MESSAGE, NetProtocol.MSG_PARTY_INVITATION,
+	for msg_type: int in [NetProtocol.MSG_NOTICE, NetProtocol.MSG_PARTY_INVITATION,
 			NetProtocol.MSG_PARTY_ROSTER, NetProtocol.MSG_PARTY_STATUS]:
 		broken.append(PackedByteArray([msg_type]))
 	for good: PackedByteArray in [roster.encode(), status.encode(), system.encode()]:

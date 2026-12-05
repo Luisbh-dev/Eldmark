@@ -233,8 +233,8 @@ func on_notice_text(text: String) -> void:
 	changed.emit()
 
 
-func _on_notice(_code: int, text: String) -> void:
-	on_notice_text(text)
+func _on_notice(_code: int, block: NetMessages.MessageBlock) -> void:
+	on_notice_text(ServerMessageText.render(block))
 
 
 func _set_reply(reply: int) -> void:

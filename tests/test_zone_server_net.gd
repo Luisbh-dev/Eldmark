@@ -414,6 +414,7 @@ func test_rejected_connections_get_a_reject_with_the_reason() -> void:
 			continue
 		assert_eq(client.reject.result, case["result"], "rejection reason")
 		assert_eq(client.reject.text, NetProtocol.result_text(case["result"]), "Spanish text")
+		assert_null(client.reject.block, "no block: the server sends none yet (TEC-58 adds them after the version check)")
 		assert_null(client.welcome, "there is no WELCOME")
 		assert_false(client.ready_sent, "nothing else is sent")
 	await _run_frames(90)

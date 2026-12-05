@@ -94,7 +94,7 @@ func test_protocol_constants() -> void:
 	assert_eq(ProgressMessages.InventoryFull.MAX_SIZE, 1089, "INVENTORY_FULL ≤ 1089 B")
 	assert_eq(ProgressMessages.NO_SLOT, 0xFF, "destination of DESTROY")
 	assert_eq(NetMessages.PLAYER_SPAWN_TAIL_SIZE, 9, "+9 B of the PLAYER SPAWN")
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 7, "without raising the version: it is that of platform.md P4")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 8, "protocol 8 (server messages) came after the 7 of platform.md P4")
 
 
 # --- INVENTORY_REQUEST ------------------------------------------------------------------------

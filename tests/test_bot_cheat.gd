@@ -207,9 +207,9 @@ func _assert_cheater_is_kicked() -> void:
 	assert_true(await _wait_until(_both_in_world), "both get in")
 	var cheater_id: int = _cheater.get_net_id()
 	var notices: Array[String] = []
-	_cheater.notice_received.connect(func(code: int, text: String) -> void:
+	_cheater.notice_received.connect(func(code: int, block: NetMessages.MessageBlock) -> void:
 		if code == NetProtocol.NoticeCode.KICK:
-			notices.append(text))
+			notices.append(ServerMessageText.render(block)))
 	var kicked: bool = await _wait_until(func() -> bool:
 		return _cheater.get_state() == NetClient.State.CLOSED)
 	if not assert_true(kicked, "the cheater ends up disconnected"):

@@ -620,7 +620,10 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 			if notice == null:
 				_malformed_packets += 1
 			else:
-				_last_notice_text = notice.text
+				if notice.code == NetProtocol.NoticeCode.CHAT:
+					_chat_messages_seen += 1
+				else:
+					_last_notice_text = ServerMessageText.render(notice.block)
 		NetProtocol.MSG_OBJECT_STATE:
 			var object_state: NetMessages.ObjectState = NetMessages.ObjectState.decode(bytes)
 			if object_state == null:

@@ -23,7 +23,11 @@ extends RefCounted
 ## of 10 s, bit 3 of the [code]flags[/code] of the ENTITY_SPAWN header (game staff), +9 B in the PLAYER
 ## SPAWN (level and appearance), messages 0x50–0x55, ENTITY_EVENT 16 LEVEL_UP, DEBUG_COMMAND 40–43 and
 ## [code]ItemDatabase[/code] in the [code]sim_hash[/code].
-const PROTOCOL_VERSION: int = 7
+## [br]- 8: the format of the server messages (docs/localization.md, section 7, TEC-57): NOTICE carries a message block
+## ([ServerMessages] id and typed parameters) instead of text and gains the CHAT code, REJECT may carry a block after
+## its frozen prefix, CHAT_MESSAGE on the system channel is no longer valid and [method ServerMessages.wire_hash] enters
+## the [code]sim_hash[/code].
+const PROTOCOL_VERSION: int = 8
 ## First 4 bytes of authentication messages (the bytes "ELDM").
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600
@@ -168,6 +172,8 @@ const DEBUG_CURRENCY_ADD: int = 41
 const DEBUG_LEVEL_SET: int = 42
 ## Add XP (4 B: [code]u32[/code] from 1 to 10,000,000).
 const DEBUG_XP_ADD: int = 43
+## Send oneself a test NOTICE and a test system line (protocol 8; no data), for the bench and the message tests.
+const DEBUG_NOTICE_TEST: int = 44
 ## Name -> id of each network debug command. The server's command registry
 ## checks against this table that every network command has a fixed id.
 const DEBUG_COMMAND_IDS: Dictionary[StringName, int] = {
@@ -191,6 +197,7 @@ const DEBUG_COMMAND_IDS: Dictionary[StringName, int] = {
 	&"currency_add": DEBUG_CURRENCY_ADD,
 	&"level_set": DEBUG_LEVEL_SET,
 	&"xp_add": DEBUG_XP_ADD,
+	&"notice_test": DEBUG_NOTICE_TEST,
 }
 
 ## Realm on the network (independent of how [Zones] represents it; see [NetZones]).
@@ -207,7 +214,7 @@ enum Result { OK = 0, VERSION = 1, SIM_HASH = 2, REALM = 3, FULL = 4, TICKET = 5
 ## shooter left).
 enum DespawnReason { OUT_OF_INTEREST = 0, DISCONNECTED = 1, DEATH = 2, HANDOFF = 3, IMPACT = 4,
 		EXPIRED = 5 }
-enum NoticeCode { INFO = 0, KICK = 1, SHUTDOWN = 2 }
+enum NoticeCode { INFO = 0, KICK = 1, SHUTDOWN = 2, CHAT = 3 }
 
 ## Name of the capsule that hangs from the character and goes into the [method compute_sim_hash].
 const _COLLISION_NODE: NodePath = ^"Collision"
@@ -254,7 +261,8 @@ static func is_unreliable_channel(channel: int) -> bool:
 ## name, the [code]floor_*[/code] values that its [code]_ready()[/code] sets and the radius, height and position
 ## of the capsule of the [code]Collision[/code] node, plus the fingerprint of the predicted part of the combat catalog
 ## ([method CombatCatalog.prediction_hash]) and, since protocol 7, that of the item database
-## ([method ItemDatabase.wire_hash]: object net ids travel to the owner; docs/progression.md §2.2 and §12). The
+## ([method ItemDatabase.wire_hash]: object net ids travel to the owner; docs/progression.md §2.2 and §12) and, since
+## protocol 8, that of the server message catalog ([method ServerMessages.wire_hash]). The
 ## appearance is not included: an unknown index already falls back to the default one. The first 4 bytes are taken as a u32.
 ## [br][br]
 ## The instance must be in the tree (or at least have gone through [code]_ready()[/code]).
@@ -288,6 +296,7 @@ static func compute_sim_hash(character: PlayerCharacter) -> int:
 	var summary: Array = [
 		PROTOCOL_VERSION, Engine.physics_ticks_per_second, physics_engine, exports, floor_values,
 		capsule, CombatCatalog.prediction_hash(), ItemDatabase.shared().wire_hash(),
+		ServerMessages.wire_hash(),
 	]
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)

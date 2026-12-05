@@ -119,17 +119,12 @@ func _raw(client: NetClient) -> Array[PackedByteArray]:
 func _chat_lines(client: NetClient) -> Array[NetMessages.ChatMessage]:
 	var lines: Array[NetMessages.ChatMessage] = []
 	for message: NetMessages.ChatMessage in _inbox(client):
-		if message.channel != ChatChannel.Id.SYSTEM:
-			lines.append(message)
+		lines.append(message)
 	return lines
 
 
 func _system_texts(client: NetClient) -> PackedStringArray:
-	var texts := PackedStringArray()
-	for message: NetMessages.ChatMessage in _inbox(client):
-		if message.channel == ChatChannel.Id.SYSTEM:
-			texts.append(message.text)
-	return texts
+	return SystemLines.texts(_raw(client))
 
 
 func _name_of(client: NetClient) -> String:
@@ -210,6 +205,24 @@ func test_the_enemy_realm_never_receives_a_packet_with_the_text() -> void:
 	# And the failed whisper did not reach Bruno either.
 	assert_false(_any_packet_contains(bruno, secrets[3]), "Bruno does not receive the whisper addressed to Cora")
 	assert_true(_any_packet_contains(bruno, secrets[0]), "control: the byte analysis finds Bruno's text")
+
+
+func test_the_notice_test_command_sends_a_notice_and_a_system_line() -> void:
+	# Protocol 8: debug command 44 (for the bench) sends the caller an INFO notice and a CHAT notice, both legacy.text.
+	await _start_server()
+	var ana: NetClient = _add_bot(VARDHEIM, 1)
+	if not assert_true(await _join_all_and_freeze(), "Ana gets in"):
+		return
+	ana.send_debug_command(NetProtocol.DEBUG_NOTICE_TEST, PackedByteArray())
+	assert_true(await _wait_until(func() -> bool: return not _system_texts(ana).is_empty()), "the system line arrives")
+	assert_eq(_system_texts(ana), PackedStringArray(["Línea de sistema de prueba."]), "the CHAT notice")
+	var infos: PackedStringArray = PackedStringArray()
+	for bytes: PackedByteArray in _raw(ana):
+		if NetMessages.peek_type(bytes) == NetProtocol.MSG_NOTICE:
+			var notice: NetMessages.Notice = NetMessages.Notice.decode(bytes)
+			if notice != null and notice.code == NetProtocol.NoticeCode.INFO:
+				infos.append(notice.text)
+	assert_eq(infos, PackedStringArray(["Aviso de prueba del servidor."]), "and the INFO notice")
 
 
 func test_say_reaches_thirty_meters_and_zone_does_not_care_about_distance() -> void:

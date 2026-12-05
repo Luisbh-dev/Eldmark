@@ -148,8 +148,8 @@ func test_other_players_text_is_never_interpreted_as_bbcode() -> void:
 
 
 func test_notices_from_the_server_show_in_the_system_channel() -> void:
-	_client.notice_received.emit(NetProtocol.NoticeCode.INFO, "El fuerte ha sido capturado")
-	_client.notice_received.emit(NetProtocol.NoticeCode.SHUTDOWN, "El servidor se está cerrando")
+	_client.notice_received.emit(NetProtocol.NoticeCode.INFO, ServerMessages.legacy("El fuerte ha sido capturado"))
+	_client.notice_received.emit(NetProtocol.NoticeCode.SHUTDOWN, ServerMessages.legacy("El servidor se está cerrando"))
 	var lines: Array[ChatLog.Line] = _chat.get_log().get_lines()
 	assert_eq(lines.size(), 2, "two lines")
 	assert_eq(lines[0].channel, ChatChannel.Id.SYSTEM, "in the system channel")
