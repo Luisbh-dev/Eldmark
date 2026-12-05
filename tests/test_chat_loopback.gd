@@ -53,13 +53,14 @@ func after_each() -> void:
 
 # --- Helpers --------------------------------------------------------------------------------
 
-func _start_server() -> void:
+func _start_server(debug_commands: bool = false) -> void:
 	_port = NetHarness.free_udp_port()
 	_server_viewport = NetHarness.make_world_viewport(_root, "")
 	var config := ServerConfig.new()
 	config.port = _port
 	config.zone_id = ZONE_ID
 	config.max_players = 8
+	config.debug_commands = debug_commands
 	_server = NetHarness.start_server(_server_viewport, config)
 	await wait_physics_frames(3)
 
@@ -209,7 +210,7 @@ func test_the_enemy_realm_never_receives_a_packet_with_the_text() -> void:
 
 func test_the_notice_test_command_sends_a_notice_and_a_system_line() -> void:
 	# Protocol 8: debug command 44 (for the bench) sends the caller an INFO notice and a CHAT notice, both legacy.text.
-	await _start_server()
+	await _start_server(true)
 	var ana: NetClient = _add_bot(VARDHEIM, 1)
 	if not assert_true(await _join_all_and_freeze(), "Ana gets in"):
 		return
