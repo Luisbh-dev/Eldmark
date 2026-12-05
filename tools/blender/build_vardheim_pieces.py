@@ -19,7 +19,7 @@ Options after "--":
     --blend <folder>   also saves one .blend per piece (not versioned)
     --only a,b         only those pieces
 
-Conventions (as in build_fort_keep.py): modeled Z-up, front toward Blender's -Y (+Z in Godot); the
+Conventions (as in build_fort_keep.py): modeled Z-up, front toward Blender's -Y (+Z in Godot), except the longhouse, whose door gable is toward -X; the
 exporter converts to Y-up. Origin at ground level in the middle of the footprint. Top-level nodes of each glb:
     <Piece>_LOD0 / <Piece>_LOD1   detail levels (when the piece has LOD1); the scene sets the ranges
     <Piece>-colonly               simple collision (boxes); Godot imports it as a StaticBody3D and does not draw it
@@ -105,7 +105,7 @@ def tex_log(rng):
 	streak = noise(rng, 48, (TEX, TEX), nx=3) * 0.55 + noise(rng, 14, (TEX, TEX), nx=2) * 0.45
 	blot = fbm(rng, 3, 3)
 	t = np.clip(0.65 * streak + 0.35 * blot, 0, 1)
-	img = mix(col("#2B211A"), col("#6E5944"), t)
+	img = mix(col("#3B2E24"), col("#8D7459"), t)
 	crack = np.clip(1 - np.abs(noise(rng, 30, (TEX, TEX), nx=2) - 0.5) * 14, 0, 1) ** 2
 	img *= (1.0 - 0.45 * crack[..., None])
 	frost = np.clip((noise(rng, 18, (TEX, TEX), nx=3) - 0.78) * 6, 0, 1) * 0.3
@@ -123,7 +123,7 @@ def tex_plank(rng):
 		g = noise(rng, 2, (TEX, w))
 		gr = np.repeat(noise(rng, 12, (TEX, w))[:1, :], TEX, axis=0)
 		t = np.clip(tone + 0.25 * (gr - 0.5) + 0.2 * (g - 0.5), 0, 1)
-		plank = mix(col("#3A2E24"), col("#7A6650"), t)
+		plank = mix(col("#483A2E"), col("#917B61"), t)
 		plank[:, :3, :] *= 0.45
 		plank[:, -3:, :] *= 0.7
 		img[:, p * w:(p + 1) * w, :] = plank
@@ -348,7 +348,7 @@ class Geo:
 				uvs = [(u * uvscale[0], v * uvscale[1]) for u, v in uvs]
 			self.face(pts, mat, uvs)
 
-	def log(self, mat, p0, p1, r0, r1=None, sides=8, tip=0.0, rng=None, wobble=0.0, tile=None):
+	def log(self, mat, p0, p1, r0, r1=None, sides=8, tip=0.0, rng=None, wobble=0.0, tile=None, smooth=True):
 		"""Round log from p0 to p1. tip>0 adds a pointed end of that length. Smooth sides, flat caps."""
 		t = tile or TILE[mat]
 		r1 = r0 if r1 is None else r1
@@ -379,7 +379,7 @@ class Geo:
 			i2, i3 = base + sides + j, base + sides + i
 			u0 = i / sides * circ / t
 			u1 = (i + 1) / sides * circ / t
-			self.face_idx([i0, i1, i2, i3], mat, [(0, u0), (0, u1), (length / t, u1), (length / t, u0)], True)
+			self.face_idx([i0, i1, i2, i3], mat, [(0, u0), (0, u1), (length / t, u1), (length / t, u0)], smooth)
 		cap_uv = lambda ring: [(0.5 + 0.5 * math.cos(2 * math.pi * k / sides), 0.5 + 0.5 * math.sin(2 * math.pi * k / sides)) for k in range(sides)]
 		self.face(list(reversed(rings[0])), mat, list(reversed(cap_uv(rings[0]))))
 		if tip > 0:
@@ -602,7 +602,8 @@ def build_longhouse(lod):
 			prof = [(sx * x, z) for (x, z) in head_profile()]
 			if sx == 1:
 				prof = list(reversed(prof))
-			g.extrude("vard_log", prof, 0.26, "XZ", center=(sx * (roof_len / 2 + 0.08), 0, ridge_z + 0.05), taper=0.85, tile=0.6)
+			# thick and tapering toward the snout: seen from the gable it reads as a wedge, not as a cross
+			g.extrude("vard_log", prof, 0.44, "XZ", center=(sx * (roof_len / 2 + 0.08), 0, ridge_z + 0.05), taper=0.7, tile=0.6)
 		# rafter ends sticking out on the gable overhang (bargeboards)
 		for side in (-1, 1):
 			for sx in (-1, 1):
@@ -683,7 +684,7 @@ def log_wall(g, rng, x0, x1, y, count, h_lo, h_hi, r=0.17, tip=0.45, wobble=0.01
 		x = x0 + (i + 0.5) * (x1 - x0) / count
 		h = rng.uniform(h_lo, h_hi)
 		lean = rng.uniform(-0.015, 0.015)
-		g.log("vard_log", (x, y, -0.6), (x + lean * h, y + rng.uniform(-0.02, 0.02), h - tip), r, r * 0.92, sides=8, tip=tip, rng=rng, wobble=wobble)
+		g.log("vard_log", (x, y, -0.6), (x + lean * h, y + rng.uniform(-0.02, 0.02), h - tip), r, r * 0.92, sides=8, tip=tip, rng=rng, wobble=wobble, smooth=False)
 
 
 def build_palisade_section(lod):
@@ -733,8 +734,8 @@ def build_palisade_gate(lod):
 		g.box("vard_stone", (x, 0, 0.18), (1.35, 1.35, 0.5), rot=rotz(0.04 * sx), jitter=0.03, rng=rng, tile=1.8)
 		g.prism_frustum("vard_log", (x, 0), 0.88, 0.74, 0.4, 6.4, rot=0.0, tile=0.9, grain_up=True)
 		if lod == 0:
-			prof = [(0.0, 0.0), (0.25, 0.1), (0.2, 0.5), (0.4, 0.9), (0.25, 1.0), (0.0, 0.7), (-0.25, 1.0), (-0.4, 0.9), (-0.2, 0.5), (-0.25, 0.1)]
-			g.extrude("vard_log", prof, 0.5, "XZ", center=(x, 0, 6.4), tile=0.7)
+			prof = [(-0.36, 0.0), (0.36, 0.0), (0.3, 0.45), (0.19, 0.85), (0.0, 1.3), (-0.19, 0.85), (-0.3, 0.45)]   # a spear-point finial
+			g.extrude("vard_log", prof, 0.6, "XZ", center=(x, 0, 6.4), taper=0.7, tile=0.7)
 			for z in (2.2, 5.4):
 				w_iron = 1.26 - 0.2 * (z / 6.0)
 				g.box("vard_iron", (x, 0, z), (w_iron, w_iron, 0.08))

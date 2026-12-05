@@ -105,6 +105,28 @@ func test_piece_lod_sets_the_visibility_ranges() -> void:
 	assert_eq(lod0.visibility_range_fade_mode, GeometryInstance3D.VISIBILITY_RANGE_FADE_SELF, "fade")
 
 
+## The zone scenes instance these pieces and the server loads them (it needs the collisions), so no
+## piece may reach into the client, the UI or the audio (same rule as test_architecture).
+func test_pieces_do_not_depend_on_the_client() -> void:
+	var forbidden: Array[String] = ["res://scripts/client/", "res://scenes/client/", "res://scenes/ui/",
+			"res://assets/audio/", "res://assets/animations/"]
+	for piece: String in SIZES:
+		var seen: Dictionary = {}
+		var pending: Array[String] = [DIR + piece + ".tscn"]
+		while not pending.is_empty():
+			var path: String = pending.pop_back()
+			if seen.has(path):
+				continue
+			seen[path] = true
+			for dep: String in ResourceLoader.get_dependencies(path):
+				# get_dependencies returns "uid::type::path" or a plain path.
+				var parts: PackedStringArray = dep.split("::")
+				pending.append(parts[parts.size() - 1])
+		for path: String in seen:
+			for prefix: String in forbidden:
+				assert_false(path.begins_with(prefix), "%s depends on %s" % [piece, path])
+
+
 func test_collisions_are_simple_static_bodies() -> void:
 	for piece: String in SIZES:
 		var root: Node3D = _piece(piece)
@@ -162,11 +184,13 @@ func test_gate_leaves_swing_from_the_hinges_and_coals_glow() -> void:
 func test_gallery_scene_loads_with_the_village_sample() -> void:
 	var gallery: Node = (load(DIR + "vardheim_gallery.tscn") as PackedScene).instantiate()
 	_world.add_child(gallery)
-	for node_name: String in ["Longhouse", "Runestone", "GranvikPillar", "PalisadeGate", "PalisadeSection", "VillageWall", "ScaleFigure"]:
+	for node_name: String in ["Longhouse", "Runestone", "GranvikPillar", "PalisadeGate", "PalisadeSection", "VillageHouse", "ScaleFigure", "ShadeFill", "LonghouseFigure", "GateFigure"]:
 		assert_not_null(gallery.get_node_or_null(node_name), "gallery node %s" % node_name)
 
 
-func test_textures_are_small_and_own() -> void:
+func test_textures_are_small_and_credited_as_own() -> void:
+	var licenses: String = FileAccess.get_file_as_string("res://assets/LICENSES.md")
+	assert_true(licenses.contains("custom/vardheim"), "LICENSES.md records the Vardheim pieces")
 	var dir: String = "res://assets/models/environment/custom/vardheim/textures/"
 	for file: String in DirAccess.get_files_at(dir):
 		if not file.ends_with(".png"):

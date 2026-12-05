@@ -1,11 +1,11 @@
-﻿"""Builds Eldmark's wolf and its small quadruped skeleton from scratch and exports it to glTF (GLB).
+"""Builds Eldmark's wolf and its small quadruped skeleton from scratch and exports it to glTF (GLB).
 
 Usage (Blender 5.2 headless, from the repo root):
 
     blender --background --factory-startup --python tools/blender/build_wolf.py -- \
         [--out assets/models/creatures/wolf] [--blend build/wolf/wolf.blend]
 
-Writes `wolf.glb` (mesh, skeleton and the eight clips) and the three recolors of the fur texture
+Writes `wolf.glb` (mesh, skeleton and the nine clips) and the three recolors of the fur texture
 (`textures/wolf_gray.png`, `wolf_frost.png`, `wolf_ash.png`). Everything is original: no mesh, rig or
 animation comes from a pack (the Quaternius Bestiary is QAL and cannot be redistributed, docs/art.md 6.4).
 The skeleton is the "small quadruped" one of ART-78: the wolf, the boar and the deer are meant to share it
@@ -22,8 +22,12 @@ Model convention (Blender, Z up; the exporter turns it into glTF +Y up):
 - No clip moves the animal across the ground: movement belongs to the shared simulation. Only the clips
   of a lunge (`Bite`) and the fall (`Death`) shift `root` a little, inside the clip.
 
-Clips (30 fps, loops end on the pose they start from): Idle_Loop, Walk_Loop, Trot_Loop, Run_Loop, Bite,
-Hit, Death and Howl. The `_Loop` suffix makes Godot's importer loop them.
+Clips (30 fps, keys on frames 0..N, a loop of N frames lasts N / 30 s and its last key repeats the first pose):
+Idle_Loop, Walk_Loop, Trot_Loop, Run_Loop, Bite, Leap, Hit, Death and Howl. The `_Loop` suffix makes Godot's
+importer loop them. Contact instants at speed 1.0, which the sheet of docs/npcs.md 3.3 calls preparation:
+`Bite` closes the jaws at 0.45 s ("bite 6 (0.45)") and `Leap` crouches until 0.38 s, flies (an arc only
+vertical on `root`: the simulation moves the 6 m) and lands with the jaws closing at 0.70 s ("leap 6 m 12
+(0.70)"); no playback speed is needed. Clip lengths: Bite 0.93 s, Leap 1.10 s.
 
 Weights are computed here (inverse distance to the bone segments among the candidates of each piece), so
 the result is identical on every run. The fur is painted in the profile (y, z) of the animal: belly light,
@@ -268,19 +272,19 @@ def build_mesh() -> bpy.types.Object:
 			6, [], uv_fixed="eye", fixed_bone="head")
 		b.loft([(V((sx * 0.08, -0.98, 1.00)), 0.05, 0.035), (V((sx * 0.10, -0.975, 1.12)), 0.042, 0.025), (V((sx * 0.115, -0.965, 1.22)), 0.012, 0.008)],
 			6, [], fixed_bone="ear_" + s)
-		b.loft([(V((sx * 0.05, -1.215, 0.79)), 0.014, 0.014), (V((sx * 0.05, -1.215, 0.74)), 0.002, 0.002)],
+		b.loft([(V((sx * 0.05, -1.215, 0.80)), 0.014, 0.014), (V((sx * 0.05, -1.215, 0.765)), 0.002, 0.002)],
 			5, [], uv_fixed="fang", fixed_bone="head")
 		b.loft([(V((sx * 0.045, -1.19, 0.805)), 0.012, 0.012), (V((sx * 0.045, -1.19, 0.855)), 0.002, 0.002)],
 			5, [], uv_fixed="fang", fixed_bone="jaw")
 		fl = [
-			(V((sx * 0.17, -0.45, 0.64)), 0.12, 0.13), (V((sx * 0.17, -0.43, 0.50)), 0.09, 0.10), (V((sx * 0.17, -0.40, 0.38)), 0.075, 0.08),
-			(V((sx * 0.17, -0.42, 0.26)), 0.06, 0.065), (V((sx * 0.17, -0.44, 0.14)), 0.058, 0.065), (V((sx * 0.17, -0.50, 0.04)), 0.062, 0.095),
+			(V((sx * 0.13, -0.45, 0.62)), 0.07, 0.08), (V((sx * 0.16, -0.43, 0.50)), 0.095, 0.11), (V((sx * 0.17, -0.40, 0.39)), 0.085, 0.095),
+			(V((sx * 0.17, -0.42, 0.27)), 0.052, 0.058), (V((sx * 0.17, -0.44, 0.15)), 0.05, 0.058), (V((sx * 0.17, -0.50, 0.04)), 0.068, 0.10),
 			(V((sx * 0.17, -0.55, 0.02)), 0.035, 0.04),
 		]
 		b.loft(fl, 8, ["chest", "upper_f_" + s, "lower_f_" + s, "foot_f_" + s])
 		bl = [
-			(V((sx * 0.18, 0.38, 0.64)), 0.13, 0.16), (V((sx * 0.18, 0.31, 0.50)), 0.11, 0.14), (V((sx * 0.18, 0.22, 0.38)), 0.075, 0.095),
-			(V((sx * 0.18, 0.31, 0.29)), 0.06, 0.075), (V((sx * 0.18, 0.42, 0.22)), 0.052, 0.062), (V((sx * 0.18, 0.39, 0.10)), 0.05, 0.06),
+			(V((sx * 0.14, 0.38, 0.63)), 0.08, 0.10), (V((sx * 0.17, 0.32, 0.51)), 0.11, 0.14), (V((sx * 0.18, 0.23, 0.38)), 0.08, 0.10),
+			(V((sx * 0.18, 0.31, 0.29)), 0.052, 0.065), (V((sx * 0.18, 0.42, 0.22)), 0.07, 0.08), (V((sx * 0.18, 0.39, 0.10)), 0.042, 0.05),
 			(V((sx * 0.18, 0.345, 0.04)), 0.06, 0.09), (V((sx * 0.18, 0.30, 0.02)), 0.035, 0.04),
 		]
 		b.loft(bl, 8, ["hips", "upper_b_" + s, "lower_b_" + s, "foot_b_" + s])
@@ -381,7 +385,9 @@ class Rig:
 			if loop and f == frames:
 				t = 0.0
 			pose, loc = fn(t)
-			self.key_frame(f + 1, pose, Vector(loc))
+			# Keys sit on frame f (the scene starts at frame 0): a clip of N frames lasts N / 30 s and the
+			# loop's last key (the first pose again) is on the frame N, not duplicated by the importer.
+			self.key_frame(f, pose, Vector(loc))
 
 
 def legs_pose(pose: dict, side: str, front: bool, p: float, amp: float, flex: float) -> None:
@@ -426,7 +432,7 @@ def clip_idle(t: float) -> tuple:
 		"neck": (3 + 2.0 * math.sin(ph + 0.8), 0, 4 * math.sin(ph)),
 		"head": (-2 + 1.5 * math.sin(ph + 1.2), 0, -3 * math.sin(ph)),
 		"jaw": (1.0, 0, 0),
-		"tail1": (4, 0, 7 * math.sin(ph)), "tail2": (0, 0, 10 * math.sin(ph - 0.8)), "tail3": (0, 0, 12 * math.sin(ph - 1.6)),
+		"tail1": (-7, 0, 7 * math.sin(ph)), "tail2": (-9, 0, 10 * math.sin(ph - 0.8)), "tail3": (-8, 0, 12 * math.sin(ph - 1.6)),
 		"ear_l": (twitch, 0, 0), "ear_r": (-3 * math.sin(ph), 0, 0),
 		"upper_f_l": (-2, 0, 0), "upper_f_r": (-2, 0, 0), "lower_f_l": (2, 0, 0), "lower_f_r": (2, 0, 0),
 		"upper_b_l": (-1.5 * math.sin(ph), 0, 0), "lower_b_l": (1.5 * math.sin(ph), 0, 0),
@@ -461,11 +467,21 @@ def clip_run(t: float) -> tuple:
 	return pose, (0, 0, 0.05 * (0.5 + 0.5 * math.cos(ph - 0.9)))
 
 
+# Contact instants (seconds from the start of the clip at speed 1.0), what npcs.md 3.3 calls preparation.
+BITE_LENGTH = 28 / FPS
+BITE_CONTACT = 0.45
+LEAP_LENGTH = 33 / FPS
+LEAP_TAKEOFF = 0.38
+LEAP_CONTACT = 0.70
+
+
 def clip_bite(t: float) -> tuple:
-	# 0..0.22 wind-up (head back, jaws open), 0.22..0.40 lunge and snap, then recover.
-	wind = curve(t, [(0, 0), (0.22, 1), (0.36, 0), (1, 0)])
-	lunge = curve(t, [(0, 0), (0.22, 0), (0.33, 1), (0.40, 1), (0.70, 0.1), (1, 0)])
-	jaw = curve(t, [(0, 0), (0.18, 38), (0.30, 44), (0.37, 2), (0.45, 6), (0.7, 0), (1, 0)])
+	# Wind-up (head back, jaws open) to 0.30 s, lunge to 0.43 s and the jaws close on BITE_CONTACT (0.45 s,
+	# the preparation of the "bite 6 (0.45)" sheet), then recover.
+	s = t * BITE_LENGTH
+	wind = curve(s, [(0, 0), (0.30, 1), (BITE_CONTACT, 0), (BITE_LENGTH, 0)])
+	lunge = curve(s, [(0, 0), (0.30, 0), (0.43, 1), (0.50, 1), (0.78, 0.1), (BITE_LENGTH, 0)])
+	jaw = curve(s, [(0, 0), (0.24, 38), (0.38, 44), (BITE_CONTACT, 2), (0.52, 6), (0.78, 0), (BITE_LENGTH, 0)])
 	pose = {
 		"jaw": (jaw, 0, 0),
 		"neck": (-22 * wind + 20 * lunge, 0, 0), "head": (-14 * wind + 12 * lunge, 0, 0),
@@ -479,6 +495,34 @@ def clip_bite(t: float) -> tuple:
 		"ear_l": (-28 * lunge - 10 * wind, 0, 0), "ear_r": (-28 * lunge - 10 * wind, 0, 0),
 	}
 	return pose, (0, 0.10 * wind - 0.20 * lunge, -0.05 * wind)
+
+
+def clip_leap(t: float) -> tuple:
+	# The heavy attack ("leap 6 m 12 (0.70)"): crouch to 0.38 s, take off, an arc that is vertical only on `root`
+	# (the simulation moves the 6 m), and the landing with the jaws closing on LEAP_CONTACT (0.70 s).
+	s = t * LEAP_LENGTH
+	crouch = curve(s, [(0, 0), (0.34, 1), (LEAP_TAKEOFF, 0.9), (0.44, 0), (LEAP_LENGTH, 0)])
+	ext = curve(s, [(0, 0), (LEAP_TAKEOFF, 0), (0.46, 1), (0.60, 1), (LEAP_CONTACT, 0.5), (0.80, 0), (LEAP_LENGTH, 0)])
+	land = curve(s, [(0, 0), (0.62, 0), (LEAP_CONTACT, 1), (0.84, 0.35), (LEAP_LENGTH, 0)])
+	jaw = curve(s, [(0, 0), (0.42, 0), (0.52, 40), (0.66, 44), (LEAP_CONTACT, 2), (0.78, 6), (0.95, 0), (LEAP_LENGTH, 0)])
+	pose = {
+		"jaw": (jaw, 0, 0),
+		"neck": (14 * crouch - 12 * ext + 10 * land, 0, 0), "head": (-8 * crouch - 6 * ext + 6 * land, 0, 0),
+		"chest": (8 * crouch - 6 * ext + 4 * land, 0, 0), "spine": (6 * crouch - 8 * ext, 0, 0),
+		"hips": (-4 * crouch + 10 * ext, 0, 0),
+		"upper_f_l": (-30 * crouch - 46 * ext - 10 * land, 0, 0), "upper_f_r": (-34 * crouch - 50 * ext - 10 * land, 0, 0),
+		"lower_f_l": (52 * crouch - 38 * ext + 14 * land, 0, 0), "lower_f_r": (56 * crouch - 38 * ext + 14 * land, 0, 0),
+		"foot_f_l": (12 * crouch + 8 * ext, 0, 0), "foot_f_r": (12 * crouch + 8 * ext, 0, 0),
+		"upper_b_l": (34 * crouch + 36 * ext, 0, 0), "upper_b_r": (34 * crouch + 36 * ext, 0, 0),
+		"lower_b_l": (-50 * crouch + 30 * ext, 0, 0), "lower_b_r": (-50 * crouch + 30 * ext, 0, 0),
+		"foot_b_l": (24 * crouch - 30 * ext, 0, 0), "foot_b_r": (24 * crouch - 30 * ext, 0, 0),
+		"tail1": (-6 * crouch + 22 * ext, 0, 0), "tail2": (10 * ext, 0, 0), "tail3": (6 * ext, 0, 0),
+		"ear_l": (-30 * ext - 12 * crouch, 0, 0), "ear_r": (-30 * ext - 12 * crouch, 0, 0),
+	}
+	air = 0.0
+	if LEAP_TAKEOFF < s < LEAP_CONTACT:
+		air = 0.55 * math.sin(math.pi * (s - LEAP_TAKEOFF) / (LEAP_CONTACT - LEAP_TAKEOFF))
+	return pose, (0, 0, air - 0.15 * crouch)
 
 
 def clip_hit(t: float) -> tuple:
@@ -540,7 +584,8 @@ CLIPS = [
 	("Walk_Loop", 36, clip_walk, True),
 	("Trot_Loop", 24, clip_trot, True),
 	("Run_Loop", 20, clip_run, True),
-	("Bite", 26, clip_bite, False),
+	("Bite", 29, clip_bite, False),
+	("Leap", 34, clip_leap, False),
 	("Hit", 18, clip_hit, False),
 	("Death", 54, clip_death, False),
 	("Howl", 66, clip_howl, False),
@@ -560,6 +605,7 @@ def main() -> None:
 
 	bpy.ops.wm.read_factory_settings(use_empty=True)
 	bpy.context.scene.render.fps = FPS
+	bpy.context.scene.frame_start = 0
 
 	tex_paths = {}
 	for variant in VARIANTS:

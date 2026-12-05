@@ -1,15 +1,22 @@
 extends TestCase
 ## Wolf body with its own skeleton (ART-78): the imported model loads, has the small quadruped skeleton and the
-## eight clips, the loops loop, no clip moves the animal across the ground, the recolors change the fur and
+## nine clips, the loops loop, no clip moves the animal across the ground, the recolors change the fur and
 ## the mesh stays light.
 
 const WOLF_SCENE: String = "res://scenes/creatures/wolf_visual.tscn"
-const CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Trot", &"Run", &"Bite", &"Hit", &"Death", &"Howl"]
+const CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Trot", &"Run", &"Bite", &"Leap", &"Hit", &"Death", &"Howl"]
 const REQUIRED_BONES: Array[String] = [
 	"root", "hips", "spine", "chest", "neck", "head", "jaw", "tail1", "tail3",
 	"upper_f_l", "lower_f_r", "foot_f_l", "upper_b_r", "lower_b_l", "foot_b_r",
 ]
 const MAX_TRIANGLES: int = 3000
+## Authored length of the looping clips: frames / 30 s (the first pose is not repeated by an extra key).
+const LOOP_LENGTHS: Dictionary = {&"Idle": 2.0, &"Walk": 1.2, &"Trot": 0.8, &"Run": 20.0 / 30.0}
+## Hit shape declared by docs/npcs.md 8.1 for the quadruped (capsule along the body: radius, total length,
+## height of its axis). The mesh must fit inside it.
+const HIT_RADIUS: float = 0.45
+const HIT_LENGTH: float = 2.7
+const HIT_AXIS_HEIGHT: float = 0.70
 
 var _world: Node3D
 var _wolf: CreatureVisual
@@ -45,21 +52,63 @@ func test_loops() -> void:
 	var player: AnimationPlayer = _wolf.animation_player()
 	for clip: StringName in [&"Idle", &"Walk", &"Trot", &"Run"]:
 		assert_eq(player.get_animation(clip).loop_mode, Animation.LOOP_LINEAR, "%s loops" % clip)
-	for clip: StringName in [&"Bite", &"Hit", &"Death", &"Howl"]:
+	for clip: StringName in [&"Bite", &"Leap", &"Hit", &"Death", &"Howl"]:
 		assert_eq(player.get_animation(clip).loop_mode, Animation.LOOP_NONE, "%s plays once" % clip)
 
 
 func test_loops_close_on_their_first_pose() -> void:
 	var player: AnimationPlayer = _wolf.animation_player()
-	for clip: StringName in [&"Idle", &"Walk", &"Trot", &"Run"]:
+	for clip: StringName in LOOP_LENGTHS:
 		var anim: Animation = player.get_animation(clip)
+		assert_near(anim.length, float(LOOP_LENGTHS[clip]), 0.002, "%s lasts its authored frames" % clip)
+		var checked: int = 0
 		for track: int in anim.get_track_count():
 			if anim.track_get_type(track) != Animation.TYPE_ROTATION_3D:
 				continue
+			checked += 1
 			var first: Quaternion = anim.rotation_track_interpolate(track, 0.0)
 			var last: Quaternion = anim.rotation_track_interpolate(track, anim.length)
 			assert_true(first.angle_to(last) < 0.02, "%s track %d closes" % [clip, track])
-			break
+		assert_true(checked >= 10, "%s checked %d rotation tracks" % [clip, checked])
+
+
+## A loop must not hold its first pose for a frame (the exporter once started at frame 1 and the importer
+## added a copy at 0): in a run, the front leg moves between the first two frames.
+func test_run_does_not_stutter_at_the_loop_point() -> void:
+	var anim: Animation = _wolf.animation_player().get_animation(&"Run")
+	for track: int in anim.get_track_count():
+		if anim.track_get_type(track) == Animation.TYPE_ROTATION_3D and str(anim.track_get_path(track)).ends_with("upper_f_l"):
+			var a: Quaternion = anim.rotation_track_interpolate(track, 0.0)
+			var b: Quaternion = anim.rotation_track_interpolate(track, 1.0 / 30.0)
+			assert_true(a.angle_to(b) > 0.01, "Run moves in its first frame")
+			return
+	assert_true(false, "Run has an upper_f_l rotation track")
+
+
+## docs/npcs.md 3.3: bite preparation 0.45 s, leap preparation 0.70 s, both at playback speed 1.0. The clip
+## carries the contact on the frame where the jaws close; the length is the clip's own.
+func test_bite_and_leap_lengths_match_the_sheet() -> void:
+	assert_near(_wolf.clip_length(&"Bite"), 28.0 / 30.0, 0.002, "Bite length")
+	assert_near(_wolf.clip_length(&"Leap"), 33.0 / 30.0, 0.002, "Leap length")
+	var leap: Animation = _wolf.animation_player().get_animation(&"Leap")
+	for track: int in leap.get_track_count():
+		if leap.track_get_type(track) == Animation.TYPE_POSITION_3D:
+			# Only the arc: the 6 m of the leap belong to the simulation, so `root` moves up and down, not forward.
+			var peak: Vector3 = leap.position_track_interpolate(track, 0.54)
+			assert_true(absf(peak.x) < 0.01 and absf(peak.z) < 0.01, "Leap arc is vertical only")
+			assert_true(peak.y > 0.3, "Leap rises %.2f m" % peak.y)
+
+
+## The server hits the animal with the capsule of docs/npcs.md 8.1; the mesh has to fit it or aiming at the head
+## would miss.
+func test_mesh_fits_the_declared_hit_shape() -> void:
+	var mesh: MeshInstance3D = _first_mesh(_wolf)
+	var box: AABB = mesh.get_aabb()
+	var half_width: float = maxf(absf(box.position.x), absf(box.end.x))
+	assert_true(half_width <= HIT_RADIUS, "half width %.2f inside the radius" % half_width)
+	assert_true(box.size.z <= HIT_LENGTH + 0.05, "length %.2f inside the capsule" % box.size.z)
+	assert_true(box.end.y <= HIT_AXIS_HEIGHT + HIT_RADIUS + 0.12, "top %.2f inside the capsule" % box.end.y)
+	assert_true(box.size.z >= HIT_LENGTH - 0.5, "the capsule does not overshoot the animal by much")
 
 
 func test_no_clip_moves_the_animal_across_the_ground() -> void:
@@ -99,7 +148,11 @@ func test_mesh_is_light() -> void:
 	var arrays: Array = mesh.mesh.surface_get_arrays(0)
 	var indices: PackedInt32Array = arrays[Mesh.ARRAY_INDEX]
 	assert_true(indices.size() / 3 <= MAX_TRIANGLES, "triangles %d" % (indices.size() / 3))
-	assert_true(mesh.skin != null or mesh.get_skin() != null or mesh.skeleton != NodePath(), "the mesh is skinned")
+	var skin: Skin = mesh.skin
+	if assert_not_null(skin, "the mesh is skinned"):
+		var skeleton: Skeleton3D = _wolf.skeleton()
+		for i: int in skin.get_bind_count():
+			assert_true(skeleton.find_bone(skin.get_bind_name(i)) >= 0, "bind %s is a bone" % skin.get_bind_name(i))
 
 
 func test_play_and_seek() -> void:

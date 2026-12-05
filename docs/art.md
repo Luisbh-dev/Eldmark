@@ -427,7 +427,7 @@ The first piece of final art made in-house (ART-06), and the template for the fo
 
 - **How to regenerate them.** `blender --background --factory-startup --python tools/blender/build_vardheim_pieces.py` (Blender 5.2) and then `godot --headless --path . --import`. It writes one glb per piece to `assets/models/environment/custom/vardheim/` and the six painted textures (512 px, 1024 for the runestone and the pillar shaft) to `textures/`. `--only longhouse,runestone,...` rebuilds some.
 - **Pieces.** `longhouse` (about 16 x 8 x 5.7 m; the roof comes down to 0.9 m and the door is in the -X gable), `runestone` (3.4 m, the face toward +Z carries knotwork and five lines of runes), `palisade_section` (4 m module, inner side with the walkway toward -Z), `palisade_gate` (11 m with the wings, two leaves `GateLeafL`/`GateLeafR` whose origin is the hinge) and `granvik_pillar` (8.4 m with the `Brazier` node 4 m in front of it; the coals use an emissive material and the game adds the light and the fire).
-- **Nodes.** `<Piece>_LOD0` and `_LOD1`, and `<Piece>-colonly` (Godot imports it as a `StaticBody3D` named without the suffix, so the longhouse collision body is called `Longhouse`). `scripts/client/piece_lod.gd` (`PieceLod`) sets the visibility ranges: LOD0 up to 50-70 m with a fade, LOD1 beyond.
+- **Nodes.** `<Piece>_LOD0` and `_LOD1`, and `<Piece>-colonly` (Godot imports it as a `StaticBody3D` named without the suffix, so the longhouse collision body is called `Longhouse`). `scripts/world/piece_lod.gd` (`PieceLod`) sets the visibility ranges: LOD0 up to 50-70 m with a fade, LOD1 beyond. It lives in `scripts/world/` and not in `scripts/client/` because zone scenes instance these pieces and the server loads them for the collisions (`test_architecture` forbids `scripts/client/` in a zone scene; `test_vardheim_pieces` checks the dependencies of each piece).
 - **Materials.** The glb carries no images: `vard_*` materials are mapped by `_subresources` of each `.import` to `materials/*.tres`. Keep that mapping if the editor recreates an `.import`. The realm shader can replace them by name.
 - **Check.** `scenes/world/pieces/vardheim_gallery.tscn` puts the five pieces next to a Village MegaKit sample and a 1.8 m figure; `tools/quality/sc_vardheim.gd` takes five angles and a low shot of each piece with the Vado Gris light.
 
@@ -522,7 +522,7 @@ markers and the LOD ranges. `WeaponProps` reads it instead of constants per weap
   look right, the pose tool above covers the weapon. Mixamo stays a last resort ([5](#5-what-i-do-not-recommend-and-why)).
 - VFX of magic, area decals and warnings: ART-71; ability icons and specialization emblems: ART-72; ultimate VFX: ART-85.
 
-### 6.4 Quadruped rigs (pending P4)
+### 6.4 Quadruped rigs (provisional P4: own rigs)
 
 - **Two own skeletons** made in Blender by script: a **small** one (wolf, boar, deer) and a **large** one (bear), CC BY 4.0, with the
   clips rest, walk, run, bite, leap or charge, hurt, die and howl. They are the part of the bestiary art with no free package (ART-78).
@@ -532,8 +532,28 @@ markers and the LOD ranges. `WeaponProps` reads it instead of constants per weap
   which is not compatible with a public repository. This corrects the note of [2](#2-recommended-download-list), item 6: it must not
   be imported, and anything of it that was imported is removed. The Hollow use the human skeleton instead (plan B of [4.8](#48-risks-and-gaps)).
 - Spiders, scorpions and fliers are out of the launch (no free skeletons). The wandering embers are a simple mesh with particles.
-- This is **pending the user's decision P4**: own rigs, with the animation strips approved before the second one is made, or a CC0 animal
-  pack even if it clashes with the style. The recommendation is our own.
+- **Provisional decision P4** (the user has not answered; the recommendation is followed): own rigs, the wolf first, and the user approves its
+  animation strips (`Eldmark-capturas/.../arte/lobo/`) before the boar or the deer is made. The alternative was a CC0 animal pack even if it
+  clashes with the style. The wolf is made (below); the boar, the deer and the large skeleton are not.
+
+#### How to regenerate the wolf (ART-78)
+
+- `blender --background --factory-startup --python tools/blender/build_wolf.py` (Blender 5.2, from the repo root) writes
+  `assets/models/creatures/wolf/wolf.glb` (mesh, 24-bone skeleton, weights and the clips) and the three fur textures; then
+  `godot --headless --path . --import`. The script is the source: no mesh, rig or animation comes from a pack. No BOM, tabs.
+- **Clips** (30 fps, keys on the frames 0..N; a loop of N frames lasts N / 30 s and its last key repeats the first pose): `Idle_Loop` 2.0 s,
+  `Walk_Loop` 1.2, `Trot_Loop` 0.8, `Run_Loop` 0.667, `Bite` 0.93, `Leap` 1.10, `Hit` 0.57, `Death` 1.77, `Howl` 2.17. Godot's importer loops the `_Loop`
+  ones. No clip moves the animal across the ground; `Leap` only lifts `root` in an arc (the 6 m are the simulation's).
+- **Contact instants at speed 1.0** (what `docs/npcs.md` 3.3 calls preparation): the jaws of `Bite` close at **0.45 s**; `Leap` crouches until
+  0.38 s, takes off and lands, closing the jaws, at **0.70 s**. No playback speed is needed; the recovery after the contact is the rest of the clip.
+- **In Godot:** `scenes/creatures/wolf_visual.tscn` is the glTF turned to face -Z plus `scripts/client/creature_visual.gd` (`CreatureVisual`:
+  `play_clip`, `seek_clip`, `variant` gray / frost / ash, which sets the surface material from `materials/wolf_<variant>.tres`). `wolf.glb.import`
+  maps the `WolfFur` material to `wolf_gray.tres`, so the bare glb is not white. The model is 0.56 x 1.25 x 2.71 m and fits the horizontal hit
+  capsule of `docs/npcs.md` 8.1.
+- **Strips and videos for the approval:** `godot --path . --resolution 960x540 --fixed-fps 30 -s res://tools/quality/sc_lobo.gd -- --out=build/lobo_frames
+  [--variant=frost] [--only=Run,Leap]` (needs a window; a 1.8 m figure stands beside the animal for scale) and then
+  `python tools/quality/compose_creature.py --frames build/lobo_frames --out <folder>` for the strip, the GIF and the MP4 of each clip, plus
+  `--variants <gray_dir> <frost_dir> <ash_dir>` for the sheet of the three recolors.
 
 ## 7. Phases 6-8: world art
 

@@ -7,8 +7,9 @@ extends Node3D
 ## about the AI or the server, and the clips never move the animal (the shared simulation does that).
 ## [br][br]
 ## Clip names are the ones of the small quadruped skeleton: [code]Idle[/code], [code]Walk[/code],
-## [code]Trot[/code], [code]Run[/code] (the four loops), [code]Bite[/code], [code]Hit[/code], [code]Death[/code]
-## and [code]Howl[/code].
+## [code]Trot[/code], [code]Run[/code] (the four loops), [code]Bite[/code], [code]Leap[/code], [code]Hit[/code],
+## [code]Death[/code] and [code]Howl[/code]. At speed 1.0 the jaws of [code]Bite[/code] close at 0.45 s and the
+## landing of [code]Leap[/code] happens at 0.70 s: the preparation times of the sheet in docs/npcs.md 3.3.
 
 ## Clips that loop (Godot's importer loops them because they are authored as `*_Loop`, and drops the suffix).
 const LOOPING_CLIPS: Array[StringName] = [&"Idle", &"Walk", &"Trot", &"Run"]

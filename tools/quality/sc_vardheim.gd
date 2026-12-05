@@ -20,6 +20,7 @@ const ANGLES: Dictionary = {"frente": 0.0, "tres_cuartos_izq": -40.0, "tres_cuar
 var _out: String = "build/vardheim"
 var _only: PackedStringArray = PackedStringArray()
 var _cam: Camera3D
+var _gallery: Node
 
 
 func _initialize() -> void:
@@ -28,12 +29,19 @@ func _initialize() -> void:
 			_out = arg.substr(6)
 		elif arg.begins_with("--only="):
 			_only = arg.substr(7).split(",", false)
-	var gallery: Node = (load(GALLERY) as PackedScene).instantiate()
+	_gallery = (load(GALLERY) as PackedScene).instantiate()
+	var gallery: Node = _gallery
 	get_root().add_child(gallery)
 	_cam = Camera3D.new()
 	_cam.far = 400.0
 	gallery.add_child(_cam)
 	_run.call_deferred()
+
+
+## Shows only `piece` among the five pieces (all of them when empty), so another piece does not get in the way.
+func _isolate(piece: String) -> void:
+	for name: String in VIEWS:
+		(_gallery.get_node(name) as Node3D).visible = piece.is_empty() or name == piece
 
 
 func _shoot(file_name: String) -> void:
@@ -55,11 +63,13 @@ func _run() -> void:
 		await _shoot("vista_general.png")
 		# comparison with the Village MegaKit sample behind the row
 		_cam.fov = 45.0
-		_cam.look_at_from_position(Vector3(-12.0, 3.2, 9.0), Vector3(-12.0, 2.0, -6.0))
+		# the Village house (recolored with the realm materials) beside the longhouse door, same distance
+		_cam.look_at_from_position(Vector3(-30.0, 3.4, 27.0), Vector3(-29.5, 2.4, 6.0))
 		await _shoot("comparacion_kit_village.png")
 	for piece: String in VIEWS:
 		if not _only.is_empty() and not _only.has(piece):
 			continue
+		_isolate(piece)
 		var v: Array = VIEWS[piece]
 		var target: Vector3 = v[0]
 		var dist: float = v[1]
@@ -67,6 +77,8 @@ func _run() -> void:
 		_cam.fov = v[3]
 		for angle_name: String in ANGLES:
 			var yaw: float = deg_to_rad(ANGLES[angle_name])
+			if piece == "Longhouse" and angle_name == "lateral":
+				yaw = -yaw   # the pillar stands at the origin, on the other side
 			var pos: Vector3 = target + Vector3(sin(yaw) * dist, height, cos(yaw) * dist)
 			_cam.look_at_from_position(pos, target)
 			await _shoot("%s_%s.png" % [piece.to_snake_case(), angle_name])
@@ -74,5 +86,6 @@ func _run() -> void:
 		var low: Vector3 = target + Vector3(sin(deg_to_rad(25.0)) * dist * 0.8, -target.y + 1.4, cos(deg_to_rad(25.0)) * dist * 0.8)
 		_cam.look_at_from_position(low, target + Vector3(0.0, 0.8, 0.0))
 		await _shoot("%s_contrapicado.png" % piece.to_snake_case())
+	_isolate("")
 	print("sc_vardheim done: ", _out)
 	quit()

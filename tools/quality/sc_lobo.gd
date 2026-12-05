@@ -1,14 +1,16 @@
 extends SceneTree
 ## Animation frames of a quadruped creature (ART-78), for the strips the user approves.
 ##
-## Builds a neutral stage (gray background, 1 m checkered floor, key light), puts the creature on it and, for
+## Builds a neutral stage (gray background, 0.5 m checkered floor (64 px per 2x2 squares of a meter), key light), puts the creature on it and, for
 ## each clip, saves every frame (30 fps) from two cameras: a side one and a front three-quarter one. The
 ## frames go to <out>/<clip>/<camera>_NNN.png; `tools/quality/compose_creature.py` joins them into strips,
 ## a GIF and an MP4 per clip. It needs a window and a GPU (not headless). By hand:
 ##   godot --path . --resolution 960x540 --fixed-fps 30 -s res://tools/quality/sc_lobo.gd -- --out=C:/x/frames
 ##
+## A 1.8 m gray silhouette stands next to the animal for scale (--no-scale hides it).
+##
 ## Options: --out=<folder>, --scene=<creature scene> (default the wolf), --variant=gray|frost|ash,
-## --only=<comma-separated clips>.
+## --only=<comma-separated clips>, --no-scale.
 
 const FPS: float = 30.0
 const DEFAULT_SCENE: String = "res://scenes/creatures/wolf_visual.tscn"
@@ -17,6 +19,7 @@ var _out: String = "build/lobo_frames"
 var _scene_path: String = DEFAULT_SCENE
 var _variant: String = "gray"
 var _only: PackedStringArray = PackedStringArray()
+var _scale_figure: bool = true
 var _creature: CreatureVisual
 var _cams: Dictionary = {}
 
@@ -29,6 +32,8 @@ func _initialize() -> void:
 			_scene_path = arg.substr(8)
 		elif arg.begins_with("--variant="):
 			_variant = arg.substr(10)
+		elif arg == "--no-scale":
+			_scale_figure = false
 		elif arg.begins_with("--only="):
 			_only = arg.substr(7).split(",", false)
 	_build_stage()
@@ -77,6 +82,18 @@ func _build_stage() -> void:
 	_creature = packed.instantiate() as CreatureVisual
 	_creature.variant = StringName(_variant)
 	root.add_child(_creature)
+	if _scale_figure:
+		# 1.8 m reference figure (a capsule) beside the animal's head, away from the side camera.
+		var figure: MeshInstance3D = MeshInstance3D.new()
+		var capsule: CapsuleMesh = CapsuleMesh.new()
+		capsule.radius = 0.24
+		capsule.height = 1.8
+		figure.mesh = capsule
+		var figure_mat: StandardMaterial3D = StandardMaterial3D.new()
+		figure_mat.albedo_color = Color(0.30, 0.34, 0.42)
+		figure.material_override = figure_mat
+		figure.position = Vector3(-1.2, 0.9, -1.8)
+		root.add_child(figure)
 	for cam_name: String in ["side", "front"]:
 		var cam: Camera3D = Camera3D.new()
 		cam.fov = 30.0
@@ -94,12 +111,12 @@ func _run() -> void:
 	await process_frame
 	await process_frame
 	var clip_names: PackedStringArray = _creature.clips()
-	var log: PackedStringArray = PackedStringArray()
+	var lines: PackedStringArray = PackedStringArray()
 	for clip_name: String in clip_names:
 		if not _only.is_empty() and not _only.has(clip_name):
 			continue
 		var length: float = _creature.clip_length(StringName(clip_name))
-		var frames: int = int(round(length * FPS))
+		var frames: int = int(round(length * FPS)) + (0 if CreatureVisual.LOOPING_CLIPS.has(StringName(clip_name)) else 1)
 		var dir: String = _out.path_join(clip_name)
 		DirAccess.make_dir_recursive_absolute(dir)
 		for i: int in frames:
@@ -111,9 +128,9 @@ func _run() -> void:
 				await RenderingServer.frame_post_draw
 				var image: Image = get_root().get_texture().get_image()
 				image.save_png(dir.path_join("%s_%03d.png" % [cam_name, i]))
-		log.append("%s: %d frames, %.2f s" % [clip_name, frames, length])
+		lines.append("%s: %d frames, %.2f s" % [clip_name, frames, length])
 	var f: FileAccess = FileAccess.open(_out.path_join("clips.txt"), FileAccess.WRITE)
-	f.store_string("\n".join(log) + "\n")
+	f.store_string("\n".join(lines) + "\n")
 	f.close()
-	print("sc_lobo done: ", ", ".join(log))
+	print("sc_lobo done: ", ", ".join(lines))
 	quit()

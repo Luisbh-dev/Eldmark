@@ -1,6 +1,6 @@
 [gd_scene format=3]
 
-[ext_resource type="Script" path="res://scripts/client/piece_lod.gd" id="1_lod"]
+[ext_resource type="Script" path="res://scripts/world/piece_lod.gd" id="1_lod"]
 [ext_resource type="PackedScene" path="res://assets/models/environment/custom/vardheim/palisade_gate.glb" id="2_model"]
 
 [node name="PalisadeGate" type="Node3D"]

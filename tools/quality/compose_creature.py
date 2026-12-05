@@ -1,7 +1,7 @@
 #!/usr/bin/env python
 """Joins the frames of `sc_lobo.gd` into one strip per clip, a GIF and an MP4 per clip (ART-78).
 
-    python tools/quality/compose_creature.py --frames build/lobo_frames --out <folder> [--poses 8]
+    python tools/quality/compose_creature.py --frames build/lobo_frames --out <folder> [--poses 8] | --variants <dir_gray> <dir_frost> <dir_ash>
 
 For each clip folder in --frames (with `side_NNN.png` and `front_NNN.png`) it writes to --out:
   <clip>_strip.png   two rows (side, front three-quarter) of N poses evenly spread over the clip, labeled
@@ -57,13 +57,31 @@ def video(clip_dir: str, clip: str, out: str) -> None:
 			"-loop", "0", os.path.join(out, "%s.gif" % clip)], check=True)
 
 
+def variants_sheet(dirs: list, out: str) -> None:
+	"""One sheet with the side and front view of the first frame of Idle for each recolor (a folder per variant)."""
+	sheet = Image.new("RGB", (CELL[0] * 2, CELL[1] * len(dirs)), (40, 42, 46))
+	draw = ImageDraw.Draw(sheet)
+	for row, d in enumerate(dirs):
+		for col, cam in enumerate(("side", "front")):
+			im = Image.open(os.path.join(d, "Idle", "%s_000.png" % cam)).convert("RGB")
+			w, h = im.size
+			im = im.crop((int(w * 0.12), int(h * 0.08), int(w * 0.88), int(h * 0.92))).resize(CELL, Image.LANCZOS)
+			sheet.paste(im, (col * CELL[0], row * CELL[1]))
+		draw.text((8, row * CELL[1] + 6), os.path.basename(os.path.normpath(d)), fill=(255, 255, 255))
+	sheet.save(os.path.join(out, "variants.png"))
+
+
 def main() -> None:
 	ap = argparse.ArgumentParser()
 	ap.add_argument("--frames", required=True)
 	ap.add_argument("--out", required=True)
 	ap.add_argument("--poses", type=int, default=8)
+	ap.add_argument("--variants", nargs="*", default=[], help="folders of Idle frames, one per recolor, for variants.png")
 	args = ap.parse_args()
 	os.makedirs(args.out, exist_ok=True)
+	if args.variants:
+		variants_sheet(args.variants, args.out)
+		return
 	for clip_dir in sorted(glob.glob(os.path.join(args.frames, "*", ""))):
 		clip = os.path.basename(os.path.normpath(clip_dir))
 		if not glob.glob(os.path.join(clip_dir, "side_*.png")):
