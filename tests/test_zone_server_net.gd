@@ -44,6 +44,8 @@ class RawClient:
 	var interp_delay_q: int = 32
 	var welcome: NetMessages.Welcome = null
 	var reject: NetMessages.Reject = null
+	## Raw bytes of the REJECT, to read them as an older client would.
+	var reject_bytes: PackedByteArray = PackedByteArray()
 	var connected: bool = false
 	var disconnected: bool = false
 	var failed: bool = false
@@ -74,6 +76,7 @@ class RawClient:
 			transport.complete_auth(peer_id)
 		elif result > 0:
 			reject = NetMessages.Reject.decode(bytes)
+			reject_bytes = bytes
 
 	func _on_connected(_peer_id: int) -> void:
 		connected = true
@@ -220,6 +223,29 @@ func _start_server(configure: Callable = Callable()) -> void:
 		configure.call(config)
 	assert_eq(_server.start(config, _world, _server_transport, DevAuthProvider.new()), OK,
 			"the server opens port %d" % _port)
+
+
+## A protocol 7 client reads the real server's pre-version rejects with its exact-size rule (6 + text_len) and
+## finds valid UTF-8 text in English (docs/networking.md 5.3).
+func test_a_v7_client_reads_the_real_pre_version_rejects() -> void:
+	await _start_server()
+	var cases: Array[Dictionary] = [
+		{"hello": _hello(VARDHEIM, "Ana", 7), "result": NetProtocol.Result.VERSION,
+				"text": "Incompatible game version: update the client"},
+		{"hello": PackedByteArray([1, 2, 3]), "result": NetProtocol.Result.MALFORMED,
+				"text": "Malformed connection message"},
+	]
+	for case: Dictionary in cases:
+		var client: RawClient = _connect_client(case["hello"])
+		var rejected: bool = await _run_until(func() -> bool: return client.reject != null)
+		if not assert_true(rejected, "a REJECT arrives for result %d" % case["result"]):
+			continue
+		var bytes: PackedByteArray = client.reject_bytes
+		assert_eq(bytes.decode_u32(0), NetProtocol.MAGIC, "magic")
+		assert_eq(bytes[4], case["result"], "result byte")
+		assert_eq(bytes.size(), 6 + bytes[5], "v7 exact-size rule: nothing after the text")
+		assert_true(NetMessages.is_valid_utf8(bytes, 6, bytes[5]), "valid UTF-8")
+		assert_eq(bytes.slice(6).get_string_from_utf8(), case["text"], "fixed English text")
 
 
 func _hello(realm: int = VARDHEIM, player_name: String = "Ana",
@@ -413,7 +439,10 @@ func test_rejected_connections_get_a_reject_with_the_reason() -> void:
 		if not assert_true(rejected, "a REJECT arrives (%s)" % NetProtocol.result_text(case["result"])):
 			continue
 		assert_eq(client.reject.result, case["result"], "rejection reason")
-		assert_eq(client.reject.text, NetProtocol.result_text(case["result"]), "Spanish text")
+		var expected_text: String = RejectTexts.pre_version_text(case["result"])
+		if expected_text.is_empty():
+			expected_text = NetProtocol.result_text(case["result"])
+		assert_eq(client.reject.text, expected_text, "text (fixed English before the version is known)")
 		assert_null(client.reject.block, "no block: the server sends none yet (TEC-58 adds them after the version check)")
 		assert_null(client.welcome, "there is no WELCOME")
 		assert_false(client.ready_sent, "nothing else is sent")

@@ -21,7 +21,7 @@ static var _warned: Dictionary = {}
 static func render(block: NetMessages.MessageBlock) -> String:
 	if block == null:
 		return ""
-	if block.message_id == ServerMessages.LEGACY_TEXT:
+	if block.message_id == ServerMessages.LEGACY_TEXT and ServerMessages.matches_catalog(block):
 		return block.first_text()
 	var key: StringName = ServerMessages.key_of(block.message_id)
 	if TEMPLATES.has(key) and ServerMessages.matches_catalog(block):

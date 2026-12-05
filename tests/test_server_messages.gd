@@ -51,12 +51,46 @@ func test_every_catalog_key_has_a_client_template_with_exactly_its_placeholders(
 		assert_true(ServerMessages.id_of(key) != 0, "the template %s is in the catalog" % key)
 
 
-func test_wire_hash_is_stable_and_enters_the_sim_hash() -> void:
-	assert_eq(ServerMessages.wire_hash(), ServerMessages.wire_hash(), "stable")
-	assert_true(ServerMessages.wire_hash() != 0, "not zero")
-	# compute_sim_hash covers it (test_net_messages checks that the hash itself reacts to what it covers).
-	var source: String = FileAccess.get_file_as_string("res://scripts/shared/net/net_protocol.gd")
-	assert_true(source.contains("ServerMessages.wire_hash()"), "compute_sim_hash includes ServerMessages.wire_hash()")
+func test_wire_hash_reacts_to_ids_keys_and_parameter_kinds_but_not_templates() -> void:
+	var base: Dictionary = {
+		10: [&"a.one", [["x", ServerMessages.Param.INT]]],
+		11: [&"a.two", [["who", ServerMessages.Param.NAME], ["text", ServerMessages.Param.TEXT]]],
+	}
+	var reference: int = ServerMessages._hash_of(base)
+	assert_eq(ServerMessages._hash_of(base.duplicate(true)), reference, "stable for an equal catalog")
+	assert_true(reference != 0, "not zero")
+	var other_id: Dictionary = base.duplicate(true)
+	other_id[12] = other_id[11]
+	other_id.erase(11)
+	assert_true(ServerMessages._hash_of(other_id) != reference, "another id changes it")
+	var other_key: Dictionary = base.duplicate(true)
+	other_key[10] = [&"a.uno", other_key[10][1]]
+	assert_true(ServerMessages._hash_of(other_key) != reference, "another key changes it")
+	var other_kind: Dictionary = base.duplicate(true)
+	other_kind[10] = [&"a.one", [["x", ServerMessages.Param.TIME]]]
+	assert_true(ServerMessages._hash_of(other_kind) != reference, "another parameter kind changes it")
+	var other_name: Dictionary = base.duplicate(true)
+	other_name[10] = [&"a.one", [["y", ServerMessages.Param.INT]]]
+	assert_true(ServerMessages._hash_of(other_name) != reference, "another parameter name changes it")
+	var extra: Dictionary = base.duplicate(true)
+	extra[13] = [&"a.three", []]
+	assert_true(ServerMessages._hash_of(extra) != reference, "a new message changes it")
+	var reordered: Dictionary = {11: base[11], 10: base[10]}
+	assert_eq(ServerMessages._hash_of(reordered), reference, "declaration order does not matter")
+	# Templates are not part of the catalog definition, so editing them cannot move the hash.
+	assert_true(ServerMessages.wire_hash() != 0, "the real catalog hashes to something")
+
+
+func test_wire_hash_enters_the_sim_hash() -> void:
+	var character: PlayerCharacter = load("res://scenes/characters/player_character.tscn").instantiate() as PlayerCharacter
+	tree.root.add_child(character)
+	var summary: Array = NetProtocol.sim_hash_summary(character)
+	assert_true(summary.has(ServerMessages.wire_hash()), "the summary hashed by compute_sim_hash holds the wire hash")
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(var_to_bytes(summary))
+	assert_eq(NetProtocol.compute_sim_hash(character), context.finish().decode_u32(0), "and that summary is what it hashes")
+	character.queue_free()
 
 
 func test_describe_and_named_values_for_logs_and_tests() -> void:
@@ -246,11 +280,12 @@ func test_pre_version_rejects_carry_no_block_and_a_v7_client_reads_them() -> voi
 	for result: int in [NetProtocol.Result.MALFORMED, NetProtocol.Result.VERSION]:
 		var reject := NetMessages.Reject.new()
 		reject.result = result
-		reject.text = "Incompatible game version: update the client"
+		reject.text = RejectTexts.pre_version_text(result)
+		assert_false(reject.text.is_empty(), "the server has a fixed English text for it")
 		var bytes: PackedByteArray = reject.encode()
 		assert_eq(bytes.size(), 6 + reject.text.to_utf8_buffer().size(), "6 B + text: the v7 layout")
 		var read: Dictionary = _decode_reject_v7(bytes)
-		if assert_false(read.is_empty(), "a v7 client decodes it"):
+		if not assert_false(read.is_empty(), "a v7 client decodes it"):
 			continue
 		assert_eq(read["result"], result, "result")
 		assert_eq(read["text"], reject.text, "and its fixed English text")
@@ -322,6 +357,32 @@ func test_the_client_renders_legacy_text_as_it_came_and_unknown_ids_safely() -> 
 	assert_true(shown.contains("por mantenimiento"), "plus its free text")
 	var numbers := NetMessages.MessageBlock.of(12346, PackedInt32Array([ServerMessages.Param.INT]), [5])
 	assert_true(ServerMessageText.render(numbers).begins_with("Message from the server."), "and never throws")
+	var no_params := NetMessages.MessageBlock.of(ServerMessages.LEGACY_TEXT, PackedInt32Array(), [])
+	assert_true(ServerMessageText.render(no_params).begins_with("Message from the server."),
+			"a legacy id with no parameters is not an empty line")
+	var wrong_kind := NetMessages.MessageBlock.of(ServerMessages.LEGACY_TEXT, PackedInt32Array([ServerMessages.Param.INT]), [5])
+	assert_true(ServerMessageText.render(wrong_kind).begins_with("Message from the server."),
+			"a legacy id with an INT falls to the generic sentence")
+
+
+func test_encode_reserves_room_for_the_parameters_after_a_text() -> void:
+	var long_text: String = "a".repeat(900)
+	var kinds := PackedInt32Array([ServerMessages.Param.TEXT, ServerMessages.Param.TEXT, ServerMessages.Param.NAME])
+	var block := NetMessages.MessageBlock.of(5, kinds, [long_text, long_text, "Ana"])
+	var bytes: PackedByteArray = block.encode()
+	assert_false(bytes.is_empty(), "two long TEXT and a NAME still encode")
+	assert_true(bytes.size() <= NetMessages.MessageBlock.MAX_BYTES, "within the block limit")
+	var back: NetMessages.MessageBlock = NetMessages.MessageBlock.decode_at(bytes, 0)
+	if assert_not_null(back, "and decode"):
+		assert_eq(back.values[2], "Ana", "the NAME after the texts is intact")
+		assert_true(String(back.values[0]).length() > 0 and String(back.values[1]).length() > 0, "both texts keep something")
+	var notice := NetMessages.Notice.new()
+	notice.code = NetProtocol.NoticeCode.INFO
+	notice.block = block
+	assert_false(notice.encode().is_empty(), "so the NOTICE is written too")
+	var three := NetMessages.MessageBlock.of(6, PackedInt32Array([ServerMessages.Param.TEXT, ServerMessages.Param.TEXT,
+			ServerMessages.Param.INT]), [long_text, long_text, 7])
+	assert_false(three.encode().is_empty(), "TEXT, TEXT, INT encodes")
 
 
 func test_time_parameters_use_the_local_time_zone() -> void:

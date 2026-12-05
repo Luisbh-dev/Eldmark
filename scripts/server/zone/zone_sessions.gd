@@ -470,7 +470,9 @@ func _kick(peer: ServerPeer, reason: String, cooldown: bool = true, notice_text:
 	var notice := NetMessages.Notice.new()
 	notice.code = NetProtocol.NoticeCode.KICK
 	notice.text = notice_text if not notice_text.is_empty() else "Expulsado del servidor: %s" % reason
-	_z._transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, notice.encode())
+	var notice_bytes: PackedByteArray = notice.encode()
+	if not notice_bytes.is_empty():
+		_z._transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, notice_bytes)
 	_z._transport.disconnect_after_flush(peer.peer_id)
 	var net_id: int = peer.entity.net_id if peer.entity != null else 0
 	_z._kicks.append({
@@ -539,7 +541,12 @@ func _mark_leaving(peer: ServerPeer) -> void:
 func _reject(peer: ServerPeer, result: int, text: String = "") -> void:
 	var reject := NetMessages.Reject.new()
 	reject.result = result
-	reject.text = text if not text.is_empty() else NetProtocol.result_text(result)
+	if not text.is_empty():
+		reject.text = text
+	elif not RejectTexts.pre_version_text(result).is_empty():
+		reject.text = RejectTexts.pre_version_text(result)
+	else:
+		reject.text = NetProtocol.result_text(result)
 	_z._transport.send_auth(peer.peer_id, reject.encode())
 	_z._transport.disconnect_after_flush(peer.peer_id)
 	var key: String = NetProtocol.result_text(result)

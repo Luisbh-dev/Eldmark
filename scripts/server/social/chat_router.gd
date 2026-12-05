@@ -213,7 +213,11 @@ func send_system_block(peer: ServerPeer, block: NetMessages.MessageBlock) -> voi
 	var notice := NetMessages.Notice.new()
 	notice.code = NetProtocol.NoticeCode.CHAT
 	notice.block = block
-	_send_sink.call(peer.peer_id, notice.encode())
+	var bytes: PackedByteArray = notice.encode()
+	if bytes.is_empty():
+		push_warning("System line that cannot be written: %s" % ServerMessages.describe(block))
+		return
+	_send_sink.call(peer.peer_id, bytes)
 
 
 ## The mute notice of [param state] at Unix time [param now_unix]: the minutes left, rounded up, or "sin fecha de fin"

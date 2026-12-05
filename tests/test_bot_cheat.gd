@@ -148,7 +148,7 @@ func test_version_cheater_is_rejected_and_never_enters() -> void:
 	if not assert_true(rejected, "the cheater receives a REJECT"):
 		return
 	assert_eq(rejections[0].x, NetProtocol.Result.VERSION, "for the protocol version")
-	assert_eq(texts[0], NetProtocol.result_text(NetProtocol.Result.VERSION), "with its text in Spanish")
+	assert_eq(texts[0], RejectTexts.pre_version_text(NetProtocol.Result.VERSION), "with its fixed English text")
 	assert_eq(_cheater.get_state(), NetClient.State.CLOSED, "and its session is closed")
 	assert_null(_cheater.get_character(), "without ever getting a character")
 	await wait_physics_frames(120)

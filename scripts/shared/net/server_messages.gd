@@ -152,9 +152,16 @@ static func describe(block: NetMessages.MessageBlock) -> String:
 
 ## u32 fingerprint of ids, keys, parameter names and kinds (not of the templates).
 static func wire_hash() -> int:
+	return _hash_of(_DEFS)
+
+
+## Fingerprint of a catalog laid out like [constant _DEFS] (separate so the tests can feed it other catalogs).
+static func _hash_of(defs: Dictionary) -> int:
+	var sorted_ids: Array = defs.keys()
+	sorted_ids.sort()
 	var summary: Array = []
-	for id: int in ids():
-		summary.append([id, String(key_of(id)), _DEFS[id][1]])
+	for id: int in sorted_ids:
+		summary.append([id, String(defs[id][0]), defs[id][1]])
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
 	context.update(var_to_bytes(summary))

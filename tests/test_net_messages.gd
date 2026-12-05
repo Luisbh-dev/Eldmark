@@ -1850,7 +1850,8 @@ func test_malformed_messages_return_null() -> void:
 		assert_null(decoder.call(wrong), "%s with byte 0 changed" % label)
 		# A message is only decoded by its own decoder.
 		for other: Array in samples:
-			if other[2] != decoder and decoder.call(other[1]) != null and label != "REJECT":
+			if other[2] != decoder and decoder.call(other[1]) != null \
+				and not (label == "REJECT" and other[0] == "HELLO"):
 				fail("%s decoded bytes of %s" % [label, other[0]])
 	# One decoder per message type (ENTITY_EVENT has four examples, one per event).
 	var sample_decoders: Array[Callable] = []

@@ -548,7 +548,15 @@ class MessageBlock:
 				ServerMessages.Param.TEXT:
 					if typeof(value) != TYPE_STRING:
 						return PackedByteArray()
-					var room: int = mini(ChatText.MAX_BYTES, MAX_BYTES - bytes.size() - 1 - 2)
+					# What is left once the later parameters have their minimum, shared among the TEXTs still to write.
+					var texts_left: int = 1
+					var later_reserve: int = 0
+					for k: int in range(i + 1, count):
+						later_reserve += _min_param_size(kinds[k])
+						if kinds[k] == ServerMessages.Param.TEXT:
+							texts_left += 1
+					var room: int = mini(ChatText.MAX_BYTES,
+							floori(float(MAX_BYTES - bytes.size() - 1 - 2 - later_reserve) / texts_left))
 					var text_bytes: PackedByteArray = NetMessages.utf8_limited(String(value), maxi(room, 0))
 					piece.resize(2 + text_bytes.size())
 					piece.encode_u16(0, text_bytes.size())
@@ -577,6 +585,21 @@ class MessageBlock:
 		if bytes.size() > MAX_BYTES:
 			return PackedByteArray()
 		return bytes
+
+
+	## Most bytes a parameter of [param kind] needs at least in a block (kind byte included), with NAME at its limit
+	## and TEXT empty: what [method encode] keeps for the parameters that come after the one it is writing.
+	static func _min_param_size(kind: int) -> int:
+		match kind:
+			ServerMessages.Param.INT, ServerMessages.Param.TIME, ServerMessages.Param.SECONDS:
+				return 5
+			ServerMessages.Param.NAME:
+				return 2 + NetProtocol.MAX_NAME_BYTES
+			ServerMessages.Param.TEXT:
+				return 3
+			ServerMessages.Param.REALM, ServerMessages.Param.SPEC:
+				return 2
+		return 3
 
 
 	## Reads a block that starts at [param offset] and ends at or before the end of [param bytes]. Returns null if it
@@ -1033,7 +1056,8 @@ class DebugCommand:
 			NetProtocol.DEBUG_TELEPORT:
 				return data.size() == TELEPORT_PAYLOAD_SIZE
 			NetProtocol.DEBUG_UNSTUCK, NetProtocol.DEBUG_FORT_RESET, \
-					NetProtocol.DEBUG_FORT_KILL_CAPTAIN, NetProtocol.DEBUG_DOWN, NetProtocol.DEBUG_REFILL, 					NetProtocol.DEBUG_NOTICE_TEST:
+					NetProtocol.DEBUG_FORT_KILL_CAPTAIN, NetProtocol.DEBUG_DOWN, NetProtocol.DEBUG_REFILL, \
+					NetProtocol.DEBUG_NOTICE_TEST:
 				return data.is_empty()
 			NetProtocol.DEBUG_FORT_OWNER:
 				return data.size() == 1 and data[0] <= MAX_FORT_OWNER_REALM

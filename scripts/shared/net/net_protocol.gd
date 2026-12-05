@@ -267,6 +267,14 @@ static func is_unreliable_channel(channel: int) -> bool:
 ## [br][br]
 ## The instance must be in the tree (or at least have gone through [code]_ready()[/code]).
 static func compute_sim_hash(character: PlayerCharacter) -> int:
+	var context := HashingContext.new()
+	context.start(HashingContext.HASH_SHA256)
+	context.update(var_to_bytes(sim_hash_summary(character)))
+	return context.finish().decode_u32(0)
+
+
+## What [method compute_sim_hash] hashes, in order (exposed so the tests can check what it covers).
+static func sim_hash_summary(character: PlayerCharacter) -> Array:
 	var exports: Array = []
 	var properties: Array[Dictionary] = character.get_property_list()
 	properties.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
@@ -298,10 +306,7 @@ static func compute_sim_hash(character: PlayerCharacter) -> int:
 		capsule, CombatCatalog.prediction_hash(), ItemDatabase.shared().wire_hash(),
 		ServerMessages.wire_hash(),
 	]
-	var context := HashingContext.new()
-	context.start(HashingContext.HASH_SHA256)
-	context.update(var_to_bytes(summary))
-	return context.finish().decode_u32(0)
+	return summary
 
 
 ## Neutral input: movement 0, buttons 0, [code]look_yaw[/code] equal to the quantized yaw and pitch 0.

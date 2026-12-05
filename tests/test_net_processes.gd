@@ -310,7 +310,7 @@ func test_cheater_with_another_protocol_version_is_rejected() -> void:
 	assert_eq(cheater["exit"], 1, "the cheater exits with 1")
 	assert_true(bool(report.get("rejected", false)), "because it is rejected")
 	assert_eq(int(report.get("reject_result", 0)), NetProtocol.Result.VERSION, "because of the version")
-	assert_eq(report.get("reject_text"), NetProtocol.result_text(NetProtocol.Result.VERSION))
+	assert_eq(report.get("reject_text"), RejectTexts.pre_version_text(NetProtocol.Result.VERSION))
 	assert_eq(report.get("cheat"), "version")
 	var data: Dictionary = scenario["server"]["data"]
 	assert_eq(int((data.get("players", {}) as Dictionary).get("joined_total", 0)), 1, "only the honest one gets in")

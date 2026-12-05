@@ -2618,7 +2618,7 @@ func set_idle_from(tick: int) -> void
 ```gdscript
 # net_protocol.gd
 class_name NetProtocol extends RefCounted
-const PROTOCOL_VERSION: int = 7                      # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5
+const PROTOCOL_VERSION: int = 8                      # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5, 8 server messages
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600
 const CUSTOM_CHANNELS: int = 3
@@ -2682,7 +2682,7 @@ enum Result { OK = 0, VERSION = 1, SIM_HASH = 2, REALM = 3, FULL = 4, TICKET = 5
 		TOO_MANY_CONNECTIONS = 7, NAME = 8, IMBALANCE = 9 }
 enum DespawnReason { OUT_OF_INTEREST = 0, DISCONNECTED = 1, DEATH = 2, HANDOFF = 3, IMPACT = 4,
 		EXPIRED = 5 }                                    # 4 and 5: projectiles (v6)
-enum NoticeCode { INFO = 0, KICK = 1, SHUTDOWN = 2 }
+enum NoticeCode { INFO = 0, KICK = 1, SHUTDOWN = 2, CHAT = 3 }      # CHAT: a system chat line (v8)
 static func channel_for_type(msg_type: int) -> int
 static func transfer_mode(channel: int) -> MultiplayerPeer.TransferMode
 static func is_unreliable_channel(channel: int) -> bool
@@ -2766,7 +2766,12 @@ class Welcome:
 	var realm_counts: PackedInt32Array      # 3 positions: Vardheim, Solmarch, Askarra (v3)
 	func get_realm_count(realm_code: int) -> int
 class Reject:
-	var result: int; var text: String
+	var result: int; var text: String       # text: fixed English operator text
+	var block: MessageBlock                 # optional, after the frozen prefix (v8); null before the version is known
+class MessageBlock:                          # v8: u16 id, u8 count, then (u8 kind, value) per parameter
+	var message_id: int; var kinds: PackedInt32Array; var values: Array
+	func encode() -> PackedByteArray        # TEXT is cut to fit; empty if it cannot be written
+	static func decode_at(bytes: PackedByteArray, offset: int) -> MessageBlock
 class InputBatch:
 	var ack_snapshot_tick: int; var interp_delay_q: int; var newest_tick: int
 	var inputs: Array[PlayerInput]          # from oldest to newest, consecutive ticks
@@ -2835,7 +2840,15 @@ class ObjectState:                                       # OBJECT_STATE (v3)
 class EntityDespawn:
 	var net_id: int; var despawn_tick: int; var reason: int
 class Notice:
-	var code: int; var text: String
+	var code: int; var block: MessageBlock   # v8: a catalog message instead of text (ServerMessages)
+# server_messages.gd (v8): the catalog of the messages the server sends; the templates live in the client
+class_name ServerMessages extends RefCounted
+enum Param { INT = 1, NAME = 2, TEXT = 3, TIME = 4, SECONDS = 5, REALM = 6, ITEM = 7, QUEST = 8, EVENT = 9, SPEC = 10,
+		NPC = 11, PLACE = 12 }
+const LEGACY_TEXT: int = 999                 # {text: TEXT}, transitional until TEC-60
+static func make(id: int, values: Array = []) -> NetMessages.MessageBlock
+static func legacy(text: String) -> NetMessages.MessageBlock
+static func wire_hash() -> int               # enters compute_sim_hash
 class EntityEvent:
 	enum Kind { HIT = 1, DEATH = 2, KILL = 3, RESPAWN = 4, WAR = 5, TELEGRAPH = 6, STATUS = 7, HEAL = 8,
 			LOADOUT = 9, DOWNED = 10, INTERACT = 11 }                               # 7 to 11: v6
