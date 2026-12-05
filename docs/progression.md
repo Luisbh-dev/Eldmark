@@ -2260,7 +2260,7 @@ stays at 7 and its line already named all of this):
   `bag_slots` in a page and below 120 in a delta; 2 and 3, below 120), is null; a delta that answers
   a request (`request_id` ≠ 0) carries no reason, and a server one (`request_id` 0) carries OK and an
   `EconomyReason`; WALLET_UPDATE requires an existing currency, balance from 0 to the cap, |delta| up to the cap and reason 0 or
-  known; PROGRESS_UPDATE, level from 1 to 40, source from 0 to 4 and `xp_in_level < xp_to_next` (0 at the cap).
+  known; PROGRESS_UPDATE, level from 1 to 60, source from 0 to 4 and `xp_in_level < xp_to_next` (0 at the cap).
   **The SPAWN rejects a level above 40** (§7.3 said `decode` only checks the size: of the appearance,
   yes). Each `encode` gives an empty array if `decode` would not accept it (a failure of whoever builds the message).
 - **`MAX_LEVEL` is a protocol constant** (40, the DB `CHECK`): `decode` does not load the curve. The test
