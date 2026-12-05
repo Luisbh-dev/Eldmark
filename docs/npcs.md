@@ -540,7 +540,7 @@ perhaps, `simulate()` in C++.
 
 | Data | Where | Format | Validator |
 |---|---|---|---|
-| Bestiary variants | `data/npcs/<family>/<id>.tres` (recursive catalog, unique id) | `NpcDefinition` v2 | `test_npc_catalog` extended: references (weapon, abilities, loot, visual, family), levels 1-60, health and damage envelopes by rank ±30 % (1.3), minimum windows, `level_min <= level_max` |
+| Bestiary variants | `data/npcs/<family>/<id>.tres` (recursive catalog, unique id; the five of Vado Gris live in `hollow/` and `realm/`) | `NpcDefinition` v2 | `test_npc_catalog` extended: references (weapon, abilities, loot, visual, family), levels 1-60, health and damage envelopes by rank ±30 % (1.3), minimum windows, `level_min <= level_max` |
 | Families | `data/npcs/families.tres` | list: id, name (context `npc_family`), default resistances, default loot table | same |
 | Scaling | reads O(L) and D(L) from the progression sheet | `NpcScalingRules` | length 60, monotonic |
 | Bosses | sub-resource or `data/npcs/bosses/<id>.tres` | `BossScript` | ordered phases, existing weapons, `adds_cap >= 1` if there are adds |
