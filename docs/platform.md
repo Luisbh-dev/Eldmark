@@ -794,6 +794,15 @@ returning lease_id;                         -- no row: character_busy and rollba
 | ENTITY_SPAWN | Bit 3 of the **header** `flags` (offset 9; today bit0 "yours" and bits 1–2 teleport) = game staff (moderator or higher), for the label (SOC-14). It is not the snapshot record's `flags`, whose bit 3 is used by abilities.md |
 | NOTICE | No new codes: "Has iniciado sesión desde otro lugar" (you have logged in from another place) or "Tu cuenta ha sido suspendida" (your account has been suspended) go with 1 (kick) |
 
+**Protocol 8 (TEC-57, the format of the server messages; [localization.md](localization.md) section 7).** NOTICE carries a
+message block instead of text, REJECT may carry a block after its frozen prefix and the system chat is a NOTICE with the
+CHAT code. The platform embeds the number, so the same change moves it: `progression_rules.json` is regenerated with
+`tools/progression/export_rules.gd` (`protocol_version` 8), the Go tests read the protocol from `gamedata`
+(`platformtest.Protocol` and the `request` helper of `cmd/eldmark-platform`), and `ELDMARK_MIN_PROTOCOL` is 8 in
+`staging.env.example` and `production.env.example`. **Deployment:** the v8 client, the v8 zones and
+`ELDMARK_MIN_PROTOCOL=8` go out in the same maintenance window. From then on a v7 client gets 426 `client_outdated` at login
+and, against a zone, a `REJECT VERSION` that it can still read (it carries no block). No v7 client has been published.
+
 With `--platform`, `--max-realm-diff` (REJECT `IMBALANCE`) does not apply: the realm is no longer chosen when
 connecting (population balance belongs to GUE-36). The cooldown after a kick uses the key `character:<id>` instead of
 the HELLO's name. With a ticket (`uses_tickets()`), `ServerAuth` does not compare the HELLO's name with the connected
