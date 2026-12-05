@@ -184,7 +184,7 @@ const SAVE_REJECTED_TEXT: String = "No se ha podido guardar tu personaje; vuelve
 const LEASE_LOST_TEXT: String = "Tu personaje ha entrado en otro servidor"
 ## Tick sections that appear in the metrics line (the same ones the loop measures).
 const LOGGED_SECTIONS: Array[StringName] = [&"net", &"platform", &"npc_brains", &"sim", &"combat", &"combat_resolve",
-		&"combat_projectiles", &"combat_events", &"war", &"npc", &"social", &"history", &"snapshot", &"flush"]
+		&"combat_projectiles", &"combat_events", &"war", &"npc", &"npc_cost", &"social", &"history", &"snapshot", &"flush"]
 ## [ServerMetrics] sections for NPCs: the brains (step 0) and the spawner system.
 const SECTION_NPC_BRAINS: StringName = &"npc_brains"
 ## Metrics section with the dispatch of platform events and the finals of the claims (inside
@@ -294,6 +294,9 @@ var _npc_system: NpcSpawnerSystem = null
 # The ids of [member _npcs] in ascending order, rebuilt when an NPC is added or removed (the brains run in that order).
 var _npc_ids_sorted: Array[int] = []
 var _npc_ids_dirty: bool = true
+# The awake subset of [member _npc_ids_sorted] and the [member NetEntity.dormancy_changes] it was built at.
+var _npc_awake_ids: Array[int] = []
+var _npc_awake_version: int = -1
 var _scores: ScoreKeeper = ScoreKeeper.new()
 # The fortress records and their history on the platform (docs/platform.md §8); null without it.
 var _fortress_persistence: FortressPersistence = null
@@ -1223,14 +1226,7 @@ func _run_npc_brains(s: int) -> void:
 	if _npc_system != null:
 		_npc_system.begin_tick(s)
 	var activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
-	if _npc_ids_dirty:
-		_npc_ids_sorted.assign(_npcs.keys())
-		_npc_ids_sorted.sort()
-		_npc_ids_dirty = false
-	for net_id: int in _npc_ids_sorted:
-		# Asleep (MUN-51): no brain, no input, no simulation.
-		if activity != null and activity.is_asleep(net_id):
-			continue
+	for net_id: int in _awake_npc_ids():
 		var entity: NetEntity = _registry.get_entity(net_id)
 		var queue: InputQueue = _queues.get(net_id)
 		var brain: BotBrain = _npcs.get(net_id)
@@ -1245,14 +1241,30 @@ func _run_npc_brains(s: int) -> void:
 		queue.push(generated.quantized(), 0, s)
 
 
+# The NPC ids that are awake (not [member NetEntity.dormant]) in ascending order, so that a sleeping NPC costs the brain loop and
+# the telegraph loop nothing (MUN-51). Rebuilt when an NPC is added or removed or somebody falls asleep or wakes.
+func _awake_npc_ids() -> Array[int]:
+	if _npc_ids_dirty:
+		_npc_ids_sorted.assign(_npcs.keys())
+		_npc_ids_sorted.sort()
+		_npc_ids_dirty = false
+		_npc_awake_version = -1
+	if _npc_awake_version != NetEntity.dormancy_changes:
+		_npc_awake_version = NetEntity.dormancy_changes
+		var awake: Array[int] = []
+		for net_id: int in _npc_ids_sorted:
+			var entity: NetEntity = _registry.get_entity(net_id)
+			if entity != null and not entity.dormant:
+				awake.append(net_id)
+		_npc_awake_ids = awake
+	return _npc_awake_ids
+
+
 # TELEGRAPH notice (docs/fortress.md, section 5) of each heavy attack an NPC launches at tick [param s]: the danger
 # zone (a sector in front of it, with the reach of the hit) and the ticks remaining until impact, so the
 # client draws and fills it. Light attacks are not telegraphed: their windup is already visible in the movement.
 func _emit_npc_telegraphs(s: int) -> void:
-	var activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
-	for net_id: int in _npcs:
-		if activity != null and activity.is_asleep(net_id):
-			continue
+	for net_id: int in _awake_npc_ids():
 		var entity: NetEntity = _registry.get_entity(net_id)
 		var character: PlayerCharacter = entity.get_character() if entity != null else null
 		if character == null:
@@ -1277,11 +1289,13 @@ func _simulate_players(s: int, delta: float) -> void:
 	var logging_states: bool = _state_log != null
 	var npc_activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
 	for entity: NetEntity in _registry.get_sorted():
+		if entity.dormant:
+			continue
 		var character: PlayerCharacter = entity.get_character()
 		var queue: InputQueue = _queues.get(entity.net_id)
 		if character == null or queue == null:
 			continue
-		if entity.dormant or (npc_activity != null and npc_activity.is_resting(entity.net_id)):
+		if npc_activity != null and npc_activity.is_resting(entity.net_id):
 			continue
 		var before: Vector3 = character.global_position
 		var brain: BotBrain = _fakes.get(entity.net_id)

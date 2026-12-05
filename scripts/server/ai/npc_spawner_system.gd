@@ -100,6 +100,8 @@ var _server: ZoneServer = null
 var _world_node: Node3D = null
 var _world: NpcWorld = null
 var _activity: NpcActivity = null
+# Members that died and have not been removed yet (corpses): while there are none the corpse sweep does nothing.
+var _corpses: int = 0
 var _navigation: NpcNavigation = null
 var _fortresses: FortressController = null
 var _slots: Array[Slot] = []
@@ -160,6 +162,7 @@ func dispose() -> void:
 		if member.brain != null:
 			member.brain.unbind()
 	_members_by_id.clear()
+	_corpses = 0
 	_slots.clear()
 	_extras.clear()
 	if _world != null:
@@ -513,6 +516,8 @@ func _retire_slot(slot: Slot, _tick: int) -> void:
 
 
 func _remove_member(member: Member) -> void:
+	if member.death_tick >= 0:
+		_corpses -= 1
 	member.brain.unbind()
 	if _activity != null:
 		_activity.forget(member.net_id)
@@ -542,6 +547,8 @@ func _update_guards(fortress_id: StringName) -> void:
 
 
 func _remove_corpses(tick: int) -> void:
+	if _corpses == 0:
+		return
 	for slot: Slot in _slots:
 		_remove_corpses_of(slot.members, tick)
 	_remove_corpses_of(_extras, tick)
@@ -567,6 +574,7 @@ func _on_combat_event(event: NetMessages.EntityEvent, _involved: PackedInt32Arra
 	if member == null or member.death_tick >= 0:
 		return
 	member.death_tick = event.tick
+	_corpses += 1
 	member.brain.unbind()
 	_death_total += 1
 	var slot: Slot = member.slot
