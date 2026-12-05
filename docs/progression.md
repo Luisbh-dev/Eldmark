@@ -2261,9 +2261,9 @@ stays at 7 and its line already named all of this):
   a request (`request_id` ≠ 0) carries no reason, and a server one (`request_id` 0) carries OK and an
   `EconomyReason`; WALLET_UPDATE requires an existing currency, balance from 0 to the cap, |delta| up to the cap and reason 0 or
   known; PROGRESS_UPDATE, level from 1 to 60, source from 0 to 4 and `xp_in_level < xp_to_next` (0 at the cap).
-  **The SPAWN rejects a level above 40** (§7.3 said `decode` only checks the size: of the appearance,
+  **The SPAWN rejects a level above 60** (§7.3 said `decode` only checks the size: of the appearance,
   yes). Each `encode` gives an empty array if `decode` would not accept it (a failure of whoever builds the message).
-- **`MAX_LEVEL` is a protocol constant** (40, the DB `CHECK`): `decode` does not load the curve. The test
+- **`MAX_LEVEL` is a protocol constant** (60, the DB `CHECK`): `decode` does not load the curve. The test
   requires it to be `LevelCurve.shared().level_cap`.
 - **Without progress, level 0 and appearance 0.** Until P5b nobody sets `NetEntity.level` or `appearance`: every player
   SPAWN comes out with level 0 and 8 B at 0, which the client will take as "no appearance" (the default of the race of

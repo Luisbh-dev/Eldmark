@@ -320,11 +320,23 @@ msgid "Ability slot {slot}"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Ash Waste"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Both weapon slots"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
 msgid "Eldrun"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Grimfell"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Hrimvald Glacier"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
@@ -336,13 +348,29 @@ msgid "Level cap reached: veteranship"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Lirien Forest"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Morvel Marsh"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
 msgid "New place: {places}"
 msgid_plural "New places: {places}"
 msgstr[0] ""
 msgstr[1] ""
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Ossar Forges"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Ossuaries of Eld"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Penitent Plains"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
@@ -350,7 +378,19 @@ msgid "Potions"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Qesh Salt Flats"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Reassigning attributes is no longer free"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Ruhn Canyons"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Skarven"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
@@ -394,7 +434,15 @@ msgid "Vado Gris"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Vaucelle Heights"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Weapon mastery"
+msgstr ""
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Wolf March"
 msgstr ""
 
 #: scripts/client/progress/unlock_text.gd

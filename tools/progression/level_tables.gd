@@ -133,9 +133,7 @@ static func build_level_rewards(csv_text: String, errors: PackedStringArray) -> 
 	lines.append("levels = PackedInt32Array(%s)" % ", ".join(levels))
 	lines.append("kinds = PackedStringArray(%s)" % ", ".join(kinds))
 	lines.append("args = PackedStringArray(%s)" % ", ".join(args))
-	return "
-".join(lines) + "
-"
+	return "\n".join(lines) + "\n"
 
 
 ## Rows of a CSV with a header equal to [param header] (no quotes: the tables are numbers and ids). Blank lines and

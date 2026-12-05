@@ -1,3 +1,4 @@
+-- irreversible
 -- Level cap 60 (advancement.md §1, PRG-46): the level column accepts 1-60 and every character gets the level its XP
 -- gives on the new curve (levels move in both directions: they are test data from the cap-40 curve).
 

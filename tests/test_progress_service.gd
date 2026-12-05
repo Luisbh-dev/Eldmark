@@ -84,6 +84,20 @@ func after_each() -> void:
 	await wait_process_frames()
 
 
+# PRG-01: the maximum health comes from the stat sheet. Level 1 has 615 outside a normalized zone and 1000 in one.
+func test_max_health_comes_from_the_stat_block() -> void:
+	if not await _start(false):
+		return
+	var normalized: ServerPeer = await _enter(201, VARDHEIM)
+	assert_eq(_combatant(normalized.entity.net_id).max_health, 1000, "level 1 in a normalized zone: the reference 1000")
+	assert_eq(_combatant(normalized.entity.net_id).health, 1000, "and it is full")
+	_server.get_config().zone_id = "hondal"
+	var outside: ServerPeer = await _enter(202, VARDHEIM)
+	var combatant: Combatant = _combatant(outside.entity.net_id)
+	assert_eq([combatant.max_health, combatant.health], [615, 615], "level 1 outside a normalized zone")
+	assert_eq(StatBlock.for_player(60, false).max_health(), 901 + 15, "level 60 with the base attributes")
+
+
 # --- Setup ------------------------------------------------------------------------------------
 
 ## The flat zone (with the Vardheim camp if [param camp]) and the network-less server; with [param with_platform], the

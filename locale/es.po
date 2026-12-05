@@ -323,12 +323,24 @@ msgid "Ability slot {slot}"
 msgstr "Hueco de habilidad {slot}"
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Ash Waste"
+msgstr "Yermo de Ceniza"
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Both weapon slots"
 msgstr "Los dos huecos de arma"
 
 #: scripts/client/progress/unlock_text.gd
 msgid "Eldrun"
 msgstr "Eldrun"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Grimfell"
+msgstr "Grimfell"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Hrimvald Glacier"
+msgstr "Glaciar de Hrimvald"
 
 #: scripts/client/progress/unlock_text.gd
 msgid "Item upgrades +6 to +10"
@@ -339,22 +351,50 @@ msgid "Level cap reached: veteranship"
 msgstr "Nivel máximo: veteranía"
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Lirien Forest"
+msgstr "Bosque de Lirien"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Morvel Marsh"
+msgstr "Ciénaga de Morvel"
+
+#: scripts/client/progress/unlock_text.gd
 msgid "New place: {places}"
 msgid_plural "New places: {places}"
 msgstr[0] "Lugar nuevo: {places}"
 msgstr[1] "Lugares nuevos: {places}"
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Ossar Forges"
+msgstr "Forjas de Ossar"
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Ossuaries of Eld"
 msgstr "Osarios de Eld"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Penitent Plains"
+msgstr "Llanos del Penitente"
 
 #: scripts/client/progress/unlock_text.gd
 msgid "Potions"
 msgstr "Pociones"
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Qesh Salt Flats"
+msgstr "Salinas de Qesh"
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Reassigning attributes is no longer free"
 msgstr "Reasignar atributos deja de ser gratis"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Ruhn Canyons"
+msgstr "Cañones de Ruhn"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Skarven"
+msgstr "Skarven"
 
 #: scripts/client/progress/unlock_text.gd
 msgid "Specialization rank IV: improved ultimate"
@@ -397,8 +437,16 @@ msgid "Vado Gris"
 msgstr "Vado Gris"
 
 #: scripts/client/progress/unlock_text.gd
+msgid "Vaucelle Heights"
+msgstr "Alturas de Vaucelle"
+
+#: scripts/client/progress/unlock_text.gd
 msgid "Weapon mastery"
 msgstr "Maestría de armas"
+
+#: scripts/client/progress/unlock_text.gd
+msgid "Wolf March"
+msgstr "Marca del Lobo"
 
 #: scripts/client/progress/unlock_text.gd
 msgid "Zone 2"

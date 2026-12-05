@@ -96,8 +96,9 @@ func TestEmbeddedMigrations(t *testing.T) {
 		if ms[i].ID() != id {
 			t.Errorf("migration %d: %s, expected %s", i, ms[i].ID(), id)
 		}
-		if ms[i].Irreversible {
-			t.Errorf("%s is not irreversible", id)
+		// 0011 recomputes levels and trims XP: a data migration, so irreversible (platform.md §2.4).
+		if ms[i].Irreversible != (id == "0011_level_cap_60") {
+			t.Errorf("%s: Irreversible is %v", id, ms[i].Irreversible)
 		}
 	}
 	// Numbers 0007-0009 are left unused (platform.md §2.4).
@@ -137,12 +138,14 @@ func TestUpDownUpKeepsTheSchema(t *testing.T) {
 			reversible++
 		}
 	}
-	undone, err := r.Down(ctx, reversible)
-	if err != nil {
-		t.Fatalf("down %d: %v", reversible, err)
-	}
-	if len(undone) != reversible || undone[0].Version != ms[len(ms)-1].Version {
-		t.Fatalf("down undoes from the highest to the lowest: %v", undone)
+	if reversible > 0 {
+		undone, err := r.Down(ctx, reversible)
+		if err != nil {
+			t.Fatalf("down %d: %v", reversible, err)
+		}
+		if len(undone) != reversible || undone[0].Version != ms[len(ms)-1].Version {
+			t.Fatalf("down undoes from the highest to the lowest: %v", undone)
+		}
 	}
 	if lastIrreversible == 0 {
 		if tables := testdb.Tables(t, pool); len(tables) != 0 {
@@ -165,6 +168,29 @@ func TestUpDownUpKeepsTheSchema(t *testing.T) {
 	}
 	if err := r.Check(ctx); err != nil {
 		t.Fatalf("check with everything applied: %v", err)
+	}
+}
+
+// 0011 is irreversible, so the up -> down -> up round trip runs on the reversible prefix (up to 0010).
+func TestUpDownUpKeepsTheSchemaUpTo0010(t *testing.T) {
+	pool := testdb.NewEmpty(t)
+	ctx := context.Background()
+	r := runner(t, pool, upTo(t, 10))
+	if _, err := r.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	first := testdb.DumpSchema(t, pool)
+	if _, err := r.Down(ctx, len(r.Migrations())); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	if tables := testdb.Tables(t, pool); len(tables) != 0 {
+		t.Fatalf("down to 0 leaves no tables: %v", tables)
+	}
+	if _, err := r.Up(ctx); err != nil {
+		t.Fatalf("second up: %v", err)
+	}
+	if second := testdb.DumpSchema(t, pool); second != first {
+		t.Fatalf("the schema changes after up -> down -> up")
 	}
 }
 
@@ -466,7 +492,7 @@ func TestLoadValidatesTheFiles(t *testing.T) {
 }
 
 // 0011 moves the cap from 40 to 60 and gives every character the level its XP has on the new curve (PRG-46): an old
-// level 10 (19510 XP) is now 7, an old 40 (783780 XP) is 47; going down brings the XP above the old cap to it.
+// level 10 (19510 XP) is now 7, an old 40 (783780 XP) is 47. It cannot go down (irreversible).
 func TestLevelCap60MigrationRecomputesLevels(t *testing.T) {
 	ctx := context.Background()
 	for _, c := range []struct {

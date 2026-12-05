@@ -118,8 +118,8 @@ func test_xp_bar_starts_at_its_state_and_slides_to_a_gain() -> void:
 	assert_false(bar.are_numbers_shown(), "the figures go away on their own")
 
 
-## A level 25 character (cap 60, advancement.md §1) gets the bar of the new curve from the real PROGRESS_UPDATE that an
-## xp_add produces: 16880 XP to the next level, and the bar slides to the fraction of the new XP.
+## A level 25 character (cap 60, advancement.md §1) gets the bar of the new curve from the PROGRESS_UPDATE that an
+## xp_add produces (the GM source; the real round trip over the wire is the loopback test of the debug commands): 16880 XP to the next level, and the bar slides to the fraction of the new XP.
 func test_xp_bar_of_a_level_25_character_after_an_xp_add() -> void:
 	var curve: LevelCurve = LevelCurve.shared()
 	var bar: XpBar = _track(XpBar.new()) as XpBar
@@ -130,7 +130,7 @@ func test_xp_bar_of_a_level_25_character_after_an_xp_add() -> void:
 	assert_near(bar.get_fill(), 1000.0 / 16880.0, 0.0001, "the first state is drawn as it is")
 	var result: ProgressionRules.XpResult = ProgressionRules.add_xp(curve, 25, curve.total_to(25) + 1000, 4220)
 	var after: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, result.level,
-			result.xp_total, result.applied, ProgressMessages.XpSource.STATE, 0)
+			result.xp_total, result.applied, ProgressMessages.XpSource.GM, 0)
 	assert_eq([after.level, after.xp_in_level, after.xp_to_next], [25, 5220, 16880], "the update of the xp_add")
 	bar.set_state(after.level, after.xp_in_level, after.xp_to_next)
 	assert_eq(bar.get_numbers_text(), "5,220 / 16,880 XP", "the figures of the new curve")
@@ -286,6 +286,21 @@ func test_the_level_title_pops_holds_and_fades() -> void:
 	assert_false(banner.visible)
 
 
+func test_a_jump_of_several_levels_lists_every_row_it_crossed() -> void:
+	var client := FakeClient.new()
+	_track(client)
+	var hud: ProgressHud = _track(ProgressHud.new()) as ProgressHud
+	hud.bind(client, null, null)
+	# The state arrives after the bind (nothing was known at that moment): level 5.
+	client.progress_updated.emit(_progress(0, ProgressMessages.XpSource.STATE, 5))
+	client.combat_event.emit(NetMessages.EntityEvent.level_up(OWN_ID, 1, 7), true)
+	assert_true(hud.get_level_banner().get_unlock_lines().has("Ability slot 3"), "5 to 7 lists the slot of level 6")
+	# A GM takes the level down to 2 and then up to 7: the levels crossed are listed again.
+	client.progress_updated.emit(_progress(0, ProgressMessages.XpSource.STATE, 2))
+	client.combat_event.emit(NetMessages.EntityEvent.level_up(OWN_ID, 2, 7), true)
+	assert_true(hud.get_level_banner().get_unlock_lines().has("Ability slot 3"), "after a level taken down")
+
+
 func test_the_level_title_lists_what_the_level_opens() -> void:
 	var banner: LevelUpBanner = _track(LevelUpBanner.new()) as LevelUpBanner
 	var rewards: LevelRewards = LevelRewards.shared()
@@ -300,6 +315,15 @@ func test_the_level_title_lists_what_the_level_opens() -> void:
 	banner.show_level(10, rewards.unlocks_at(10))
 	assert_eq(banner.get_unlock_lines(), PackedStringArray(["Especialización: elige la tuya (rango I)",
 			"Habilidad definitiva (F)", "Lugares nuevos: Zona 2, Vado Gris"]), "level 10 in Spanish")
+	banner.show_level(10, rewards.unlocks_at(10), NetProtocol.Realm.VARDHEIM)
+	assert_eq(banner.get_unlock_lines()[2], "Lugares nuevos: Skarven, Vado Gris", "the zone has its name in the realm")
+	banner.show_level(20, rewards.unlocks_at(20), NetProtocol.Realm.SOLMARCH)
+	assert_true(banner.get_unlock_lines().has("Lugares nuevos: Eldrun, Ciénaga de Morvel"),
+			"Solmarch: Morvel Marsh")
+	with_locale("en")
+	banner.show_level(10, rewards.unlocks_at(10), NetProtocol.Realm.ASKARRA)
+	assert_eq(banner.get_unlock_lines()[2], "New places: Ruhn Canyons, Vado Gris", "Askarra in English")
+	assert_eq(UnlockText.place_name("frontier", NetProtocol.Realm.VARDHEIM), "Wolf March")
 	banner.show_level(4, rewards.unlocks_at(4))
 	assert_true(banner.get_unlock_lines().is_empty(), "a level that opens nothing shows only the title")
 	banner.show_level(20, rewards.unlocks_at(20))

@@ -7,14 +7,15 @@ extends RefCounted
 const ROMAN: PackedStringArray = ["", "I", "II", "III", "IV", "V"]  # l10n-ignore: Roman numerals are the same in every language
 
 
-## The lines for [param entries] (as [method LevelRewards.unlocks_at] returns them), at most [param max_lines].
-static func lines_for(entries: Array[Dictionary], max_lines: int = 4) -> PackedStringArray:
+## The lines for [param entries] (as [method LevelRewards.unlocks_at] returns them), at most [param max_lines]. With a
+## [param realm] ([enum NetProtocol.Realm]) the zones of the calendar carry the name they have in that realm.
+static func lines_for(entries: Array[Dictionary], max_lines: int = 4, realm: int = 0) -> PackedStringArray:
 	var lines: PackedStringArray = PackedStringArray()
 	var places: PackedStringArray = PackedStringArray()
 	for entry: Dictionary in entries:
 		var kind: StringName = entry["kind"]
 		if kind == LevelRewards.PLACE:
-			places.append(place_name(String(entry["arg"])))
+			places.append(place_name(String(entry["arg"]), realm))
 		else:
 			lines.append(line_for(kind, String(entry["arg"])))
 	if not places.is_empty():
@@ -63,8 +64,12 @@ static func line_for(kind: StringName, arg: String) -> String:
 	return ""
 
 
-## Name of a place of the calendar.
-static func place_name(place: String) -> String:
+## Name of a place of the calendar. The zone slots (zone_2, zone_3, zone_4 and the frontier) are named per realm
+## (docs/world.md); with no realm they keep their generic name.
+static func place_name(place: String, realm: int = 0) -> String:
+	var own: String = _realm_zone_name(place, realm)
+	if not own.is_empty():
+		return own
 	match place:
 		"zone_2":
 			return L10n.t("Zone 2")
@@ -81,3 +86,32 @@ static func place_name(place: String) -> String:
 		"frontier":
 			return L10n.t("The Frontier")
 	return place
+
+
+static func _realm_zone_name(place: String, realm: int) -> String:
+	match [place, realm]:
+		["zone_2", NetProtocol.Realm.VARDHEIM]:
+			return L10n.t("Skarven")
+		["zone_2", NetProtocol.Realm.SOLMARCH]:
+			return L10n.t("Lirien Forest")
+		["zone_2", NetProtocol.Realm.ASKARRA]:
+			return L10n.t("Ruhn Canyons")
+		["zone_3", NetProtocol.Realm.VARDHEIM]:
+			return L10n.t("Grimfell")
+		["zone_3", NetProtocol.Realm.SOLMARCH]:
+			return L10n.t("Morvel Marsh")
+		["zone_3", NetProtocol.Realm.ASKARRA]:
+			return L10n.t("Ash Waste")
+		["zone_4", NetProtocol.Realm.VARDHEIM]:
+			return L10n.t("Hrimvald Glacier")
+		["zone_4", NetProtocol.Realm.SOLMARCH]:
+			return L10n.t("Vaucelle Heights")
+		["zone_4", NetProtocol.Realm.ASKARRA]:
+			return L10n.t("Qesh Salt Flats")
+		["frontier", NetProtocol.Realm.VARDHEIM]:
+			return L10n.t("Wolf March")
+		["frontier", NetProtocol.Realm.SOLMARCH]:
+			return L10n.t("Penitent Plains")
+		["frontier", NetProtocol.Realm.ASKARRA]:
+			return L10n.t("Ossar Forges")
+	return ""

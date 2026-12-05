@@ -34,6 +34,7 @@ var _age: float = -1.0
 var _label: Label = null
 var _list: Label = null
 var _entries: Array[Dictionary] = []
+var _realm: int = 0
 
 
 func _init() -> void:
@@ -79,19 +80,19 @@ func _process(delta: float) -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_TRANSLATION_CHANGED and is_node_ready() and _level > 0:
 		_label.text = text_for(_level)
-		_list.text = "
-".join(UnlockText.lines_for(_entries, MAX_UNLOCK_LINES))
+		_list.text = "\n".join(UnlockText.lines_for(_entries, MAX_UNLOCK_LINES, _realm))
 
 
 ## Shows the title for [param level] (restarting it if it is already showing) and, under it, what the level opens
-## ([param unlocks], as [method LevelRewards.unlocks_at] gives them; the HUD passes the calendar's row).
-func show_level(level: int, unlocks: Array[Dictionary] = []) -> void:
+## ([param unlocks], as [method LevelRewards.unlocks_at] gives them; the HUD passes the calendar's row), with the zone names
+## of [param realm] (0: the generic ones).
+func show_level(level: int, unlocks: Array[Dictionary] = [], realm: int = 0) -> void:
 	_level = level
 	_age = 0.0
 	_label.text = text_for(level)
 	_entries = unlocks
-	_list.text = "
-".join(UnlockText.lines_for(unlocks, MAX_UNLOCK_LINES))
+	_realm = realm
+	_list.text = "\n".join(UnlockText.lines_for(unlocks, MAX_UNLOCK_LINES, realm))
 	visible = true
 	_apply()
 
@@ -130,8 +131,7 @@ func get_text() -> String:
 
 ## The unlock lines being shown, one per line.
 func get_unlock_lines() -> PackedStringArray:
-	return _list.text.split("
-") if not _list.text.is_empty() else PackedStringArray()
+	return _list.text.split("\n") if not _list.text.is_empty() else PackedStringArray()
 
 
 ## Opacity now (1 while it holds, 0 when it ends).

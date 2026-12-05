@@ -272,6 +272,7 @@ func on_arrival(entity: NetEntity, peer: ServerPeer, s: int) -> Loadout:
 	# A method Callable (no lambda): it holds no strong reference to the service or to the progress itself.
 	player.live_source = Callable(self, "_live_of").bind(net_id)
 	_players[net_id] = player
+	_apply_max_health(_combatant(net_id), player.record.level)
 	_return_to_world(entity, player)
 	_restore_timers(entity, player, s)
 	player.confirm_current()
@@ -807,6 +808,7 @@ func after_level_change(net_id: int, old_level: int, s: int) -> void:
 	var entity: NetEntity = _entity(net_id)
 	if entity != null:
 		entity.level = player.record.level
+	_apply_max_health(_combatant(net_id), player.record.level)
 	if player.record.level > old_level:
 		_stats[&"level_ups"] += 1
 		if level_up_sink.is_valid():
@@ -1190,6 +1192,17 @@ static func _who(player: PlayerProgress) -> String:
 
 func _entity(net_id: int) -> NetEntity:
 	return _zone.get_registry().get_entity(net_id) if _zone != null and _zone.get_registry() != null else null
+
+
+# Maximum health of the player's body from the stat sheet (docs/advancement.md §4): 1000 in a normalized zone (all of
+# today's), the level's own elsewhere. The current health never exceeds it.
+func _apply_max_health(combatant: Combatant, level: int) -> void:
+	if combatant == null or _zone == null or _zone.get_config() == null:
+		return
+	var maximum: int = StatBlock.for_player(level, NetZones.is_normalized(_zone.get_config().zone_id)).max_health()
+	var was_full: bool = combatant.health >= combatant.max_health
+	combatant.max_health = maximum
+	combatant.health = maximum if was_full else mini(combatant.health, maximum)
 
 
 func _combatant(net_id: int) -> Combatant:

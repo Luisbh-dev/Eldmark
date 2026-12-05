@@ -31,6 +31,12 @@ static func is_rvr(zone_id: String) -> bool:
 	return Zones.get_pvp_mode(StringName(zone_id)) == Zones.PvpMode.RVR
 
 
+## true if [param zone_id] is a normalized zone ([method Zones.is_normalized]): effective level 60 and the reference
+## attributes (docs/advancement.md I22).
+static func is_normalized(zone_id: String) -> bool:
+	return Zones.is_normalized(StringName(zone_id))
+
+
 ## Default capacity of the [param zone_id] server when [code]--max-players[/code] is not passed
 ## ([method Zones.get_max_players]); 0 if the zone has none of its own.
 static func max_players(zone_id: String) -> int:

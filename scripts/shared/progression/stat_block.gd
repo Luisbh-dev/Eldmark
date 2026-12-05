@@ -83,6 +83,18 @@ static func reference_for(weapon_id: StringName) -> StatBlock:
 	return block
 
 
+## The stat sheet of a player of level [param lvl] in a zone that is or is not normalized. Attributes are
+## not spent yet (PRG-17): in a normalized zone the character plays the reference build (CON 33, health
+## 1000, the number the combat balance was measured with); elsewhere it has the base attributes at its
+## own level (health 615 at level 1).
+static func for_player(lvl: int, in_normalized_zone: bool) -> StatBlock:
+	if in_normalized_zone:
+		return reference_for(&"squire")
+	var block := StatBlock.new()
+	block.level = lvl
+	return block
+
+
 ## [code]600 + round(301·(L − 1)/59)[/code], ties up, with [param lvl] clamped to 1-60.
 static func base_health(lvl: int) -> int:
 	var steps: int = clampi(lvl, 1, REFERENCE_LEVEL) - 1

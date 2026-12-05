@@ -100,6 +100,10 @@ func get_burst_count() -> int:
 
 func _on_progress(update: ProgressMessages.ProgressUpdate) -> void:
 	_bar.set_state(update.level, update.xp_in_level, update.xp_to_next)
+	# A state update (no XP gained) that arrives after the bind, or a level taken down by a GM, is the level the next
+	# LEVEL_UP counts from: a jump of several levels then lists every row it crossed.
+	if (_shown_level == 0 and update.gained == 0) or update.level < _shown_level:
+		_shown_level = update.level
 	if update.gained > 0:
 		_feed.on_progress(update)
 		_report.add_gain(update.gained, 0)
@@ -121,7 +125,8 @@ func _on_combat_event(event: NetMessages.EntityEvent, _is_own: bool) -> void:
 	if event.event != NetMessages.EntityEvent.Kind.LEVEL_UP or not is_instance_valid(_client):
 		return
 	if event.net_id == _client.get_net_id():
-		_banner.show_level(event.level, LevelRewards.shared().unlocks_between(_shown_level, event.level))
+		_banner.show_level(event.level, LevelRewards.shared().unlocks_between(_shown_level, event.level),
+				_client.get_config().realm)
 		_shown_level = event.level
 		_burst_on(_client.get_character())
 		_play(SOUND_LEVEL_UP)
