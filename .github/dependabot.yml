@@ -32,8 +32,13 @@ updates:
       interval: weekly
     commit-message:
       prefix: "Platform"
-    # PostgreSQL is a major upgrade of the database itself (16 to 19 needs dump/restore or pg_upgrade
-    # and a plan for the data), not a base-image bump. Minor and patch releases of 16 still come.
+    # golang 1.27 is held back: govulncheck v1.1.4 (the latest) panics while analysing with Go 1.27
+    # (x/tools v0.29.0, "unexpected expr: *ast.KeyValueExpr"), so the govulncheck job in codeql.yml fails.
+    # Patch releases of 1.26 still come. Remove this once a govulncheck that supports 1.27 exists.
     ignore:
+      - dependency-name: "golang"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
+      # PostgreSQL is a major upgrade of the database itself (16 to 19 needs dump/restore or pg_upgrade
+      # and a plan for the data), not a base-image bump. Minor and patch releases of 16 still come.
       - dependency-name: "postgres"
         update-types: ["version-update:semver-major"]
