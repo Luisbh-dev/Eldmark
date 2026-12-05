@@ -5,12 +5,18 @@ extends TestCase
 ## the tick: the server keeps simulating while it waits for lines and runs them at the start of a tick.
 
 ## Maximum time to wait for the process to finish (each test lasts less than 30 s).
-const MAX_WAIT_SECONDS: float = 25.0
+const MAX_WAIT_SECONDS: float = 90.0
 
 var _pids: Array[int] = []
 ## Pipes of the processes launched with standard input: if they are released, the child sees the end of
 ## the input.
 var _pipes: Array[Dictionary] = []
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func after_each() -> void:

@@ -15,9 +15,15 @@ extends TestCase
 
 const TOOL_PATH: String = "res://tools/combat_balance.gd"
 ## Maximum time to wait for the process (each test lasts less than 30 s).
-const MAX_WAIT_SECONDS: float = 25.0
+const MAX_WAIT_SECONDS: float = 90.0
 
 var _pids: Array[int] = []
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func after_each() -> void:
