@@ -145,9 +145,10 @@ func is_fake_calm(net_id: int) -> bool:
 ## history. With [param immortal] it is a dummy: health does not drop below 1 and it heals fully after 5 s
 ## without damage. Returns its [code]net_id[/code], or -1 if the server is not running or no ids are left. With
 ## [param definition] (an [NpcDefinition]) the NPC takes from it its health, its weapon, whether it ignores safe
-## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN).
+## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN). A scaling definition takes its
+## health from [NpcStats] at [param level] (0 = the bottom of its level range); the others keep their literal health.
 func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector3, yaw: float,
-		immortal: bool = false, definition: NpcDefinition = null) -> int:
+		immortal: bool = false, definition: NpcDefinition = null, level: int = 0) -> int:
 	if _z._run_state != ZoneServer._RunState.RUNNING or brain == null:
 		return -1
 	var entity: NetEntity = _create_body(NetProtocol.EntityKind.NPC, display_name, realm, 0, _z._tick,
@@ -159,8 +160,9 @@ func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector
 	if definition != null:
 		# Its definition rules: health, weapon, safe zone and the number the client sees (model and boss bar).
 		entity.npc_def_id = NpcCatalog.number_of(definition.id)
-		combatant.max_health = definition.max_health
-		combatant.health = definition.max_health
+		var scaled_health: int = NpcStats.max_health(definition, NpcStats.level_for(definition, level))
+		combatant.max_health = scaled_health
+		combatant.health = scaled_health
 		combatant.ignores_safe_area = definition.ignores_safe_area
 		_z._combat.set_weapon(combatant, CombatCatalog.weapon_id(definition.weapon_id))
 		entity.set_health_view(combatant.health, combatant.max_health, 0, 0)

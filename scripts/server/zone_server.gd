@@ -991,10 +991,10 @@ func teleport(net_id: int, position: Vector3) -> void:
 ## history. With [param immortal] it is a dummy: health does not drop below 1 and it heals fully after 5 s
 ## without damage. Returns its [code]net_id[/code], or -1 if the server is not running or no ids are left. With
 ## [param definition] (an [NpcDefinition]) the NPC takes from it its health, its weapon, whether it ignores safe
-## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN).
+## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN). [param level] is the camp level (0 = the bottom of its range).
 func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector3, yaw: float,
-		immortal: bool = false, definition: NpcDefinition = null) -> int:
-	return _zone_bodies.add_npc(brain, display_name, realm, position, yaw, immortal, definition)
+		immortal: bool = false, definition: NpcDefinition = null, level: int = 0) -> int:
+	return _zone_bodies.add_npc(brain, display_name, realm, position, yaw, immortal, definition, level)
 
 
 ## Removes NPC [param net_id] (DESPAWN to whoever saw it). Returns false if it is not an NPC.

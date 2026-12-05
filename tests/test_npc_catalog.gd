@@ -20,11 +20,14 @@ func after_each() -> void:
 
 func test_the_data_directory_loads_without_errors() -> void:
 	assert_eq(NpcCatalog.get_errors(), PackedStringArray(), "the data in data/npcs/ is valid")
-	assert_eq(NpcCatalog.count(), 5, "Hollow, Ford Captain, guardian, realm captain and realm guard")
+	assert_eq(NpcCatalog.count(), 29, "the five of Vado Gris and the 24 variants of Hondal (T1)")
 
 
 func test_ids_are_one_to_n_in_alphabetical_order_of_the_file_names() -> void:
-	var files: PackedStringArray = DirAccess.get_files_at(NpcCatalog.DATA_DIR)
+	var paths: Dictionary[StringName, String] = NpcCatalog.collect_paths(NpcCatalog.DATA_DIR)
+	var files := PackedStringArray()
+	for path_id: StringName in paths:
+		files.append("%s.tres" % path_id)
 	var expected: PackedStringArray = NpcCatalog.ids_in_order(files)
 	var ids: Array[StringName] = NpcCatalog.ids()
 	assert_eq(ids.size(), expected.size(), "one definition per file")
