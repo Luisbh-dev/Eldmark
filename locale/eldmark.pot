@@ -368,6 +368,16 @@ msgctxt "place"
 msgid "Skarven"
 msgstr ""
 
+#: data/zones/test_valley/layout.tres
+msgctxt "place"
+msgid "Hamlet Green"
+msgstr ""
+
+#: data/zones/test_valley/layout.tres
+msgctxt "place"
+msgid "The Grey Ford"
+msgstr ""
+
 #: data/zones/test_world.tres
 #: scripts/client/ui/loading_screen.gd
 msgctxt "place"
@@ -383,6 +393,21 @@ msgstr ""
 #: scripts/client/ui/loading_screen.gd
 msgctxt "place"
 msgid "Vado Gris"
+msgstr ""
+
+#: data/zones/vado_gris/layout.tres
+msgctxt "place"
+msgid "Old Eld Village"
+msgstr ""
+
+#: data/zones/vado_gris/layout.tres
+msgctxt "place"
+msgid "Solmarch Camp"
+msgstr ""
+
+#: data/zones/vado_gris/layout.tres
+msgctxt "place"
+msgid "Vardheim Camp"
 msgstr ""
 
 #: data/zones/valcorin.tres

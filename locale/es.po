@@ -371,6 +371,16 @@ msgctxt "place"
 msgid "Skarven"
 msgstr "Skarven"
 
+#: data/zones/test_valley/layout.tres
+msgctxt "place"
+msgid "Hamlet Green"
+msgstr "Prado de la Aldea"
+
+#: data/zones/test_valley/layout.tres
+msgctxt "place"
+msgid "The Grey Ford"
+msgstr "El Vado Gris"
+
 #: data/zones/test_world.tres
 #: scripts/client/ui/loading_screen.gd
 msgctxt "place"
@@ -387,6 +397,21 @@ msgstr "Oasis de Thal"
 msgctxt "place"
 msgid "Vado Gris"
 msgstr "Vado Gris"
+
+#: data/zones/vado_gris/layout.tres
+msgctxt "place"
+msgid "Old Eld Village"
+msgstr "Aldea de la Vieja Eld"
+
+#: data/zones/vado_gris/layout.tres
+msgctxt "place"
+msgid "Solmarch Camp"
+msgstr "Campamento de Solmarch"
+
+#: data/zones/vado_gris/layout.tres
+msgctxt "place"
+msgid "Vardheim Camp"
+msgstr "Campamento de Vardheim"
 
 #: data/zones/valcorin.tres
 msgctxt "place"

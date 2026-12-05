@@ -23,4 +23,5 @@ scripts/client/ui/title_screen.gd
 
 # MUN-13: the world data (place names and pass prompts).
 data/zones/*.tres
+data/zones/*/layout.tres
 data/dungeons/*.tres
