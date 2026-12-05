@@ -669,6 +669,8 @@ time, without the half-tick bias that applying them on the physics tick would ha
 | `0x21` | ENTITY_DESPAWN | S→C | 3 | 8 B (reasons 4 and 5 for projectiles, v6) |
 | `0x22` | OBJECT_STATE (v3) | S→C | 3 | 8 B + fields (1 to 32; 3, 4 or 6 B each: ≤ 200 B) |
 | `0x23` | ENTITY_EVENT | S→C | 3 | 9 B + data (HIT 17 B, DEATH 13 B, RESPAWN 10 B, KILL 14 + 2·n B, WAR 11 B, TELEGRAPH 26 B; v6: STATUS 18 B, HEAL 15 B, LOADOUT 15 B, DOWNED 13 B, INTERACT 16 B; v7: LEVEL_UP 10 B) |
+| `0x24` | INTERACT_REQUEST (MUN-16) | C→S | 3 | 6 B |
+| `0x25` | INTERACT_RESULT (MUN-16) | S→C | 3 | 8 B, only to the requester |
 | `0x30` | NOTICE | S→C | 3 | 3 B + text |
 | `0x31` | HANDOFF (reserved, phase 6) | S→C | 3 | — |
 | `0x32` | SCOREBOARD (v3) | S→C | 3 | 4 B + 18 B per row (up to 66 rows per message: ≤ 1192 B) |
@@ -844,6 +846,21 @@ have no network and request it on death (`Combatant.requests_respawn_on_death`).
 ([fortress.md 5](fortress.md#5-notices-respawn-leaving-and-atascado)). Valid without `--debug-commands`. Before
 entering the world, or with any extra byte, it counts a warning; the 10 s channeling, the
 reuse and the teleport belong to F3.
+
+**INTERACT_REQUEST** (`0x24`, channel 3, MUN-16): `u8 type`, `u32 key`, `u8 verb` (6 B). The player names the world object the
+"Press E" prompt showed: `key` is the first four bytes of the SHA-256 of its text id (`Interactable.key_of`, never 0) and `verb` is
+0 for its primary action and 1 for the secondary one (a door's close). The client and the server build the same list from the same
+zone scene, so the key is enough. The server validates, in this order: the player is alive and not knocked down, the rate (5 per
+second, burst 5: what exceeds it is dropped and counts a warning), distance ≤ radius + 0.75 m, line of sight, combat if the object
+forbids it, the level, and that a personal object was not used already. `decode` returns `null` for another size, another type or a
+`verb` above 1; an unknown `key` is a warning. Interaction with the knocked down stays on the `INTERACT` input bit.
+
+**INTERACT_RESULT** (`0x25`, channel 3, MUN-16): `u8 type`, `u32 key`, `u8 code`, `u16 channel_ticks` (8 B), only to the requester.
+`code` is an `InteractionRules.Result`: 0 OK, 1 OUT_OF_RANGE, 2 BUSY, 3 IN_COMBAT, 4 REQUIREMENT, 5 DEPLETED, 6 ALREADY_OPENED, 7 NO_SIGHT,
+8 STARTED (a channel began; `channel_ticks` is its length), 9 CANCELED (damage, an attack or moving more than 0.5 m cut it), 10 NO_ROOM
+(the content did not fit the bag), 11 NOT_ALLOWED (dead or knocked down). A channel ends with an OK (the effect took place) or a CANCELED.
+What an inscription says is not in the message: the client has it in its own text tables, by object id. `decode` returns `null` for
+another size, another type or a code above 11.
 
 **LOADOUT_SELECT** (`0x07`, channel 3, v6): `u8 type`, `u8 template_id`. The equipment template for the
 next spawn ([abilities.md 4.6](abilities.md#46-equipment-templates-and-consumables)). Valid from
@@ -1060,6 +1077,10 @@ NPC, today a fortress ([fortress.md 2](fortress.md#2-stateful-replication-object
 | 7 | u8 | field_count | 1–32 |
 | 8 | … | fields | each one: `u8 field_id`, `u8 value_type` (1 u8, 2 u16, 3 u32, 4 s32) and the value (1, 2, 4 or 4 B) |
 
+- **Interactables.** A door or lever replicates its state with the same message: `net_id` is the object's 1-based index in the
+  zone's interactable list (scene order), and the only field is `0xC0` (`Interactable.STATE_FIELD_ID`), a `u8` that is 0
+  (closed or off) or 1 (open or on). The client tells it from a fortress by that field. A player who enters receives the state of
+  every object that is not in its starting state right after their own ENTITY_SPAWN. Fortress fields stay below `0xC0`.
 - A message carries only the fields that have changed (at most one per fortress every 6 ticks); the
   full state travels in the structure's ENTITY_SPAWN. The field ids of a fortress are
   those of `FortressFields`.
