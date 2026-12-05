@@ -275,6 +275,9 @@ func test_leaving_in_combat_saves_when_the_body_goes() -> void:
 	var net_id: int = client.own_spawn.net_id
 	_section.set_kills(net_id, 3)
 	_put_in_combat(net_id)
+	# The client starts the disconnect (as in test_fortress_net): otherwise the server notices the drop only by
+	# ENet timeout (3 to 8 s), outside the 5 s this test waits.
+	client.transport.set_client_starts_disconnect(true)
 	client.transport.close()
 	var lingering: bool = await _run_until(func() -> bool: return _server.is_lingering(net_id))
 	if not assert_true(lingering, "the body stays"):
