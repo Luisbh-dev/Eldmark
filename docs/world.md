@@ -818,7 +818,7 @@ fall inside the zone's range ±2 and that the total fits the budget.
 | Passes and arrivals | `scripts/server/world/zone_portal_system.gd` (over the `ZonePortal` of TEC-30) | TEC-30 |
 | Travel | `scripts/server/world/travel_service.gd` | MUN-33 |
 | Discovery | `scripts/server/world/discovery_tracker.gd` | MUN-58 |
-| Generator | `tools/zones/build_zone.gd -- --zone=<id> [--steps=terrain,water,roads,pois,scatter,markers,nav,map,cams]`, plus `terrain_builder`, `paint_builder`, `water_builder`, `road_builder`, `poi_placer`, `scatter_builder`, `marker_builder`, `review_cameras` and `plan_view`. `build_world.gd` generates every zone using the cache | MUN-14, MUN-45 |
+| Generator | `tools/zones/build_zone.gd -- --zone=<id> [--steps=plan,terrain,water,roads,pois,markers,cams,validate]` over `ZoneBuilder`, with `ZoneHeightField` (relief, rivers, roads), `ZoneTerrainBuilder`, `ZonePaintBuilder`, `ZoneWaterBuilder`, `ZoneRoadBuilder`, `ZonePoiPlacer`, `ZoneMarkerBuilder`, `ZoneReviewCameras`, `ZonePlanView` and `ZoneLayoutValidator` (MUN-14, done). A zone composed by hand has a profile instead (`tools/zones/profiles/<id>_profile.gd`: the Vado Gris). `scatter_builder`, the `nav` and `map` steps and `build_world.gd` (every zone, with the cache) are MUN-45 and TEC-67 | MUN-14, MUN-45 |
 | Validator | `tools/zones/validate_zone.gd` and `tests/test_world_data.gd` | MUN-45, MUN-13 |
 | Export to the platform | `tools/world/export_world.gd` → `world_rules.json` (ids, types, capacities, realms and entry zone), like `progression_rules_export.gd` | MUN-61 |
 
@@ -869,6 +869,12 @@ binary, which is not viable in a public repo without LFS (only Hondal and Isenho
 - The Vado Gris stays versioned (10 MB) until the kit ports it; from then on it follows the same rule and the old blobs stay in
   the history. This is item TEC-67.
 
+**Measured at K3 (MUN-14, 2026-12-05, test valley of 1.5 km, `ZoneBuilder` on Windows):** generating it takes about 16 s (relief 3 s,
+paint and Terrain3D 4 s, saving the 36 regions 7 s); the regions weigh **16.7 MB in all, 0.465 MB per region, without grass** (the grass
+is client-side, W10), against the 0.85 MB estimated above and the 2.5 MB of the Vado Gris with its saved instancer data; the gameplay layer
+loads in 0.33 s and is instantiated in 0.5 s (headless, 125 MB of static memory). The figure **with** grass saved is not measured: no zone
+saves it any more. At that weight Hondal and Isenholm come to about 35 MB each in all, before scatter and navigation.
+
 **Interim rule (until the user decides):** the **grass is not saved** (the client generates it, W10) and the Terrain3D regions are
 **versioned only when an increment closes**, never at every intermediate regeneration. The first measurement (K3) of the zone kit
 gives the real MB per region with and without grass; with grass dropped, Hondal and Isenholm come to about 85 MB.
@@ -891,8 +897,10 @@ captures**, archived before and after in `Eldmark-capturas`.
 - **Automatic review cameras** (step P3, `review_cameras.gd`): two per point of interest (approach at 1.7 m and three-quarter aerial),
   one per pass and pole, four corner aerials plus an overhead, and one every 300 m at player height along the main road. The manual ones
   of the `ZoneLayout` are added. All go in `screenshot_points` with the `fov` metadata, which already exists.
-- **Capture bench:** `python tools/quality/run.py mundo --zone=<id> [--steps=plan,cameras,route,metrics]` saves to
-  `build/zones/<id>/<step>/` and regenerates `index.md` and the contact sheet (`contact_sheet.py`).
+- **Capture bench:** `python tools/quality/run.py mundo --zone=<id> [--steps=build,plan,cameras,report]` saves to
+  `build/zones/<id>/` (`plan/`, `cameras/` with `metrics.json`, `validate.json`) and regenerates `index.md` (the plan with the names of
+  its marks, the contact sheet of the cameras and a table of draw calls and primitives against the zone's budget). The `route` step
+  (a bot walking the road, with a video) is not done yet.
 - **Sessions per zone**, approximate and without quests: capital 7-9; 1.5 km PvE 6-7; 2 km PvE 8-9; border 3 (lite) + 6 (full);
   dungeon about 6 + 3 entrances. Templates make the second and third realm about 20 % cheaper. **For the whole world that is about
   160-200 agent sessions**, not counting the quest, NPC and item systems.
@@ -1101,13 +1109,13 @@ parity: Eldrun normalizes, so what counts is that every realm has a route to the
    - **K1** MUN-13: `ZoneDefinition`, `WorldDefinition` and `ZoneCatalog` with `vado_gris` and `test_world`; `Zones`, `NetZones` and
      `RealmCatalog` read from there; `test_world_data`.
    - **K2** MUN-05: the Vado Gris in two layers; the 10 review cameras identical before and after; the server RSS is measured.
-   - **K3** MUN-14: `ZoneLayout`, terrain, water and road generator and the plan view. The Vado Gris is ported with the same gameplay
+   - **K3** MUN-14 (done): `ZoneLayout`, terrain, water and road generator and the plan view. The Vado Gris is ported with the same gameplay
      layer hash and the **test valley** (`test_valley`, 1.5 km) is generated as a gray model. Measured: generation time, MB per
-     region with and without grass, load time.
+     region without grass and load time (section 9.3); with grass is not measured.
    - **K4** TEC-67: generated data out of git, cache, `build_world` and `zone_build_hash` (if P1 is accepted).
    - **K5** MUN-45: scatter by cells with colliders as data, client grass (ART-81) and the validator with its image.
    - **K6** MUN-57: the 13 point-of-interest templates as gray models and a gallery scene; contact sheet.
-   - **K7** MUN-60: automatic cameras, `run.py mundo --zone`, metrics in JSON and the route demo.
+   - **K7** MUN-60 (done, except the route demo): automatic cameras, `run.py mundo --zone`, metrics in JSON and the index.
    - **K8** MUN-51 and TEC-32 in PvE and the load test (TEC-68) in the test valley with 48 bots and 200 NPCs; the measured p99 fixes the
      channel capacity.
    - **Vardheim 1-10** (needs TEC-29, TEC-30, MUN-16 and UI-32): the Isenholm core (the [appendix of Hondal](zones/hondal.md#appendix-isenholm-core-district-first-vertical-slice)),

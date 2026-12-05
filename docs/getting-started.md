@@ -405,6 +405,7 @@ python tools/quality/run.py mundo                            # 66 player-height 
 python tools/quality/run.py combate                          # skirmishes, hit on block and isolated remotes
 python tools/quality/run.py video --seconds 60               # a minute of combat with --write-movie
 python tools/quality/run.py todo --port 24721                # the six areas in a row
+python tools/quality/run.py mundo --zone=test_valley          # one zone from its review cameras (MUN-60): build/zones/<id>/index.md
 python tools/quality/run.py indice --out build/calidad       # only regenerate the index
 python tools/quality/run.py listar                           # areas and steps
 ```
@@ -417,6 +418,7 @@ Each command starts what it needs (the sandbox, or a Vado Gris server on `--port
 | `mapa` (map) | a server with 2 x 6 siege bots and `sc_mapa.gd` | `mapa/minimapa_*`, `brujula_*`, `mapa_m_*` and the baked Vado Gris image |
 | `interfaz` (interface) | the same server with `sc_interfaz.gd` and `sc_extras.gd`; without a server `sc_front.gd` (title, selection and creation with fake data), `sc_gallery.gd` and `chat_preview.tscn`. The `progreso` step (only with `--steps progreso`) starts a server with siege bots of the player's realm and a second headless client, the party mate (`sc_progreso_ayudante.gd`), and runs `sc_progreso.gd`: the XP bar, the gains of a Hollow kill and of a real capture, the own and an ally's level up, the battle report and the mate 240 m away | `interfaz/*.png` and the `recorte_*.png` crops of `crops.py`; `progreso/*.png` |
 | `mundo` (world) | a server with no NPCs or bots (`--no-npcs --no-dummies`), `sc_mundo.gd` as Vardheim and as Solmarch, `tools/render/render_screenshot_points.gd` and the sandbox demo | `mundo/jugador_{vardheim,solmarch}/` (33 views each), `mundo/camaras_revision/` (with `metricas.txt`) and `mundo/demo_sandbox/` |
+| `mundo --zone=<id>` | `tools/zones/build_zone.gd` if the zone has no scene (`--steps build`), its plan view, and `tools/render/render_screenshot_points.gd --zone=<id>` over its review cameras (`ZoneReviewCameras`: two per point of interest, one per pass, corners, overhead and the road every 300 m) | `build/zones/<id>/{plan,cameras}/`, `cameras/metrics.json` (draw calls and primitives per view), `validate.json` and `index.md` with the plan with names, the contact sheet and the budget table. Steps: `build`, `plan`, `cameras`, `report` |
 | `combate` (combat) | `sc_combate.gd` with 2 x 6 bots; then a server with no NPCs and **a single** combat bot, and another with the Vado Gris NPCs and no bots | `combate/pelea_*` and `bloqueo_recibiendo_*`, and the remote strips in `animacion/remoto/` and `animacion/remoto_lado/` |
 | `video` | a server with the fort NPCs and a combat bot, and `sc_video.gd` with `--write-movie` | `video/combate.avi` (and `.mp4` with `--mp4` if ffmpeg is present) and `video/video.json` |
 
