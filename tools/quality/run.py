@@ -60,7 +60,7 @@ TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "progreso"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "mensajes", "progreso"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
@@ -394,6 +394,9 @@ def area_interfaz(ctx):
             if ctx.want("reino"):
                 # Without --realm: the client shows the realm selection screen.
                 driver(ctx, "sc_realm.gd", "realm", realm=None, name="Elector")
+    if ctx.want("mensajes"):
+        with server(ctx, "mensajes"):
+            driver(ctx, "sc_mensajes.gd", "mensajes", name="Mensajero")
     if "progreso" in ctx.steps:
         area_progreso(ctx)
     if "nivel_video" in ctx.steps:

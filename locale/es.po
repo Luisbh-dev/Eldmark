@@ -217,6 +217,11 @@ msgctxt "realm"
 msgid "Vardheim"
 msgstr "Vardheim"
 
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "Message from the server."
+msgstr "Mensaje del servidor."
+
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"

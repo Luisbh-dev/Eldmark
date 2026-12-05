@@ -37,6 +37,7 @@ import (
 	"eldmark/platform/internal/clock"
 	"eldmark/platform/internal/config"
 	"eldmark/platform/internal/db"
+	"eldmark/platform/internal/gamedata"
 	"eldmark/platform/internal/httpx"
 	"eldmark/platform/internal/logx"
 	"eldmark/platform/internal/mail"
@@ -116,8 +117,9 @@ func Config() *config.Config {
 	return cfg
 }
 
-// Protocol is the tests' protocol (the minimum of the services).
-const Protocol = 7
+// Protocol is the tests' protocol (the minimum of the services). It comes from the game data, so a protocol bump only
+// regenerates progression_rules.json (tools/progression/export_rules.gd) and nothing here.
+var Protocol = gamedata.MustLoad().ProtocolVersion
 
 // Platform is the platform inside the test's process.
 type Platform struct {

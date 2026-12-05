@@ -26,3 +26,6 @@ scripts/client/world/interaction_texts.gd
 scripts/client/world/interaction_detector.gd
 scripts/client/ui/interaction_prompt.gd
 scripts/client/ui/inscription_window.gd
+
+# L4a: the client text of the server messages (the catalog templates live here).
+scripts/client/l10n/server_message_text.gd

@@ -99,8 +99,9 @@ signal local_spawned(character: PlayerCharacter)
 ## The connection ended (server shutdown, kick, cut, connection failure or
 ## [method leave]). [param text] is in Spanish.
 signal disconnected(text: String)
-## Server NOTICE: [param code] is a [enum NetProtocol.NoticeCode].
-signal notice_received(code: int, text: String)
+## Server NOTICE: [param code] is a [enum NetProtocol.NoticeCode] and [param block] the message
+## ([method ServerMessageText.render] turns it into text, [method ServerMessages.describe] into a log line).
+signal notice_received(code: int, block: NetMessages.MessageBlock)
 ## An ENTITY_EVENT ready to be shown. If [param is_own], the local player is involved (attacker,
 ## victim, killer or assistant) and it is delivered on arrival; if not, when the render tick reaches
 ## [code]event.tick[/code].
@@ -1497,11 +1498,11 @@ func _on_auth_received(peer_id: int, bytes: PackedByteArray) -> void:
 			return
 		_rejected = true
 		_reject_result = reject.result
-		_reject_text = reject.text
+		_reject_text = ServerMessageText.render(reject.block) if reject.block != null else reject.text
 		_state = State.CLOSED
 		_transport.close()
 		set_physics_process(false)
-		rejected.emit(reject.result, reject.text)
+		rejected.emit(reject.result, _reject_text)
 		return
 	var welcome: NetMessages.Welcome = NetMessages.Welcome.decode(bytes) if kind == 0 else null
 	if welcome == null:
@@ -1606,9 +1607,13 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 			if notice == null:
 				_malformed_packets += 1
 			else:
-				_last_notice_text = notice.text
-				_last_notice_code = notice.code
-				notice_received.emit(notice.code, notice.text)
+				# A CHAT notice is a system chat line, not the reason of a disconnection.
+				if notice.code != NetProtocol.NoticeCode.CHAT:
+					_last_notice_text = ServerMessageText.render(notice.block)
+					_last_notice_code = notice.code
+				else:
+					_chat_received += 1
+				notice_received.emit(notice.code, notice.block)
 		NetProtocol.MSG_OBJECT_STATE:
 			_on_object_state(bytes)
 		NetProtocol.MSG_INTERACT_RESULT:

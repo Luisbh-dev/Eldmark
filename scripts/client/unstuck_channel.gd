@@ -233,8 +233,11 @@ func on_notice_text(text: String) -> void:
 	changed.emit()
 
 
-func _on_notice(_code: int, text: String) -> void:
-	on_notice_text(text)
+func _on_notice(code: int, block: NetMessages.MessageBlock) -> void:
+	# System chat lines (GM replies, warnings, party texts) are not /atascado answers.
+	if code == NetProtocol.NoticeCode.CHAT:
+		return
+	on_notice_text(ServerMessageText.render(block))
 
 
 func _set_reply(reply: int) -> void:

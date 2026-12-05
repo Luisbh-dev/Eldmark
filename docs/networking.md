@@ -458,6 +458,8 @@ the simulation and the catalogs whose ids travel (`CombatCatalog`, `ItemDatabase
   - the `floor_*` values set by `_ready()`;
   - the capsule's radius, height and position;
   - the fingerprint of the predicted part of the combat catalog (`CombatCatalog.prediction_hash()`);
+  - v8: that of the server message catalog (`ServerMessages.wire_hash()`: ids, keys and parameter kinds, not the
+    templates), so a client with another catalog is rejected with `SIM_HASH`;
   - v7: that of the item database (`ItemDatabase.wire_hash()`, [progression.md](progression.md) §2.2),
     because the item net ids travel to the owner. Appearance is not included: an unknown index
     already falls back to the default one.
@@ -656,7 +658,7 @@ time, without the half-tick bias that applying them on the physics tick would ha
 |---|---|---|---|---|
 | — | HELLO | C→S | authentication | 23 B + name + ticket |
 | — | WELCOME | S→C | authentication | 18 B + zone id + 3 B (v3) |
-| — | REJECT | S→C | authentication | 6 B + text |
+| — | REJECT | S→C | authentication | 6 B + text, then an optional message block (v8) |
 | `0x01` | INPUT_BATCH | C→S | 1 | 11 + 10·n B (21–91) |
 | `0x02` | CLIENT_READY | C→S | 3 | 2 B |
 | `0x03` | CLIENT_LEAVE | C→S | 3 | 2 B |
@@ -671,11 +673,11 @@ time, without the half-tick bias that applying them on the physics tick would ha
 | `0x23` | ENTITY_EVENT | S→C | 3 | 9 B + data (HIT 17 B, DEATH 13 B, RESPAWN 10 B, KILL 14 + 2·n B, WAR 11 B, TELEGRAPH 26 B; v6: STATUS 18 B, HEAL 15 B, LOADOUT 15 B, DOWNED 13 B, INTERACT 16 B; v7: LEVEL_UP 10 B) |
 | `0x24` | INTERACT_REQUEST (MUN-16) | C→S | 3 | 6 B |
 | `0x25` | INTERACT_RESULT (MUN-16) | S→C | 3 | 8 B, only to the requester |
-| `0x30` | NOTICE | S→C | 3 | 3 B + text |
+| `0x30` | NOTICE (v8) | S→C | 3 | 2 B + message block (≥ 5 B, ≤ 1026 B) |
 | `0x31` | HANDOFF (reserved, phase 6) | S→C | 3 | — |
 | `0x32` | SCOREBOARD (v3) | S→C | 3 | 4 B + 18 B per row (up to 66 rows per message: ≤ 1192 B) |
 | `0x40` | CHAT_SEND (v5) | C→S | 3 | 5 B + recipient + text (≤ 821 B). v7: the commands handled by the server go through channel 8 (GM) (`gm …`, `ignorar`, `designorar`, `reportar`, without the slash; [platform.md](platform.md) §9 and §19.12), with no change to the bytes |
-| `0x41` | CHAT_MESSAGE (v5) | S→C | 3 | 11 B + sender + recipient + text (≤ 875 B) |
+| `0x41` | CHAT_MESSAGE (v5) | S→C | 3 | 11 B + sender + recipient + text (≤ 875 B). v8: no longer valid on the system channel; system lines are a NOTICE with code 3 |
 | `0x48` | PARTY_INVITE (v5) | C→S | 3 | 2 B + name |
 | `0x49` | PARTY_RESPONSE (v5) | C→S | 3 | 3 B + name |
 | `0x4A` | PARTY_LEAVE (v5) | C→S | 3 | 1 B |
@@ -697,6 +699,8 @@ time, without the half-tick bias that applying them on the physics tick would ha
 and templates, [abilities.md 5](abilities.md#5-protocol-protocol_version--6)).
 "v7" marks what protocol 7 adds or changes, the phase 5 upgrade ([platform.md](platform.md) §5.4 and
 [progression.md](progression.md) §12): each document writes here what its code adds.
+"v8" marks what protocol 8 adds or changes, the format of the server messages ([localization.md](localization.md) section 7):
+the **message block** (5.3), NOTICE (5.5) and the end of the system CHAT_MESSAGE.
 The size of an ENTITY_SPAWN depends on `kind` (see 5.5).
 
 The formats of `0x50`–`0x55` (v7) are from [progression.md](progression.md) §4.6 and §12 and live in
@@ -717,7 +721,7 @@ ticks.
 | Offset | Type | Field | Notes |
 |---|---|---|---|
 | 0 | u32 | magic | `0x4D444C45` |
-| 4 | u16 | protocol_version | `NetProtocol.PROTOCOL_VERSION` (= 7, v7: 2 combat, 3 its revision, 4 the fort, 5 chat and parties, 6 abilities, 7 phase 5) |
+| 4 | u16 | protocol_version | `NetProtocol.PROTOCOL_VERSION` (= 8, v8: 2 combat, 3 its revision, 4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages) |
 | 6 | u32 | sim_hash | see [3](#3-connection) |
 | 10 | u8 | realm | 0 none (rejected), 1 Vardheim, 2 Solmarch, 3 Askarra. With a ticket (v7), it is ignored: the one from the claim rules |
 | 11 | u8 | flags | bit0 = bot; the rest, 0 |
@@ -754,7 +758,45 @@ The size is exactly `21 + z`: a version 2 WELCOME (without the count) no longer 
 | 0 | u32 | magic | |
 | 4 | u8 | result | 1 VERSION, 2 SIM_HASH, 3 REALM, 4 FULL, 5 TICKET, 6 MALFORMED, 7 TOO_MANY_CONNECTIONS, 8 NAME, 9 IMBALANCE (v3: the chosen realm has too many players, `--max-realm-diff`; checked after the identity provider); v7: 10 BUSY (the character is still in the world), 11 UNAVAILABLE (the platform does not respond, the zone is fenced off or the character could not be loaded), 12 BANNED (account suspended, expelled or with deletion requested) |
 | 5 | u8 | text_len | |
-| 6 | n B | text | UTF-8, in Spanish (`NetProtocol.result_text`). v7: for BANNED, the `message` of the 403 `account_blocked`, which the platform composes (≤ 255 B); for a TICKET without a ticket, "Entra desde el menú con tu cuenta" (enter from the menu with your account) |
+| 6 | n B | text | UTF-8, in Spanish (`NetProtocol.result_text`; the English operator text, `reject_texts.gd`, from TEC-58). v7: for BANNED, the `message` of the 403 `account_blocked`, which the platform composes (≤ 255 B); for a TICKET without a ticket, "Entra desde el menú con tu cuenta" (enter from the menu with your account) |
+
+**REJECT, protocol 8.** After the text there may be a **message block** (below). The prefix `u32 magic, u8 result, u8 text_len` and
+the text is the v7 layout and **it is frozen forever**: a v7 client only decodes a REJECT whose size is exactly
+`6 + text_len`. So the rejections sent before the client's version is known, `MALFORMED` (the HELLO did not decode) and
+`VERSION`, never carry a block, and their text is fixed English ("Incompatible game version: update the client"): a client
+of any version can read why it was turned away. The v8 decoder is tolerant after the prefix: it reads a block if what
+remains holds a valid one and ignores anything else, so a later version can extend the REJECT. When a block is present the
+client shows that message instead of the text; the `Result` codes do not change. No server sends a block yet:
+TEC-58 adds them (no ticket, character that does not load, suspended until a date with its reason, banned, deletion
+requested, invalid name with its limits).
+
+**Message block** (`NetMessages.MessageBlock`, protocol 8; used by NOTICE and REJECT):
+
+| Offset | Type | Field | Notes |
+|---|---|---|---|
+| 0 | u16 | message_id | a `ServerMessages` id, at least 1 |
+| 2 | u8 | param_count | 0 to 4 |
+| 3 | n B | params | each one `u8 kind` and its value |
+
+| Kind | Value |
+|---|---|
+| 1 INT | s32 |
+| 2 NAME | u8 length (≤ 48 B) + UTF-8 |
+| 3 TEXT | u16 length (≤ 768 B) + UTF-8: text written by people (moderator reasons, operator messages, staff replies) |
+| 4 TIME | u32 Unix seconds |
+| 5 SECONDS | u32 |
+| 6 REALM | u8 realm code |
+| 7 ITEM, 8 QUEST, 9 EVENT, 11 NPC, 12 PLACE | u16 wire id |
+| 10 SPEC | u8 specialization id |
+
+The whole block is at most 1024 B; `encode` cuts TEXT at a UTF-8 boundary to fit, and returns nothing if the block cannot be
+written. Each parameter carries its kind, so the decoder needs no catalog: it checks structure, sizes and UTF-8, and returns
+null on any error like every other message. The ids, keys and parameter kinds are in `ServerMessages`
+(`scripts/shared/net/server_messages.gd`); the id ranges, shared by every lane that adds messages, are in
+[localization.md](localization.md) section 7.1 (1-99 operation, 100-199 authentication, 200-299 party, 300-399 chat and
+moderation, 400-499 progression, 500-599 world commands, 600-699 quests and events, 700-749 build, 750-799 economy
+services, 800-849 interaction and dialogue, 900-998 staff, 999 `legacy.text`). Until TEC-58 to TEC-60 move each area to
+real entries, every sender uses `legacy.text {text: TEXT}` (id 999) with its present Spanish text.
 
 **With the platform (v7, [platform.md](platform.md) §5.2):** a HELLO with a valid ticket does not
 get an immediate answer: the peer waits in `ServerPeer.State.VERIFYING` (it counts toward the quota) while the zone
@@ -812,9 +854,9 @@ removal without waiting for the timeout.
   6 ([abilities.md 5.1](abilities.md#51-inputs-and-cs-messages)), 13 `cooldowns_off`, 14
   `apply_status`, 15 `down` and 16 `refill` and, since version 7 ([progression.md](progression.md) §10), the
   progression GM ones, always on the player themself: 40 `item_give`, 41 `currency_add`, 42 `level_set` and 43
-  `xp_add`. The data for 2 to 6 is defined by the server
+  `xp_add`, and, since version 8, 44 `notice_test` (no data: a test NOTICE and a test system line for the bench). The data for 2 to 6 is defined by the server
   ([combat.md 6](combat.md#6-protocol-tec-13-protocol_version--2)); `decode` only requires at most 64 B of
-  data. Those for 7 to 16 and 40 to 43 are validated by `decode`: 7, 8, 10, 15 and 16, no data; 9, `u8` with the
+  data. Those for 7 to 16 and 40 to 44 are validated by `decode`: 7, 8, 10, 15, 16 and 44, no data; 9, `u8` with the
   realm (0 to 3); 11, `u8` with the factor (1 to 255); 12 and 13, `u8` (0 turns off, 1 turns on); 14, `u8
   status_id` (1 to 255) and `u16` ticks (0 = the duration from the data); v7: 40, `u16` item net id (from 1; whether
   it exists is checked by the server) and `u16` quantity (1 to 999); 41, `u8` currency (1 gold, 2 merits) and `s32` amount
@@ -1061,10 +1103,17 @@ other messages of channel 3.
   `encode` trims a KILL to 16 assistants.
 - **Recipients and timing:** see [combat.md 6](combat.md#6-protocol-tec-13-protocol_version--2).
 
-**NOTICE** (`0x30`, channel 3): `u8 type`, `u8 code`, `u8 len` and the UTF-8 text (≤ 200 B).
+**NOTICE** (`0x30`, channel 3, v8): `u8 type`, `u8 code` and a [message block](#53-authentication). The decoder keeps the
+exact-size rule (nothing may follow the block) and returns null for a code above 3. In v7 it was `u8 len` and a UTF-8 text of
+at most 200 B; the text no longer travels, and an operator text is a TEXT parameter.
 
-- Codes: 0 informational, 1 kick, 2 server shutting down.
+- Codes: 0 informational (toast and system chat line), 1 kick (banner, then the server disconnects), 2 server shutting down
+  (banner), 3 CHAT (v8: a system line for the chat box only).
 - With code 1, the server disconnects the peer after the `flush()`.
+- **System chat (v8).** `CHAT_MESSAGE` on the system channel (7) is no longer valid: the encoder writes nothing and the decoder
+  rejects it. `ChatRouter.send_system` sends a NOTICE with code 3 and `NetClient` emits `notice_received(code, block)`; the chat
+  box shows it in its system tab. A CHAT notice is never taken as the reason of a disconnection.
+- **Debug command 44** `notice_test` (v8, no data): sends the caller an INFO notice and a CHAT line, for the bench.
 
 **OBJECT_STATE** (`0x22`, channel 3, v3). The replicated state of an object that is neither a player nor an
 NPC, today a fortress ([fortress.md 2](fortress.md#2-stateful-replication-object_state-gue-09)).
@@ -2590,7 +2639,7 @@ func set_idle_from(tick: int) -> void
 ```gdscript
 # net_protocol.gd
 class_name NetProtocol extends RefCounted
-const PROTOCOL_VERSION: int = 7                      # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5
+const PROTOCOL_VERSION: int = 8                      # 5 chat and parties (social.md 12), 6 abilities, 7 phase 5, 8 server messages
 const MAGIC: int = 0x4D444C45
 const DEFAULT_PORT: int = 24600
 const CUSTOM_CHANNELS: int = 3
@@ -2654,7 +2703,7 @@ enum Result { OK = 0, VERSION = 1, SIM_HASH = 2, REALM = 3, FULL = 4, TICKET = 5
 		TOO_MANY_CONNECTIONS = 7, NAME = 8, IMBALANCE = 9 }
 enum DespawnReason { OUT_OF_INTEREST = 0, DISCONNECTED = 1, DEATH = 2, HANDOFF = 3, IMPACT = 4,
 		EXPIRED = 5 }                                    # 4 and 5: projectiles (v6)
-enum NoticeCode { INFO = 0, KICK = 1, SHUTDOWN = 2 }
+enum NoticeCode { INFO = 0, KICK = 1, SHUTDOWN = 2, CHAT = 3 }      # CHAT: a system chat line (v8)
 static func channel_for_type(msg_type: int) -> int
 static func transfer_mode(channel: int) -> MultiplayerPeer.TransferMode
 static func is_unreliable_channel(channel: int) -> bool
@@ -2738,7 +2787,12 @@ class Welcome:
 	var realm_counts: PackedInt32Array      # 3 positions: Vardheim, Solmarch, Askarra (v3)
 	func get_realm_count(realm_code: int) -> int
 class Reject:
-	var result: int; var text: String
+	var result: int; var text: String       # text: fixed English operator text
+	var block: MessageBlock                 # optional, after the frozen prefix (v8); null before the version is known
+class MessageBlock:                          # v8: u16 id, u8 count, then (u8 kind, value) per parameter
+	var message_id: int; var kinds: PackedInt32Array; var values: Array
+	func encode() -> PackedByteArray        # TEXT is cut to fit; empty if it cannot be written
+	static func decode_at(bytes: PackedByteArray, offset: int) -> MessageBlock
 class InputBatch:
 	var ack_snapshot_tick: int; var interp_delay_q: int; var newest_tick: int
 	var inputs: Array[PlayerInput]          # from oldest to newest, consecutive ticks
@@ -2807,7 +2861,15 @@ class ObjectState:                                       # OBJECT_STATE (v3)
 class EntityDespawn:
 	var net_id: int; var despawn_tick: int; var reason: int
 class Notice:
-	var code: int; var text: String
+	var code: int; var block: MessageBlock   # v8: a catalog message instead of text (ServerMessages)
+# server_messages.gd (v8): the catalog of the messages the server sends; the templates live in the client
+class_name ServerMessages extends RefCounted
+enum Param { INT = 1, NAME = 2, TEXT = 3, TIME = 4, SECONDS = 5, REALM = 6, ITEM = 7, QUEST = 8, EVENT = 9, SPEC = 10,
+		NPC = 11, PLACE = 12 }
+const LEGACY_TEXT: int = 999                 # {text: TEXT}, transitional until TEC-60
+static func make(id: int, values: Array = []) -> NetMessages.MessageBlock
+static func legacy(text: String) -> NetMessages.MessageBlock
+static func wire_hash() -> int               # enters compute_sim_hash
 class EntityEvent:
 	enum Kind { HIT = 1, DEATH = 2, KILL = 3, RESPAWN = 4, WAR = 5, TELEGRAPH = 6, STATUS = 7, HEAL = 8,
 			LOADOUT = 9, DOWNED = 10, INTERACT = 11 }                               # 7 to 11: v6

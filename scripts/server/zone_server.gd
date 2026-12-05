@@ -1619,7 +1619,11 @@ func _send_notice(peer: ServerPeer, text: String) -> void:
 	var notice := NetMessages.Notice.new()
 	notice.code = NetProtocol.NoticeCode.INFO
 	notice.text = text
-	_transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, notice.encode())
+	var bytes: PackedByteArray = notice.encode()
+	if bytes.is_empty():
+		_log("NOTICE that cannot be written for peer %d: dropped" % peer.peer_id)
+		return
+	_transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, bytes)
 
 
 # -- Battle log (GUE-17) --
