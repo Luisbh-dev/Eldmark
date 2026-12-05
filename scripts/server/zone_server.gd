@@ -799,6 +799,11 @@ func get_npc_ids() -> Array[int]:
 	return ids
 
 
+## Number of [method PlayerCharacter.simulate] calls made since the server started (measurement and tests).
+func get_simulate_calls() -> int:
+	return _simulate_calls
+
+
 ## The brain of NPC [param net_id], or null.
 func get_npc_brain(net_id: int) -> BotBrain:
 	return _npcs.get(net_id)
@@ -1203,10 +1208,14 @@ func _run_npc_brains(s: int) -> void:
 		return
 	if _npc_system != null:
 		_npc_system.begin_tick(s)
+	var activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
 	var ids: Array[int] = []
 	ids.assign(_npcs.keys())
 	ids.sort()
 	for net_id: int in ids:
+		# Asleep (MUN-51): no brain, no input, no simulation.
+		if activity != null and activity.is_asleep(net_id):
+			continue
 		var entity: NetEntity = _registry.get_entity(net_id)
 		var queue: InputQueue = _queues.get(net_id)
 		var brain: BotBrain = _npcs.get(net_id)
@@ -1214,6 +1223,9 @@ func _run_npc_brains(s: int) -> void:
 			continue
 		var character: PlayerCharacter = entity.get_character()
 		var generated: PlayerInput = brain.next_input(s, character.global_position, character.yaw)
+		# At rest and calm: neither an input nor a simulation this tick.
+		if activity != null and brain is HfsmBrain and activity.plan_tick(brain as HfsmBrain, character, s):
+			continue
 		generated.tick = s
 		queue.push(generated.quantized(), 0, s)
 
@@ -1245,10 +1257,13 @@ func _simulate_players(s: int, delta: float) -> void:
 	var inputs_consumed: int = 0
 	var inputs_substituted: int = 0
 	var logging_states: bool = _state_log != null
+	var npc_activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
 	for entity: NetEntity in _registry.get_sorted():
 		var character: PlayerCharacter = entity.get_character()
 		var queue: InputQueue = _queues.get(entity.net_id)
 		if character == null or queue == null:
+			continue
+		if npc_activity != null and npc_activity.skips(entity.net_id):
 			continue
 		var before: Vector3 = character.global_position
 		var brain: BotBrain = _fakes.get(entity.net_id)

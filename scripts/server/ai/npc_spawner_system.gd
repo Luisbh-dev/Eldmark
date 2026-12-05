@@ -99,6 +99,7 @@ class Slot:
 var _server: ZoneServer = null
 var _world_node: Node3D = null
 var _world: NpcWorld = null
+var _activity: NpcActivity = null
 var _navigation: NpcNavigation = null
 var _fortresses: FortressController = null
 var _slots: Array[Slot] = []
@@ -141,6 +142,7 @@ func setup(server: ZoneServer, world: Node3D, zone_id: String) -> int:
 	_world.space_provider = Callable(server, "get_physics_space")
 	_world.teleporter = Callable(server, "teleport")
 	_world.reinforcer = Callable(self, "_spawn_reinforcements")
+	_activity = NpcActivity.new(Callable(server, "teleport"))
 	_setup_navigation(zone_id)
 	_world.navigation = _navigation
 	_collect_slots()
@@ -275,6 +277,7 @@ func get_report() -> Dictionary:
 		"navigation": _navigation != null and _navigation.is_ready(),
 		"queries": _world.queries if _world != null else 0,
 		"line_of_sight_checks": _world.line_of_sight_checks if _world != null else 0,
+		"activity": _activity.get_stats() if _activity != null else {},
 	}
 
 
@@ -284,6 +287,13 @@ func get_report() -> Dictionary:
 func begin_tick(tick: int) -> void:
 	if _world != null:
 		_world.begin_tick(tick)
+	if _activity != null:
+		_activity.begin_tick()
+
+
+## The activity LOD (MUN-51): which NPCs are asleep or resting this tick.
+func get_activity() -> NpcActivity:
+	return _activity
 
 
 ## After step 4b of tick [param tick]: navigation, additions and removals, corpses, heavy-attack warnings and
@@ -300,6 +310,8 @@ func step(tick: int) -> void:
 	for slot: Slot in _slots:
 		_step_slot(slot, tick)
 	_remove_corpses(tick)
+	if _activity != null and tick % NpcActivity.EVALUATION_TICKS == 0:
+		_activity.evaluate(tick, _slots, _player_positions())
 	if tick % FULL_RESPAWN_CHECK_TICKS == 0:
 		_check_full_respawns(tick)
 	if _debug_enabled and tick % DEBUG_INTERVAL_TICKS == 0:
@@ -499,6 +511,8 @@ func _retire_slot(slot: Slot, _tick: int) -> void:
 
 func _remove_member(member: Member) -> void:
 	member.brain.unbind()
+	if _activity != null:
+		_activity.forget(member.net_id)
 	_members_by_id.erase(member.net_id)
 	if _fortresses != null and not member.fortress_id.is_empty():
 		_fortresses.unregister_defender(member.fortress_id, member.net_id)
@@ -638,6 +652,15 @@ func _neutral_garrison_incomplete(fortress_id: StringName, state: FortressState)
 		if slot.live_count() < (slot.marker as NpcSpawner).max_alive:
 			return true
 	return false
+
+
+# Positions of the players (and fake players) of the zone, for the activity LOD.
+func _player_positions() -> PackedVector3Array:
+	var positions := PackedVector3Array()
+	for entity: NetEntity in _server.get_registry().get_sorted():
+		if entity.kind == NetProtocol.EntityKind.PLAYER:
+			positions.append(entity.get_position())
+	return positions
 
 
 func _player_within(center: Vector3, radius: float) -> bool:

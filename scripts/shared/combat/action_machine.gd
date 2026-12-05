@@ -204,6 +204,13 @@ static func step(c: CombatState, input: PlayerInput, grounded: bool) -> ActionMa
 	return out
 
 
+## true if [method step] with a neutral input would change nothing in [param c]: no action, nothing pending, no
+## button held, no movement effect and full stamina (the same fast path as [method step], without even regenerating).
+## The server uses it to skip simulating a resting NPC (MUN-51).
+static func is_at_rest(c: CombatState) -> bool:
+	return c.action == _NONE and c.buffered == 0 and c.primary_held == 0 			and (c.combat_flags & (_HELD_FLAGS | CombatState.FLAG_NO_STAMINA | CombatState.FLAG_EXHAUSTED)) == 0 			and (c.combat_flags2 & CombatState.FLAG2_HELD_MASK) == 0 			and c.move_effect_ids[0] == 0 and c.move_effect_ids[1] == 0 			and c.stamina >= CombatCatalog.tables().rules.stamina_max
+
+
 # --- Queries ----------------------------------------------------------------------------------
 
 ## Phase of the action at [param tick]: [constant PHASE_WINDUP] (windup, charge or cast),
