@@ -122,7 +122,7 @@ def read_source(path: Path) -> SourceFile:
 # Segments
 # ---------------------------------------------------------------------------------------------
 
-SINGLE_LINE_KINDS = {"inline", "region", "assert", "gotest"}
+SINGLE_LINE_KINDS = {"inline", "region", "assert", "gotest", "label"}
 
 
 @dataclass
@@ -808,6 +808,198 @@ def build_assert_segments(path: str, text: str, toks: list[Tok]) -> list[Segment
 
 
 # ---------------------------------------------------------------------------------------------
+# Labels of GDScript tests (TEC-52): the text that names a case, not the message of an assertion
+# ---------------------------------------------------------------------------------------------
+#
+# A "label" is a string that a test only ever uses to say WHICH case it is checking: the argument of a
+# local helper whose parameter is called [label, what, ...] or a local variable with one of those names. It is
+# extracted only when the tool can prove that the identifier never leaves the message of an assertion (or the
+# label parameter of another helper): every use of the parameter or variable in its function has to sit inside an
+# argument made only of literals, names, `+`, `%`, `.`, `,` and brackets, in a message position. Whatever else
+# touches it (a comparison, a `match`, a hash, a dictionary key) makes the whole helper or variable stay as it is,
+# so changing the text can never change what the test does.
+
+LABEL_PARAMS = {"label", "what", "case_name", "case_label"}
+_LABEL_OPS = {"+", "%", ".", ",", "(", ")", "[", "]", "\\"}
+
+
+def _pure_label_arg(arg: list[Tok]) -> bool:
+	"""True if the expression can only build text: literals, names and + % . , ( ) [ ]."""
+	if not arg:
+		return False
+	for t in arg:
+		if t.kind == "op" and t.text not in _LABEL_OPS:
+			return False
+		if t.kind == "id" and t.text in _BAD_IDS:
+			return False
+	return True
+
+
+def _gd_funcs(text: str, toks: list[Tok]) -> list[dict]:
+	"""Named functions: name, parameters [(name, index)], body token range [first, last) and header tokens."""
+	starts = _line_starts(text)
+	out: list[dict] = []
+	n = len(toks)
+
+	def line_indent(tok: Tok) -> int:
+		ls = starts[_line_of(starts, tok.start) - 1]
+		raw = text[ls:tok.start]
+		return len(raw) if not raw.strip() else len(raw) - len(raw.lstrip())
+
+	for i, t in enumerate(toks):
+		if not (t.kind == "id" and t.text == "func" and i + 2 < n and toks[i + 1].kind == "id" and toks[i + 2].text == "("):
+			continue
+		got = _split_args(toks, i + 2)
+		if got is None:
+			continue
+		args, close = got
+		params: list[tuple[str, int]] = []
+		for pos, a in enumerate(args):
+			if a and a[0].kind == "id":
+				typed = len(a) >= 3 and a[1].text == ":"
+				if typed and a[2].text != "String":
+					continue
+				if any(x.text == "=" for x in a):
+					continue  # a default value: keep it simple
+				params.append((a[0].text, pos))
+		j = close + 1
+		while j < n and toks[j].text != ":":
+			j += 1
+		if j >= n:
+			continue
+		base = line_indent(t)
+		k = j + 1
+		while k < n:
+			first_on_line = _line_of(starts, toks[k].start) != _line_of(starts, toks[k - 1].start)
+			if first_on_line and line_indent(toks[k]) <= base:
+				break
+			k += 1
+		out.append({"name": toks[i + 1].text, "params": params, "first": j + 1, "last": k})
+	return out
+
+
+def _label_scan(path: str, text: str, toks: list[Tok]) -> list[Tok]:
+	"""String tokens that are provably only labels (see the section comment)."""
+	funcs = _gd_funcs(text, toks)
+	n = len(toks)
+	base_index = dict(ASSERT_MESSAGE_INDEX)
+	for name, i in _local_message_helpers(toks).items():
+		base_index.setdefault(name, i)
+	cands: dict[str, tuple[int, str]] = {}  # helper -> (position, parameter)
+	for f in funcs:
+		for pname, pos in f["params"]:
+			if pname in LABEL_PARAMS and f["name"] not in cands and f["name"] not in base_index:
+				cands[f["name"]] = (pos, pname)
+
+	def calls(index: dict[str, int]):
+		for idx, t in enumerate(toks):
+			if t.kind != "id" or t.text not in index or idx + 1 >= n or toks[idx + 1].text != "(":
+				continue
+			if idx > 0 and toks[idx - 1].kind == "id" and toks[idx - 1].text == "func":
+				continue
+			if idx > 0 and toks[idx - 1].text == ".":
+				if not (idx > 1 and toks[idx - 2].text == "self"):
+					continue
+			got = _split_args(toks, idx + 1)
+			if got is None:
+				continue
+			want = index[t.text]
+			if want < len(got[0]) and got[0][want]:
+				yield idx, t.text, got[0][want]
+
+	def ranges_for(index: dict[str, int]) -> list[tuple[int, int]]:
+		return [(a[0].start, a[-1].end) for _i, _nm, a in calls(index) if _pure_label_arg(a)]
+
+	def uses(name: str, first: int, last: int) -> list[Tok]:
+		return [toks[k] for k in range(first, last) if toks[k].kind == "id" and toks[k].text == name
+				and not (k > 0 and toks[k - 1].text == ".")]
+
+	def inside(tok: Tok, ranges: list[tuple[int, int]]) -> bool:
+		return any(a <= tok.start and tok.end <= b for a, b in ranges)
+
+	while True:
+		index = dict(base_index)
+		index.update({k: v[0] for k, v in cands.items()})
+		ranges = ranges_for(index)
+		bad = []
+		for f in funcs:
+			if f["name"] not in cands:
+				continue
+			pos, pname = cands[f["name"]]
+			if any(not inside(u, ranges) for u in uses(pname, f["first"], f["last"])):
+				bad.append(f["name"])
+		if not bad:
+			break
+		for b in bad:
+			del cands[b]
+	index = dict(base_index)
+	index.update({k: v[0] for k, v in cands.items()})
+	ranges = ranges_for(index)
+	found: dict[int, Tok] = {}
+	for _i, name, arg in calls({k: v[0] for k, v in cands.items()}):
+		if _pure_label_arg(arg):
+			for lit in _message_literals(arg):
+				found[lit.cstart] = lit
+	# Local variables named like a label: var label: String = "..." % x
+	for idx, t in enumerate(toks):
+		if not (t.kind == "id" and t.text == "var" and idx + 2 < n and toks[idx + 1].kind == "id"
+				and toks[idx + 1].text in LABEL_PARAMS):
+			continue
+		vname = toks[idx + 1].text
+		k = idx + 2
+		if toks[k].text == ":" and k + 1 < n and toks[k + 1].text == "String":
+			k += 2
+		elif toks[k].text == ":" and k + 1 < n and toks[k + 1].text == "=":
+			k += 1  # ':=' lexed apart
+		if k >= n or toks[k].text != "=":
+			if not (toks[idx + 2].text == ":=" ):
+				continue
+		k += 1
+		line0 = _line_of(_line_starts(text), toks[idx].start)
+		expr: list[Tok] = []
+		depth = 0
+		starts = _line_starts(text)
+		while k < n:
+			tk = toks[k]
+			if depth == 0 and _line_of(starts, tk.start) != line0 and expr:
+				break
+			if tk.kind == "op" and tk.text in "([{":
+				depth += 1
+			elif tk.kind == "op" and tk.text in ")]}":
+				depth -= 1
+			expr.append(tk)
+			k += 1
+		end = k
+		scope = next((f for f in funcs if f["first"] <= idx < f["last"]), None)
+		if scope is None or not _pure_label_arg(expr):
+			continue
+		lits = _message_literals(expr)
+		if not lits:
+			continue
+		if all(inside(u, ranges) for u in uses(vname, end, scope["last"])):
+			for lit in lits:
+				found[lit.cstart] = lit
+	return [found[k] for k in sorted(found)]
+
+
+def build_label_segments(path: str, text: str, toks: list[Tok]) -> list[Segment]:
+	segs = []
+	starts = _line_starts(text)
+	for tok in _label_scan(path, text, toks):
+		content = text[tok.cstart:tok.cend]
+		if "\n" in content or not has_text([content]):
+			continue
+		seg = Segment(
+			path, "label", _line_of(starts, tok.cstart), tok.cstart, tok.cend, [content],
+			style={"quote": tok.quote}, context="label of a case",
+		)
+		if content != content.strip():
+			seg.note = "NOTE: keep the spaces at the start/end of the text exactly (it is joined with +)"
+		segs.append(seg)
+	return segs
+
+
+# ---------------------------------------------------------------------------------------------
 # Messages of Go tests (t.Errorf, t.Fatal, ...)
 # ---------------------------------------------------------------------------------------------
 
@@ -1215,11 +1407,15 @@ def analyze(path: str, text: str) -> Analysis:
 		removable = [(c.start, c.end) for c in comments if id(c) not in prot]
 		kept = [text[c.start:c.end] for c in protected]
 		if is_test_file(path):
-			asegs = build_assert_segments(path, text, toks)
+			asegs = build_assert_segments(path, text, toks) + build_label_segments(path, text, toks)
 			segs += asegs
 			msg_spans = [(s.start, s.end) for s in asegs]
 			# Also blank the spans of messages that were skipped as "no text" to keep it simple.
 			for tok, _fn in find_assert_messages(path, text, toks):
+				span = (tok.cstart, tok.cend)
+				if span not in msg_spans:
+					msg_spans.append(span)
+			for tok in _label_scan(path, text, toks):
 				span = (tok.cstart, tok.cend)
 				if span not in msg_spans:
 					msg_spans.append(span)
@@ -1440,7 +1636,7 @@ def validate(seg: Segment, new_lines: list[str]) -> str | None:
 		return "the result spans more than one line (this kind must stay on one line)"
 	if seg.kind == "gotest":
 		return validate_gotest(seg, new_text)
-	if seg.kind == "assert":
+	if seg.kind in ("assert", "label"):
 		old_pct = PERCENT.findall(seg.text)
 		new_pct = PERCENT.findall(new_text)
 		if old_pct != new_pct:
@@ -1479,7 +1675,7 @@ def validate(seg: Segment, new_lines: list[str]) -> str | None:
 
 
 def render(seg: Segment, new_lines: list[str]) -> str:
-	if seg.kind in ("assert", "gotest"):
+	if seg.kind in ("assert", "gotest", "label"):
 		return new_lines[0]
 	if seg.kind == "docstring":
 		return render_docstring(seg, new_lines)

@@ -16,7 +16,7 @@ the original text, without comment prefix or indentation
 
 Kinds: `doc` (GDScript `##`), `comment`, `inline` (comment after code), `region`, `docstring`
 (Python), `godoc` (Go doc comment: the first word must stay the identifier), `assert` (message
-string of a test assertion), `gotest` (message literal of a Go test call, see below). Consecutive
+string of a test assertion), `label` (a string that only names a test case, see below), `gotest` (message literal of a Go test call, see below). Consecutive
 full-line comments with the same indentation and prefix form one multi-line segment;
 the translation may have a different number of lines.
 
@@ -46,6 +46,33 @@ The rules for the translator (checked by `apply_translations.py`, same spirit as
 `check_comment_only.py` lets exactly these literals change in `_test.go` files and nothing else.
 The `gotest` literal that is a format of a helper declared in another directory is not seen; that
 does not happen today.
+
+## Labels of GDScript tests (`label`)
+
+In `tests/*.gd` the extractor also takes the strings that only say which case a test is checking: the
+literals passed to a local helper whose parameter is called `label`, `what`, `case_name` or `case_label`
+(`_check_applied(appearance, catalog, "combinación 3")`), and `var label[: String] = "..." % case`
+variables. A label is taken only when the tool can prove that the identifier never leaves the message of
+an assertion: every use of the parameter or variable in its function has to be inside a message argument
+(or the label argument of another helper that passes the same proof) made only of literals, names,
+`+`, `%`, `.`, `,` and brackets. A helper that compares, hashes, matches or stores its label stays as it
+is, and so does a variable that is reassigned or redeclared in the same function. Changing the text can
+therefore never change what the test does. The translator rules are those of `assert` (same `%` markers,
+no unescaped quote, same spaces at both ends, one line) and `check_comment_only.py` accepts exactly these
+literals. Dictionary keys, tables of cases and helpers declared in another file are not covered.
+
+To apply it over `tests/` (the integrator, once, after merging every lane):
+
+```sh
+python -I tools/i18n/extract_comments.py $(ls tests/*.gd) --kind-only "tests/*=label" --out build/i18n/labels.txt
+# translate build/i18n/labels.txt into build/i18n/labels_en.txt (same format, same ids)
+python -I tools/i18n/apply_translations.py build/i18n/labels_en.txt --dry-run
+python -I tools/i18n/apply_translations.py build/i18n/labels_en.txt
+python -I tools/i18n/check_comment_only.py --base HEAD tests/*.gd
+```
+
+(`apply_translations.py` lists the `assert` segments that the file does not carry as MISSING; that is
+expected when only the labels are translated.)
 
 ## Tools
 
