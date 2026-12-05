@@ -673,6 +673,9 @@ time, without the half-tick bias that applying them on the physics tick would ha
 | `0x23` | ENTITY_EVENT | S→C | 3 | 9 B + data (HIT 17 B, DEATH 13 B, RESPAWN 10 B, KILL 14 + 2·n B, WAR 11 B, TELEGRAPH 26 B; v6: STATUS 18 B, HEAL 15 B, LOADOUT 15 B, DOWNED 13 B, INTERACT 16 B; v7: LEVEL_UP 10 B) |
 | `0x24` | INTERACT_REQUEST (MUN-16) | C→S | 3 | 6 B |
 | `0x25` | INTERACT_RESULT (MUN-16) | S→C | 3 | 8 B, only to the requester |
+| `0x26` | DIALOGUE_SHOW (MUN-18) | S→C | 3 | 13 B, only to the player who talks |
+| `0x27` | DIALOGUE_CHOOSE (MUN-18) | C→S | 3 | 4 B |
+| `0x28` | DIALOGUE_CLOSE (MUN-18) | both | 3 | 3 B |
 | `0x30` | NOTICE (v8) | S→C | 3 | 2 B + message block (≥ 5 B, ≤ 1026 B) |
 | `0x31` | HANDOFF (reserved, phase 6) | S→C | 3 | — |
 | `0x32` | SCOREBOARD (v3) | S→C | 3 | 4 B + 18 B per row (up to 66 rows per message: ≤ 1192 B) |
@@ -903,6 +906,26 @@ forbids it, the level, and that a personal object was not used already. `decode`
 (the content did not fit the bag), 11 NOT_ALLOWED (dead or knocked down). A channel ends with an OK (the effect took place) or a CANCELED.
 What an inscription says is not in the message: the client has it in its own text tables, by object id. `decode` returns `null` for
 another size, another type or a code above 11.
+
+**DIALOGUE_SHOW** (`0x26`, channel 3, MUN-18): `u8 type`, `u16 session`, `u32 key`, `u16 node`, `u16 mask`, `u16 npc` (13 B), only to the
+player who talks. `key` is the 32-bit fingerprint of the dialogue id (`DialogueDefinition.get_key`, the first 4 bytes of its SHA-256),
+`node` the index of the node in the file, `mask` has bit i set if option i is offered to this player (their level, quest state, flags,
+items and realm decide it) and `npc` is the `Interactable.index` of the NPC that speaks. No text travels: the client reads the node from
+its own copy of `data/dialogues/`. `decode` returns `null` for another size or type. A new SHOW with the same session is the next node.
+
+**DIALOGUE_CHOOSE** (`0x27`, channel 3, C→S, MUN-18): `u8 type`, `u16 session`, `u8 option` (4 B). The server drops it without an answer if
+the session is not the live one (it may have crossed a close), and otherwise checks the distance (≤ 5 m; beyond it the conversation
+ends with message 806), that the option is in the mask recomputed now (else message 807), and, for the actions that open a service
+window, that the player is out of combat (message 808); an action whose service is not there answers message 809. Only then does it run
+the actions and send the next node or a close. `decode` returns `null` for another size, another type or an option above 5. The rate is
+8 per second with a burst of 8 (shared with DIALOGUE_CLOSE); more is a strike.
+
+**DIALOGUE_CLOSE** (`0x28`, channel 3, both ways, MUN-18): `u8 type`, `u16 session` (3 B). From the client: the player closed the window.
+From the server: the dialogue finished, the player walked more than 6 m away, died or was knocked down. The side that receives it
+forgets the session.
+
+`ServerMessages` 806 `dialogue.too_far`, 807 `dialogue.option_unavailable`, 808 `service.in_combat` and 809 `service.unavailable` (no
+parameters) go in a NOTICE of code CHAT; 800-805 stay reserved for the interaction refusals.
 
 **LOADOUT_SELECT** (`0x07`, channel 3, v6): `u8 type`, `u8 template_id`. The equipment template for the
 next spawn ([abilities.md 4.6](abilities.md#46-equipment-templates-and-consumables)). Valid from
@@ -1190,7 +1213,7 @@ and [abilities.md 5.7](abilities.md#57-phases-6-8-changes)); this section fixes 
 
 | Range | Use | Messages |
 |---|---|---|
-| `0x24`-`0x28` | Interaction and dialogue (MUN-16, MUN-18) | `0x24` INTERACT_REQUEST (C→S), `0x25` INTERACT_RESULT, `0x26` DIALOGUE_SHOW (about 12 B, by indices), `0x27` DIALOGUE_CHOOSE (C→S), `0x28` DIALOGUE_CLOSE |
+| `0x24`-`0x28` | Interaction and dialogue (MUN-16, MUN-18) | `0x24` INTERACT_REQUEST (C→S), `0x25` INTERACT_RESULT, `0x26` DIALOGUE_SHOW (13 B, by indices), `0x27` DIALOGUE_CHOOSE (C→S), `0x28` DIALOGUE_CLOSE |
 | `0x58`-`0x5F` | Quests (MUN-17, TEC-69) | `0x58` QUEST_LOG_FULL, `0x59` QUEST_UPDATE, `0x5A` QUEST_AVAILABLE, `0x5B` QUEST_REQUEST (C→S), `0x5C` QUEST_SHARE_OFFER, `0x5D` COMMISSION_BOARD; `0x5E`-`0x5F` free |
 | `0x60`-`0x62` | Build (PRG-17 to PRG-19, PRG-49) | `0x60` BUILD_REQUEST (C→S), `0x61` BUILD_STATE (no per-character cooldowns), `0x62` MASTERY_UPDATE; `0x63`-`0x67` free |
 | `0x68`-`0x6D` | Economy services (TEC-70) | `0x68` SERVICE_REQUEST (C→S), `0x69` SERVICE_REPLY, `0x6A` LOOT_NOTICE, `0x6B` VENDOR_STOCK, `0x6C` DURABILITY_UPDATE, `0x6D` PROFESSION_UPDATE; `0x6E`-`0x6F` free |

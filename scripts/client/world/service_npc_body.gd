@@ -21,12 +21,15 @@ static func attach(marker: Node3D, realm_id: StringName) -> HumanoidVisual:
 	body.name = NODE_NAME
 	# Nobody simulates it: without this the animator would see it in the air and show the fall pose.
 	body.grounded = true
+	# The model faces -x at rest and a marker's front is -z, so a quarter turn makes the NPC look where its marker looks.
+	body.rotation.y = -PI * 0.5
 	marker.add_child(body)
 	var visual: HumanoidVisual = HumanoidVisual.install_replacing_placeholder(body)
 	if visual == null:
 		return null
 	var realm_code: int = _code_of(realm_id)
 	AppearanceApplier.apply_bytes(visual, PackedByteArray(), realm_code)
+	visual.set_unarmed()
 	return visual
 
 

@@ -36,6 +36,8 @@ static func title(object_id: StringName) -> String:
 			return L10n.t("Supply chest", &"interact_object")
 		&"test_inscription":
 			return L10n.t("Carved stone", &"interact_object")
+		&"vado_gris_vardheim_quartermaster":
+			return DialogueTexts.speaker(object_id)
 		&"vado_gris_vardheim_board":
 			return L10n.t("Frostwall camp notices", &"interact_object")
 		&"vado_gris_solmarch_board":

@@ -246,6 +246,21 @@ func _ready() -> void:
 	_apply_camera_fade()
 
 
+## Puts the weapons away for good: a civilian or a service NPC shows no sword, no shield and no armed stance, whatever the
+## animator reports.
+func set_unarmed() -> void:
+	var animator: CharacterAnimator = get_animator()
+	if animator.weapon_shown.is_connected(_on_weapon_shown):
+		animator.weapon_shown.disconnect(_on_weapon_shown)
+	for attachment: StringName in [WeaponProps.SWORD_ATTACHMENT, WeaponProps.SHIELD_ATTACHMENT]:
+		var node: Node3D = _skeleton.get_node_or_null(NodePath(attachment)) as Node3D
+		if node != null:
+			node.visible = false
+	var stance: ArmedStanceModifier = animator.get_stance_modifier()
+	if stance != null:
+		stance.enabled = false
+
+
 func _on_weapon_shown(weapon_id: int) -> void:
 	WeaponProps.show_weapon(_skeleton, weapon_id)
 	# An NPC with a visual profile (ART-52) changes the shield, color, eyes, scale and stance.

@@ -439,7 +439,7 @@ DialogueAction     kind ∈ {ACCEPT_QUEST(q), TURN_IN_QUEST(q, choice), OPEN_VEN
 
 Messages **0x24-0x28** (the interaction and dialogue range of the common registry): 0x24 `INTERACT_REQUEST` (C→S), 0x25
 `INTERACT_RESULT`, 0x26 `DIALOGUE_SHOW`, 0x27 `DIALOGUE_CHOOSE` (C→S), 0x28 `DIALOGUE_CLOSE` (both ways).
-`DIALOGUE_SHOW`: `u16 session, u32 key, u16 node, u16 visible-options mask, u16 npc net_id` (about 12 B). `DIALOGUE_CHOOSE`:
+`DIALOGUE_SHOW`: `u16 session, u32 key, u16 node, u16 visible-options mask, u16 npc` (13 B; `npc` is the `Interactable.index`, since service NPCs are markers of the scene). `DIALOGUE_CHOOSE`:
 `u16 session, u8 option`. The server checks a live session, a visible option, the conditions again and distance ≤ 5 m;
 moving beyond 6 m closes it. The NPC stops and faces the player during the session.
 
@@ -584,7 +584,8 @@ integrated the same hooks go where `zone_server.gd` has them today.
 | `scripts/server/ai/creature_body.gd` | server | light body |
 | `scripts/server/ai/ambient_npc_system.gd` | server | ambient and service |
 | `scripts/server/zone/zone_interactions.gd` | server (TEC-65 subsystem) | `INTERACT_*`, channels, dispatch to services |
-| `scripts/server/dialogue/dialogue_service.gd` | server | sessions and validation |
+| `scripts/server/zone/zone_dialogues.gd` | server (TEC-65 subsystem) | dialogue sessions and validation (MUN-18) |
+| `scripts/shared/dialogue/*.gd` | shared | `DialogueDefinition` and its parts, `DialogueRules`, `DialogueCatalog`, `DialogueValidator` |
 | `scripts/client/world/interaction_detector.gd` | client | the "Press E" prompt (UI-27) |
 | `scripts/client/ui/dialogue_window.gd` | client | the dialogue window (UI-28) |
 | `scripts/client/npc_visual_catalog.gd` | client | `visual_id` → humanoid scene (outfit, tint, scale) or creature |
