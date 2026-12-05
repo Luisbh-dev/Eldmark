@@ -41,6 +41,9 @@ extends Resource
 ## The two consumables (potions), in button order: CONSUMABLE_1 (R) and CONSUMABLE_2 (T). With
 ## none (test catalogs) there are no potions.
 @export var consumables: Array[AbilityDefinition] = []
+## Effects the catalog registers even if no attack or ability applies them yet (CMB-46: the ones that passives,
+## areas and ultimates will grant). The server applies them by id; the client needs them to draw their icons.
+@export var statuses: Array[StatusEffectDefinition] = []
 ## Shared cooldown (s) of the consumables.
 @export var consumable_cooldown_s: float = 20.0
 ## Canonical aiming (docs/abilities.md, section 4.4): height of the camera pivot above the

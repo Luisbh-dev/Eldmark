@@ -5,7 +5,13 @@
 [ext_resource type="Resource" path="res://data/combat/shared/consumables/potion_health.tres" id="3_potion_health"]
 [ext_resource type="Resource" path="res://data/combat/shared/consumables/potion_stamina.tres" id="4_potion_stamina"]
 [ext_resource type="Resource" path="res://data/combat/templates/squire.tres" id="5_squire"]
-
+[ext_resource type="Resource" path="res://data/combat/shared/status/fortified.tres" id="s_fortified"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/healing_down.tres" id="s_healing_down"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/lifesteal.tres" id="s_lifesteal"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/unstoppable.tres" id="s_unstoppable"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/vulnerable.tres" id="s_vulnerable"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/weaken.tres" id="s_weaken"]
+[ext_resource type="Script" path="res://scripts/shared/combat/status_effect_definition.gd" id="s_script"]
 [resource]
 script = ExtResource("1_rules")
 stamina_max = 1000
@@ -24,6 +30,7 @@ downed_turn_rate = 3.0
 revive_s = 3.0
 execute_s = 1.0
 consumables = Array[ExtResource("2_ability")]([ExtResource("3_potion_health"), ExtResource("4_potion_stamina")])
+statuses = Array[ExtResource("s_script")]([ExtResource("s_fortified"), ExtResource("s_healing_down"), ExtResource("s_lifesteal"), ExtResource("s_unstoppable"), ExtResource("s_vulnerable"), ExtResource("s_weaken")])
 consumable_cooldown_s = 20.0
 aim_pivot_height = 1.6
 aim_shoulder_offset = 0.6

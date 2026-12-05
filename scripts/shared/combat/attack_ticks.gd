@@ -50,6 +50,8 @@ var charge_damage_scale: float = 1.0
 var stun_ticks: int = 0
 ## ID of the [StatusTicks] it applies to whoever is hit (0 = none).
 var on_hit_status_id: int = 0
+## Applications of it per hit (CMB-46).
+var on_hit_status_applications: int = 1
 
 
 ## First tick (relative to the action) of the active hit.

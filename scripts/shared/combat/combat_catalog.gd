@@ -318,6 +318,8 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		for pool_def: AbilityDefinition in weapon_def.ability_pool:
 			if pool_def != null:
 				_add_unique(ability_defs, pool_def)
+	for status_def: StatusEffectDefinition in rules_value.statuses:
+		_add_if_set(status_defs, status_def)
 	for ability_res: Resource in ability_defs:
 		var ability_def: AbilityDefinition = ability_res as AbilityDefinition
 		_add_if_set(projectile_defs, ability_def.projectile)
@@ -584,6 +586,7 @@ static func _convert_attack(definition: AttackDefinition, id: int,
 	ticks.charge_damage_scale = definition.charge_damage_scale
 	ticks.stun_ticks = seconds_to_ticks(definition.stun_s)
 	ticks.on_hit_status_id = _id_of(status_by_def, definition.on_hit_status)
+	ticks.on_hit_status_applications = definition.on_hit_status_applications
 
 	if definition.windup_s < 0.0 or definition.active_s < 0.0 or definition.recovery_s < 0.0:
 		errors.append("%s: las duraciones no pueden ser negativas" % label)
@@ -616,6 +619,8 @@ static func _convert_attack(definition: AttackDefinition, id: int,
 			errors.append("%s: velocidad del proyectil fuera de rango (0-%.2f m/s)" % [
 				label, _MAX_PROJECTILE_SPEED,
 			])
+	if definition.on_hit_status_applications < 1 or definition.on_hit_status_applications > 10:
+		errors.append("%s: on_hit_status_applications debe estar entre 1 y 10" % label)
 	if definition.heavy:
 		if ticks.charge_min_ticks < 1 or ticks.charge_max_ticks < ticks.charge_min_ticks \
 				or ticks.charge_max_ticks > _MAX_CHARGE_TICKS:
@@ -808,6 +813,7 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	ticks.projectile_spread_deg = definition.projectile_spread_deg
 	ticks.projectile_speed_mps = definition.projectile_speed_mps
 	ticks.self_status_id = _id_of(status_by_def, definition.self_status)
+	ticks.self_status_applications = definition.self_status_applications
 	ticks.self_heal = definition.self_heal
 	ticks.interrupt_on_damage = definition.interrupt_on_damage
 	ticks.wall_half_extents = definition.wall_half_extents
@@ -842,6 +848,7 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	hit.stun_ticks = seconds_to_ticks(definition.stun_s)
 	hit.knockback_speed = definition.knockback_speed
 	hit.on_hit_status_id = _id_of(status_by_def, definition.target_status)
+	hit.on_hit_status_applications = definition.target_status_applications
 	ticks.hit = hit
 
 	# Validation (docs/abilities.md, section 2.2).
@@ -850,6 +857,8 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 		errors.append("%s: las duraciones no pueden ser negativas" % label)
 	if ticks.active_ticks < 1:
 		errors.append("%s: el activo debe durar al menos un tick (el del compromiso)" % label)
+	if definition.target_status_applications < 1 or definition.target_status_applications > 10 			or definition.self_status_applications < 1 or definition.self_status_applications > 10:
+		errors.append("%s: las aplicaciones de efecto deben estar entre 1 y 10" % label)
 	if ticks.channel and ticks.recovery_ticks != 0:
 		errors.append("%s: una canalización no lleva recuperación" % label)
 	if ticks.is_consumable():
@@ -938,6 +947,10 @@ static func _convert_status(definition: StatusEffectDefinition, id: int,
 		errors.append("%s: SLOW lleva move_speed_scale > 0" % label)
 	if definition.pulse_amount < 0:
 		errors.append("%s: pulse_amount negativo" % label)
+	if _is_fraction_kind(definition.kind) and (definition.magnitude <= 0.0 or definition.magnitude > 1.0):
+		errors.append("%s: magnitude debe estar en (0, 1]" % label)
+	if (definition.kind == StatusEffectDefinition.Kind.UNSTOPPABLE or _is_fraction_kind(definition.kind)) 			and definition.pulse_amount != 0:
+		errors.append("%s: este tipo de efecto no lleva pulsos" % label)
 	if ticks.has_pulses():
 		if ticks.pulse_ticks < 1:
 			errors.append("%s: los pulsos deben separarse al menos un tick" % label)
@@ -947,6 +960,11 @@ static func _convert_status(definition: StatusEffectDefinition, id: int,
 	if definition.damage_type < 0 or definition.damage_type > _MAX_DAMAGE_TYPE:
 		errors.append("%s: damage_type fuera de rango (0-%d)" % [label, _MAX_DAMAGE_TYPE])
 	return ticks
+
+
+# The CMB-46 kinds whose magnitude is a positive fraction per stack.
+static func _is_fraction_kind(kind: int) -> bool:
+	return kind == StatusEffectDefinition.Kind.FORTIFY or kind == StatusEffectDefinition.Kind.VULNERABLE 			or kind == StatusEffectDefinition.Kind.WEAKEN or kind == StatusEffectDefinition.Kind.HEALING_DOWN 			or kind == StatusEffectDefinition.Kind.LIFESTEAL
 
 
 static func _convert_projectile(definition: ProjectileDefinition, id: int,
