@@ -288,6 +288,8 @@ var _npcs: Dictionary[int, BotBrain] = {}
 var _combat: CombatDirector
 var _fortresses: FortressController = null
 var _npc_system: NpcSpawnerSystem = null
+# The civilians that walk routes (MUN-19); they are not entities.
+var _ambient_npcs: AmbientNpcSystem = AmbientNpcSystem.new()
 var _scores: ScoreKeeper = ScoreKeeper.new()
 # The fortress records and their history on the platform (docs/platform.md §8); null without it.
 var _fortress_persistence: FortressPersistence = null
@@ -618,6 +620,7 @@ func start(config: ServerConfig, world: Node3D, transport: NetTransport,
 		_fortress_persistence.load_records(_platform.fortress_records(), _tick)
 		_fortresses.war_event_emitted.connect(_fortress_persistence.on_war_event)
 	_setup_npcs(world)
+	_ambient_npcs.setup(world)
 	_zone_interactions.setup(world)
 	_zone_interactions.content_granter = Callable(self, "_grant_world_item")
 	_commands.audit_sink = Callable(self, "_log")
@@ -791,6 +794,11 @@ func get_safe_areas() -> SafeAreas:
 ## [method FortressController.on_captain_died] and [method FortressController.set_guards_alive].
 func get_fortresses() -> FortressController:
 	return _fortresses
+
+
+## The ambient NPCs of the zone (civilians on routes, MUN-19).
+func get_ambient_npcs() -> AmbientNpcSystem:
+	return _ambient_npcs
 
 
 ## The NPC spawner system (posts, navigation, records). null before [method start] or with
@@ -1141,6 +1149,7 @@ func _physics_process(delta: float) -> void:
 	_metrics.end_section(SECTION_WAR)
 	_zone_interactions.step(s)
 	_zone_dialogues.step(s)
+	_ambient_npcs.step(s)
 	if _npc_system != null:
 		_metrics.begin_section(SECTION_NPC)
 		_npc_system.step(s)

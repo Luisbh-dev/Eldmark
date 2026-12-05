@@ -760,7 +760,12 @@ func _setup_interaction(character: PlayerCharacter) -> void:
 	for item: Interactable in _interaction.get_registry().get_all():
 		if item.type == Interactable.Type.NPC and item.source is Node3D:
 			ServiceNpcBody.attach(item.source as Node3D, item.source.get(&"realm"))
-	_interaction_ui = [prompt, window, dialogue]
+	# The civilians that walk their routes: the same simulation as the server, read at the estimated server tick.
+	var ambient := AmbientNpcView.new()
+	ambient.name = "AmbientNpcView"
+	add_child(ambient)
+	ambient.bind(_world, func() -> int: return _client.get_estimated_server_tick() if _client != null else 0)
+	_interaction_ui = [prompt, window, dialogue, ambient]
 
 
 # Frees the detector and the prompt and window it built (a session ends or restarts).

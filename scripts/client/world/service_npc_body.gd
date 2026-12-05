@@ -11,7 +11,7 @@ const NODE_NAME: String = "ServiceBody"
 
 ## Stands a character at [param marker], of the people of the realm named [param realm_id]. Returns the visual, or null if the
 ## marker already has a body or the character could not be built.
-static func attach(marker: Node3D, realm_id: StringName) -> HumanoidVisual:
+static func attach(marker: Node3D, realm_id: StringName, with_nameplate: bool = true) -> HumanoidVisual:
 	if marker == null or marker.has_node(NODE_NAME):
 		return null
 	var scene: PackedScene = load("res://scenes/characters/player_character.tscn") as PackedScene
@@ -30,7 +30,8 @@ static func attach(marker: Node3D, realm_id: StringName) -> HumanoidVisual:
 	var realm_code: int = _code_of(realm_id)
 	AppearanceApplier.apply_bytes(visual, PackedByteArray(), realm_code)
 	visual.set_unarmed()
-	_add_nameplate(marker, DialogueTexts.speaker(StringName(marker.get(&"object_id"))))
+	if with_nameplate and marker.get(&"object_id") != null:
+		_add_nameplate(marker, DialogueTexts.speaker(StringName(marker.get(&"object_id"))))
 	return visual
 
 
