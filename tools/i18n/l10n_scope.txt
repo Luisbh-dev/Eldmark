@@ -20,3 +20,7 @@ scripts/client/l10n/name_rule_text.gd
 # L1c: the title screen (sign in, forgot password) and the base of the front screens.
 scripts/client/ui/front_screen.gd
 scripts/client/ui/title_screen.gd
+
+# MUN-13: the world data (place names and pass prompts).
+data/zones/*.tres
+data/dungeons/*.tres

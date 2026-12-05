@@ -13,6 +13,411 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
+#: data/dungeons/dg_flame_foundry.tres
+#: data/zones/dg_flame_foundry.tres
+msgctxt "place"
+msgid "Flame Foundry"
+msgstr "Fundición de la Llama"
+
+#: data/dungeons/dg_last_king.tres
+#: data/zones/dg_last_king.tres
+msgctxt "place"
+msgid "Last King's Chamber"
+msgstr "Cámara del Último Rey"
+
+#: data/dungeons/dg_oath_archive.tres
+#: data/zones/dg_oath_archive.tres
+msgctxt "place"
+msgid "Oath Archive"
+msgstr "Archivo del Juramento"
+
+#: data/dungeons/dg_ossuaries.tres
+#: data/zones/dg_ossuaries.tres
+msgctxt "place"
+msgid "Ossuaries of Eld"
+msgstr "Osarios de Eld"
+
+#: data/dungeons/dg_sundering_roots.tres
+#: data/zones/dg_sundering_roots.tres
+msgctxt "place"
+msgid "Sundering Roots"
+msgstr "Raíces de la Quiebra"
+
+#: data/dungeons/dg_sunken_aqueduct.tres
+#: data/zones/dg_sunken_aqueduct.tres
+msgctxt "place"
+msgid "Sunken Aqueduct"
+msgstr "Acueducto Hundido"
+
+#: data/zones/amber_fields.tres
+msgctxt "place"
+msgid "Amber Fields"
+msgstr "Campos de Ambre"
+
+#: data/zones/amber_fields.tres
+#: data/zones/lirien_forest.tres
+#: data/zones/vaucelle_heights.tres
+msgctxt "place_prompt"
+msgid "Cross to Morvel Marsh"
+msgstr "Cruzar a la Ciénaga de Morvel"
+
+#: data/zones/amber_fields.tres
+#: data/zones/lirien_forest.tres
+msgctxt "place_prompt"
+msgid "Cross to Valcorin"
+msgstr "Cruzar a Valcorin"
+
+#: data/zones/ash_waste.tres
+msgctxt "place"
+msgid "Ash Waste"
+msgstr "Yermo de Ceniza"
+
+#: data/zones/ash_waste.tres
+#: data/zones/ossar_forges.tres
+msgctxt "place_prompt"
+msgid "Cross to Qesh Salt Flats"
+msgstr "Cruzar a los Salares de Qesh"
+
+#: data/zones/ash_waste.tres
+#: data/zones/kassar.tres
+msgctxt "place_prompt"
+msgid "Cross to Ruhn Canyons"
+msgstr "Cruzar a los Cañones de Ruhn"
+
+#: data/zones/ash_waste.tres
+#: data/zones/kassar.tres
+msgctxt "place_prompt"
+msgid "Cross to Thal Oasis"
+msgstr "Cruzar al Oasis de Thal"
+
+#: data/zones/ash_waste.tres
+#: data/zones/grimfell.tres
+#: data/zones/morvel_marsh.tres
+msgctxt "place_prompt"
+msgid "Enter the Sunken Aqueduct"
+msgstr "Entrar en el Acueducto Hundido"
+
+#: data/zones/dg_flame_foundry.tres
+msgctxt "place_prompt"
+msgid "Leave the Flame Foundry"
+msgstr "Salir de la Fundición de la Llama"
+
+#: data/zones/dg_last_king.tres
+msgctxt "place_prompt"
+msgid "Leave the Last King's Chamber"
+msgstr "Salir de la Cámara del Último Rey"
+
+#: data/zones/dg_oath_archive.tres
+msgctxt "place_prompt"
+msgid "Leave the Oath Archive"
+msgstr "Salir del Archivo del Juramento"
+
+#: data/zones/dg_ossuaries.tres
+msgctxt "place_prompt"
+msgid "Leave the Ossuaries of Eld"
+msgstr "Salir de los Osarios de Eld"
+
+#: data/zones/dg_sundering_roots.tres
+msgctxt "place_prompt"
+msgid "Leave the Sundering Roots"
+msgstr "Salir de las Raíces de la Quiebra"
+
+#: data/zones/dg_sunken_aqueduct.tres
+msgctxt "place_prompt"
+msgid "Leave the Sunken Aqueduct"
+msgstr "Salir del Acueducto Hundido"
+
+#: data/zones/eldrun.tres
+msgctxt "place"
+msgid "Eldrun"
+msgstr "Eldrun"
+
+#: data/zones/eldrun.tres
+#: data/zones/ossar_forges.tres
+msgctxt "place_prompt"
+msgid "Go through the Ash Gate"
+msgstr "Atravesar la Puerta de Ceniza"
+
+#: data/zones/eldrun.tres
+#: data/zones/ossar_forges.tres
+msgctxt "place_prompt"
+msgid "Go through the Canyon Gate"
+msgstr "Atravesar la Puerta del Cañón"
+
+#: data/zones/eldrun.tres
+#: data/zones/penitent_plains.tres
+msgctxt "place_prompt"
+msgid "Go through the Gate of the Penitents"
+msgstr "Atravesar la Puerta de los Penitentes"
+
+#: data/zones/eldrun.tres
+#: data/zones/penitent_plains.tres
+msgctxt "place_prompt"
+msgid "Go through the Golden Gate"
+msgstr "Atravesar la Puerta Áurea"
+
+#: data/zones/eldrun.tres
+#: data/zones/wolf_march.tres
+msgctxt "place_prompt"
+msgid "Go through the Hrafn Gate"
+msgstr "Atravesar la Puerta de Hrafn"
+
+#: data/zones/eldrun.tres
+#: data/zones/wolf_march.tres
+msgctxt "place_prompt"
+msgid "Go through the Wolf Gate"
+msgstr "Atravesar la Puerta del Lobo"
+
+#: data/zones/grimfell.tres
+msgctxt "place"
+msgid "Grimfell"
+msgstr "Grimfell"
+
+#: data/zones/grimfell.tres
+#: data/zones/isenholm.tres
+#: data/zones/vado_gris.tres
+msgctxt "place_prompt"
+msgid "Cross to Hondal"
+msgstr "Cruzar a Hondal"
+
+#: data/zones/grimfell.tres
+#: data/zones/wolf_march.tres
+msgctxt "place_prompt"
+msgid "Cross to Hrimvald Glacier"
+msgstr "Cruzar al Glaciar de Hrimvald"
+
+#: data/zones/grimfell.tres
+#: data/zones/isenholm.tres
+msgctxt "place_prompt"
+msgid "Cross to Skarven"
+msgstr "Cruzar a Skarven"
+
+#: data/zones/hondal.tres
+msgctxt "place"
+msgid "Granvik"
+msgstr "Granvik"
+
+#: data/zones/hondal.tres
+msgctxt "place"
+msgid "Hondal"
+msgstr "Hondal"
+
+#: data/zones/hondal.tres
+msgctxt "place"
+msgid "Mill Crossing"
+msgstr "Paso del Molino"
+
+#: data/zones/hondal.tres
+#: data/zones/hrimvald.tres
+#: data/zones/skarven.tres
+msgctxt "place_prompt"
+msgid "Cross to Grimfell"
+msgstr "Cruzar a Grimfell"
+
+#: data/zones/hondal.tres
+#: data/zones/skarven.tres
+msgctxt "place_prompt"
+msgid "Cross to Isenholm"
+msgstr "Cruzar a Isenholm"
+
+#: data/zones/hondal.tres
+msgctxt "place_prompt"
+msgid "Cross to Vado Gris"
+msgstr "Cruzar a Vado Gris"
+
+#: data/zones/hrimvald.tres
+msgctxt "place"
+msgid "Hrimvald Glacier"
+msgstr "Glaciar de Hrimvald"
+
+#: data/zones/hrimvald.tres
+msgctxt "place_prompt"
+msgid "Cross to Wolf March"
+msgstr "Cruzar a la Marca del Lobo"
+
+#: data/zones/hrimvald.tres
+#: data/zones/qesh_flats.tres
+#: data/zones/vaucelle_heights.tres
+msgctxt "place_prompt"
+msgid "Enter the Flame Foundry"
+msgstr "Entrar en la Fundición de la Llama"
+
+#: data/zones/hrimvald.tres
+#: data/zones/qesh_flats.tres
+#: data/zones/vaucelle_heights.tres
+msgctxt "place_prompt"
+msgid "Enter the Oath Archive"
+msgstr "Entrar en el Archivo del Juramento"
+
+#: data/zones/isenholm.tres
+msgctxt "place"
+msgid "Isenholm"
+msgstr "Isenholm"
+
+#: data/zones/isenholm.tres
+msgctxt "place"
+msgid "Isenholm City Gate"
+msgstr "Puerta de la ciudad de Isenholm"
+
+#: data/zones/kassar.tres
+msgctxt "place"
+msgid "Kassar"
+msgstr "Kassar"
+
+#: data/zones/kassar.tres
+msgctxt "place"
+msgid "Kassar Crossroads"
+msgstr "Encrucijada de Kassar"
+
+#: data/zones/lirien_forest.tres
+msgctxt "place"
+msgid "Lirien Forest"
+msgstr "Bosque de Lirien"
+
+#: data/zones/lirien_forest.tres
+#: data/zones/ruhn_canyons.tres
+#: data/zones/skarven.tres
+msgctxt "place_prompt"
+msgid "Enter the Ossuaries of Eld"
+msgstr "Entrar en los Osarios de Eld"
+
+#: data/zones/morvel_marsh.tres
+msgctxt "place"
+msgid "Morvel Marsh"
+msgstr "Ciénaga de Morvel"
+
+#: data/zones/morvel_marsh.tres
+#: data/zones/valcorin.tres
+msgctxt "place_prompt"
+msgid "Cross to Amber Fields"
+msgstr "Cruzar a los Campos de Ambre"
+
+#: data/zones/morvel_marsh.tres
+#: data/zones/valcorin.tres
+msgctxt "place_prompt"
+msgid "Cross to Lirien Forest"
+msgstr "Cruzar al Bosque de Lirien"
+
+#: data/zones/morvel_marsh.tres
+#: data/zones/penitent_plains.tres
+msgctxt "place_prompt"
+msgid "Cross to Vaucelle Heights"
+msgstr "Cruzar a los Altos de Vaucelle"
+
+#: data/zones/ossar_forges.tres
+msgctxt "place"
+msgid "Ossar Forges"
+msgstr "Forjas de Ossar"
+
+#: data/zones/ossar_forges.tres
+msgctxt "place"
+msgid "Ossar Forges Bastion"
+msgstr "Bastión de las Forjas de Ossar"
+
+#: data/zones/ossar_forges.tres
+#: data/zones/penitent_plains.tres
+#: data/zones/wolf_march.tres
+msgctxt "place_prompt"
+msgid "Enter the Last King's Chamber"
+msgstr "Entrar en la Cámara del Último Rey"
+
+#: data/zones/ossar_forges.tres
+#: data/zones/penitent_plains.tres
+#: data/zones/wolf_march.tres
+msgctxt "place_prompt"
+msgid "Enter the Sundering Roots"
+msgstr "Entrar en las Raíces de la Quiebra"
+
+#: data/zones/penitent_plains.tres
+msgctxt "place"
+msgid "Penitent Plains"
+msgstr "Llanos del Penitente"
+
+#: data/zones/penitent_plains.tres
+msgctxt "place"
+msgid "Penitent Plains Bastion"
+msgstr "Bastión de los Llanos del Penitente"
+
+#: data/zones/qesh_flats.tres
+msgctxt "place"
+msgid "Qesh Salt Flats"
+msgstr "Salares de Qesh"
+
+#: data/zones/qesh_flats.tres
+#: data/zones/ruhn_canyons.tres
+#: data/zones/thal_oasis.tres
+msgctxt "place_prompt"
+msgid "Cross to Ash Waste"
+msgstr "Cruzar al Yermo de Ceniza"
+
+#: data/zones/qesh_flats.tres
+msgctxt "place_prompt"
+msgid "Cross to Ossar Forges"
+msgstr "Cruzar a las Forjas de Ossar"
+
+#: data/zones/ruhn_canyons.tres
+msgctxt "place"
+msgid "Ruhn Canyons"
+msgstr "Cañones de Ruhn"
+
+#: data/zones/ruhn_canyons.tres
+#: data/zones/thal_oasis.tres
+msgctxt "place_prompt"
+msgid "Cross to Kassar"
+msgstr "Cruzar a Kassar"
+
+#: data/zones/skarven.tres
+msgctxt "place"
+msgid "Skarven"
+msgstr "Skarven"
+
+#: data/zones/test_world.tres
+#: scripts/client/ui/loading_screen.gd
+msgctxt "place"
+msgid "Test Zone"
+msgstr "Zona de pruebas"
+
+#: data/zones/thal_oasis.tres
+msgctxt "place"
+msgid "Thal Oasis"
+msgstr "Oasis de Thal"
+
+#: data/zones/vado_gris.tres
+#: scripts/client/ui/loading_screen.gd
+msgctxt "place"
+msgid "Vado Gris"
+msgstr "Vado Gris"
+
+#: data/zones/valcorin.tres
+msgctxt "place"
+msgid "Valcorin"
+msgstr "Valcorin"
+
+#: data/zones/valcorin.tres
+msgctxt "place"
+msgid "Valcorin Crossroads"
+msgstr "Encrucijada de Valcorin"
+
+#: data/zones/vaucelle_heights.tres
+msgctxt "place"
+msgid "Vaucelle Heights"
+msgstr "Altos de Vaucelle"
+
+#: data/zones/vaucelle_heights.tres
+msgctxt "place_prompt"
+msgid "Cross to Penitent Plains"
+msgstr "Cruzar a los Llanos del Penitente"
+
+#: data/zones/wolf_march.tres
+msgctxt "place"
+msgid "Wolf March"
+msgstr "Marca del Lobo"
+
+#: data/zones/wolf_march.tres
+msgctxt "place"
+msgid "Wolf March Bastion"
+msgstr "Bastión de la Marca del Lobo"
+
 #: scenes/ui/realm_select.tscn
 msgid "Choose your realm"
 msgstr "Elige tu reino"
@@ -796,16 +1201,6 @@ msgstr "{open_settings} abre los ajustes y {toggle_help} muestra u oculta la lí
 msgctxt "loading_tip"
 msgid "{primary_attack} attacks, {block} blocks and {dodge} dodges. Every action costs stamina."
 msgstr "{primary_attack} ataca, {block} bloquea y {dodge} esquiva. Cada acción gasta resistencia."
-
-#: scripts/client/ui/loading_screen.gd
-msgctxt "place"
-msgid "Test Zone"
-msgstr "Zona de pruebas"
-
-#: scripts/client/ui/loading_screen.gd
-msgctxt "place"
-msgid "Vado Gris"
-msgstr "Vado Gris"
 
 #: scripts/client/ui/settings_menu.gd
 msgid "All settings except the language will return to their default values."
