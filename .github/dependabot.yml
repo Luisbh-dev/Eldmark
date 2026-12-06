@@ -24,6 +24,11 @@ updates:
     groups:
       go-dependencies:
         patterns: ["*"]
+    # The toolchain the workflows install (setup-go reads the `go` directive of platform/go.mod) is held
+    # at 1.26 as well, for the same reason as the builder image below.
+    ignore:
+      - dependency-name: "golang"
+        update-types: ["version-update:semver-minor", "version-update:semver-major"]
 
   # Base images of the platform container.
   - package-ecosystem: docker
@@ -32,9 +37,10 @@ updates:
       interval: weekly
     commit-message:
       prefix: "Platform"
-    # golang 1.27 is held back: govulncheck v1.1.4 (the latest) panics while analysing with Go 1.27
-    # (x/tools v0.29.0, "unexpected expr: *ast.KeyValueExpr"), so the govulncheck job in codeql.yml fails.
-    # Patch releases of 1.26 still come. Remove this once a govulncheck that supports 1.27 exists.
+    # golang 1.27 is held back: govulncheck v1.1.4 (the version pinned in codeql.yml) panics while analysing
+    # with Go 1.27 (x/tools v0.29.0, "unexpected expr: *ast.KeyValueExpr"), so the govulncheck job fails.
+    # Newer x/vuln releases exist (up to v1.10.0): bump the pin and drop this hold once one is verified with
+    # Go 1.27. Patch releases of 1.26 still come.
     ignore:
       - dependency-name: "golang"
         update-types: ["version-update:semver-minor", "version-update:semver-major"]

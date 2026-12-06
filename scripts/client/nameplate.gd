@@ -108,6 +108,12 @@ func configure(net_id: int, text: String, color: Color, show_name: bool, show_ba
 	_fraction = clampf(health_fraction, 0.0, 1.0)
 	_ally = ally
 	_alpha = clampf(alpha, 0.0, 1.0)
+	# The pool hands a plate to another entity without releasing it: what the previous one left as an NPC
+	# (rank frame, subtitle, difficulty color) must not stay on a player's plate.
+	_rank = -1
+	_subtitle = ""
+	_con = Con.WHITE
+	_level_color = LEVEL_COLOR
 	modulate.a = _alpha
 	queue_redraw()
 

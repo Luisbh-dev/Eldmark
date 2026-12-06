@@ -19,17 +19,41 @@ var _by_key: Dictionary[int, Interactable] = {}
 var _cells: Dictionary[Vector2i, Array] = {}
 
 
-## Builds the registry from the [InteractableNode]s of [param world] (the nodes of [constant GROUP] below it, in tree
+## Builds the registry from the [InteractableNode]s of [param world] (the nodes of [constant GROUP] below it, in scene
 ## order: the order is the [member Interactable.index] and must be the same on both sides).
 static func from_world(world: Node) -> InteractableRegistry:
 	var registry := InteractableRegistry.new()
 	if world == null or not world.is_inside_tree():
 		return registry
-	var nodes: Array[Node] = world.get_tree().get_nodes_in_group(GROUP)
-	for node: Node in nodes:
+	var nodes: Array[Node] = []
+	for node: Node in world.get_tree().get_nodes_in_group(GROUP):
 		if world.is_ancestor_of(node) and node.has_method(&"to_interactable"):
-			registry.add(node.call(&"to_interactable") as Interactable)
+			nodes.append(node)
+	# get_nodes_in_group() returns the nodes in the order of add_to_group(), which the engine does not promise to be
+	# the scene order (a node that joins later goes last). The index is the object's wire identity, so it is assigned
+	# in scene order: by the child index under the world, which both sides read from the same scene.
+	nodes.sort_custom(func(a: Node, b: Node) -> bool: return _before(_order_key(world, a), _order_key(world, b)))
+	for node: Node in nodes:
+		registry.add(node.call(&"to_interactable") as Interactable)
 	return registry
+
+
+## Child indexes from [param world] down to [param node]: the scene order of the node.
+static func _order_key(world: Node, node: Node) -> Array[int]:
+	var key: Array[int] = []
+	var current: Node = node
+	while current != null and current != world:
+		key.push_front(current.get_index())
+		current = current.get_parent()
+	return key
+
+
+## true if [param a] comes before [param b] (a prefix comes first).
+static func _before(a: Array[int], b: Array[int]) -> bool:
+	for i: int in mini(a.size(), b.size()):
+		if a[i] != b[i]:
+			return a[i] < b[i]
+	return a.size() < b.size()
 
 
 ## Adds [param item], giving it the next index. false (nothing added) if its key is taken: two ids with the same

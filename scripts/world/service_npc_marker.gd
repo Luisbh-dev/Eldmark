@@ -14,7 +14,7 @@ extends InteractableNode
 @export var npc_tag: StringName = &""
 ## The proper name ("Torvald").
 @export var npc_name: String = ""
-@export var role: ServiceNpcRole.Role = ServiceNpcRole.Role.CIVILIAN
+@export var role: NpcRole.Role = NpcRole.Role.CIVILIAN
 ## The capital this NPC serves ("isenholm"), empty outside a capital. The validator counts the required roles per capital.
 @export var capital: StringName = &""
 

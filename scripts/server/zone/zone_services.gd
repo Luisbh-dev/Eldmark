@@ -47,12 +47,12 @@ func set_provider(kind: int, provider: Callable) -> void:
 		_providers.erase(kind)
 
 
-## The role of the NPC [param npc] (a [enum ServiceNpcRole.Role]); CIVILIAN if its marker has none.
+## The role of the NPC [param npc] (a [enum NpcRole.Role]); CIVILIAN if its marker has none.
 static func role_of(npc: Interactable) -> int:
 	if npc == null or npc.source == null:
-		return ServiceNpcRole.Role.CIVILIAN
+		return NpcRole.Role.CIVILIAN
 	var role: Variant = npc.source.get(&"role")
-	return int(role) if role != null else ServiceNpcRole.Role.CIVILIAN
+	return int(role) if role != null else NpcRole.Role.CIVILIAN
 
 
 ## The tag of the NPC [param npc] ([code]npc_tag[/code], or its object id).

@@ -201,6 +201,20 @@ func test_the_scene_registers_its_four_objects_on_both_sides() -> void:
 	assert_eq(other.by_key(Interactable.key_of(DOOR_KEY_ID)).index, 1, "a second build gives the same indexes")
 
 
+func test_the_index_follows_the_scene_and_not_the_order_of_the_group() -> void:
+	await _start()
+	var before: InteractableRegistry = InteractableRegistry.from_world(_world)
+	var last_id: StringName = before.by_index(4).id
+	# The engine returns the group in the order of add_to_group(): a node that rejoins goes last.
+	var door: Node = _world.get_node("Interactables/Door")
+	door.remove_from_group(InteractableRegistry.GROUP)
+	door.add_to_group(InteractableRegistry.GROUP)
+	var registry: InteractableRegistry = InteractableRegistry.from_world(_world)
+	assert_eq(registry.size(), 4)
+	assert_eq(registry.by_key(Interactable.key_of(DOOR_KEY_ID)).index, 1, "the door is still the first of the scene")
+	assert_eq(registry.by_index(4).id, last_id, "and the last one is still the last")
+
+
 func test_an_open_door_changes_the_collision_for_everyone() -> void:
 	var id: int = await _start(Vector3(0.0, 0.0, 0.0))
 	var door: InteractableNode = _world.get_node("Interactables/Door") as InteractableNode

@@ -20,19 +20,49 @@ const VISUAL_ONLY: Array[String] = [
 ]
 
 
+## Maximum time (s) waited for the Terrain3D nodes of a scene to have their regions loaded.
+const TERRAIN_LOAD_TIMEOUT_S: float = 5.0
+
+
 ## Hash of the gameplay layer of the scene at [param path] (hex sha256), or "" if it does not load. The
-## scene is put in the tree of [param tree] for a frame, because the terrain loads its regions when it enters it.
+## scene is put in the tree of [param tree] until its terrain has its regions, because the terrain loads them
+## when it enters it and the heights have to be in the hash.
 static func of_scene(path: String, tree: SceneTree) -> String:
-	var scene: PackedScene = load(path) as PackedScene
+	# Without the cache: whoever rebuilds the same path has to hash the new file, not the first one loaded.
+	var scene: PackedScene = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if scene == null:
 		return ""
 	var node: Node = scene.instantiate()
 	tree.root.add_child(node)
-	await tree.process_frame
+	var waited: float = 0.0
+	while not _terrain_ready(node) and waited < TERRAIN_LOAD_TIMEOUT_S:
+		await tree.create_timer(0.05).timeout
+		waited += 0.05
 	var result: String = compute(node)
 	tree.root.remove_child(node)
 	node.free()
 	return result
+
+
+## true if every Terrain3D under [param root] has its regions with their height map (or there is none).
+static func _terrain_ready(root: Node) -> bool:
+	if root.get_class() == "Terrain3D":
+		var data: Object = root.get("data")
+		if data == null:
+			return false
+		var regions: Dictionary = data.call("get_regions_all")
+		# No regions yet: either it has none (the wait runs out and the hash goes on without heights, as before)
+		# or they are still loading, which is what must not be hashed.
+		if regions.is_empty():
+			return false
+		for key: Variant in regions:
+			var region: Object = regions[key]
+			if (region.call("get_height_map") as Image) == null:
+				return false
+	for child: Node in root.get_children():
+		if not _terrain_ready(child):
+			return false
+	return true
 
 
 ## Hex sha256 of the canonical description of the gameplay layer under [param root].

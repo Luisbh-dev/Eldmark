@@ -9,7 +9,7 @@ const SCENE: String = "res://scenes/tests/service_npc_test.tscn"
 const CAMP_SCENE: String = "res://scenes/world/zones/vado_gris/vado_gris.tscn"
 const VARDHEIM: int = NetProtocol.Realm.VARDHEIM
 const Kind = DialogueAction.Kind
-const Role = ServiceNpcRole.Role
+const Role = NpcRole.Role
 
 var _viewport: SubViewport
 var _server: ZoneServer

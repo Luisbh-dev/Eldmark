@@ -198,7 +198,8 @@ func _rebuild_candidates() -> void:
 	_candidates_tick = tick
 	_candidates.clear()
 	_by_realm.clear()
-	for candidate: Combatant in combat.get_sorted():
+	# Only the awake combatants: a sleeping NPC (MUN-51) is not a target.
+	for candidate: Combatant in combat.get_active_sorted():
 		# An invisible GM is not a target for NPCs (docs/platform.md §9.1).
 		if candidate.is_dead() or candidate.immortal or candidate.is_protected(tick) or candidate.is_gm_invisible():
 			continue

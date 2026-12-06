@@ -596,11 +596,15 @@ func on_objective_ticks(fortress_id: StringName, net_id: int, ticks: int, s: int
 
 
 ## An NPC of [param npc] has died at tick [param s] (§6.2): each of [param contributors] (those who did at least 10 %
-## of the window's damage, [method DamageLedger.contributors]) receives the whole reward:
-## [member NpcDefinition.xp_reward] of XP and [member NpcDefinition.gold_reward] of gold (NPC_KILL, with the NPC as
-## reference). No merits. The zone does not call it if the NPC was defending a fortress in a forced cycle.
-func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int) -> void:
-	if npc == null or (npc.xp_reward <= 0 and npc.gold_reward <= 0):
+## of the window's damage, [method DamageLedger.contributors]) receives the whole reward: the XP of its level and rank
+## ([method NpcStats.xp_reward]; [param level] 0 takes the bottom of its range) and [member NpcDefinition.gold_reward] of
+## gold (NPC_KILL, with the NPC as reference). No merits. The zone does not call it if the NPC was defending a fortress in
+## a forced cycle.
+func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int, level: int = 0) -> void:
+	if npc == null:
+		return
+	var xp: int = NpcStats.xp_reward(npc, level if level > 0 else NpcStats.level_for(npc))
+	if xp <= 0 and npc.gold_reward <= 0:
 		return
 	for net_id: int in contributors:
 		var session: _Session = _collector(net_id)
@@ -610,7 +614,7 @@ func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int) -
 		if npc.gold_reward > 0:
 			_stats[&"gold"] += session.player.gain_currency(Currency.Code.GOLD, npc.gold_reward, EconomyReason.NPC_KILL,
 					LedgerEntry.RefKind.NPC, _ref_id(npc.id))
-		_grant_xp(session, npc.xp_reward, ProgressMessages.XpSource.NPC, s)
+		_grant_xp(session, xp, ProgressMessages.XpSource.NPC, s)
 
 
 ## Real capture of [param fortress_id] by [param owner_realm] at tick [param s]

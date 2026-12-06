@@ -279,7 +279,8 @@ func _rebuild_target_cache() -> void:
 	_targets_npc_by_realm.clear()
 	_targets_velocity_by_realm.clear()
 	_targets_downed_by_realm.clear()
-	for other: Combatant in _z._combat.get_sorted():
+	# Only the awake combatants: a sleeping NPC (MUN-51) is not a target.
+	for other: Combatant in _z._combat.get_active_sorted():
 		if other.is_dead() or other.immortal or other.is_protected(_z._tick) or other.is_gm_invisible():
 			continue
 		var other_position: Vector3 = other.entity.get_position()

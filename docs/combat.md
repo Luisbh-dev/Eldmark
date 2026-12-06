@@ -453,13 +453,17 @@ final   = roundi((raw − mitig.) × 1000 / (1000 + armor)),  minimum 1 if anyth
   phase 3). Armor 0 in phase 3.
 - **Phases 6-8.** The types become six: slashing 0, piercing 1, blunt 2, **fire 3** (the `ELEMENTAL` of phase 3, which no
   data used), **frost 4** and **light 5**. Armor is split in two classes, **physical** (types 0-2) and **elemental**
-  (types 3-5), and the resistances by type (CMB-07) apply on top. Mitigation is **relative to the reference armor** (I20):
+  (types 3-5), and the resistances by type (CMB-07) apply on top. Mitigation is **relative to the reference armor** (I20),
+  and the raw damage carries the attacker's `damage_scale` (status factors, level difference, projectiles):
 
   ```
-  final = roundi((raw − mitig.) × (1000 + armor_ref) / (1000 + armor)),  minimum 1 if anything is left
+  raw     = base × charge × crit × damage_scale
+  mitig.  = raw × (block_mitigation − mitigation_penalty)     (only if blocked)
+  final   = roundi((raw − mitig.) × (1000 + armor_ref) / (1000 + armor) × (1 − resistance/1000)),  minimum 1 if anything is left
   ```
 
-  `armor_ref` is the armor of the reference character, 393 physical (a medium set at item level 52; the elemental
+  `resistance` is the victim's resistance to the hit's type in permille, clamped to 0..1000 (a weakness, a negative one,
+  is not part of this phase); with 0 the factor is 1. `armor_ref` is the armor of the reference character, 393 physical (a medium set at item level 52; the elemental
   reference is defined with the item scale in [items.md](items.md)). A combatant with no equipment data (the dummy, bots, `test_world`
   with no progress) is given the reference armor, so a duel keeps the figures of the sheet in §12 and the formula reduces
   to the one above. Below the reference level the armor is lower and the damage received higher, but the player's own damage

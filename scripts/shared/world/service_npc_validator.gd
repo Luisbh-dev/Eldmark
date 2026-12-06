@@ -29,7 +29,7 @@ static func validate(records: Array[Dictionary], require_reserved: bool = true, 
 			problems.append("%s: npc_tag repeated (also on %s)" % [where, tags[tag]])
 		tags[tag] = record.get("node", "?")
 		_check_name(record, where, require_reserved, names, problems)
-		var role: int = record.get("role", ServiceNpcRole.Role.CIVILIAN)
+		var role: int = record.get("role", NpcRole.Role.CIVILIAN)
 		_check_dialogue(record, role, where, problems)
 		var capital: StringName = record.get("capital", &"")
 		if capital != &"":
@@ -37,7 +37,7 @@ static func validate(records: Array[Dictionary], require_reserved: bool = true, 
 				per_capital[capital] = {}
 			per_capital[capital][role] = int(per_capital[capital].get(role, 0)) + 1
 	for capital: StringName in per_capital:
-		for role: int in [ServiceNpcRole.Role.MASTER_OF_ORDERS, ServiceNpcRole.Role.MENTOR]:
+		for role: int in [NpcRole.Role.MASTER_OF_ORDERS, NpcRole.Role.MENTOR]:
 			var needed: int = ServiceNpcRole.required_in_capital(role, mentors)
 			var found: int = int(per_capital[capital].get(role, 0))
 			if found != needed:

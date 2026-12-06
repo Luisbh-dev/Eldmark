@@ -171,14 +171,18 @@ func _reward_npc_death(victim: NetEntity, s: int) -> void:
 	if _z._progress == null:
 		return
 	var definition: NpcDefinition = _npc_definition_of(victim)
-	if definition == null or (definition.xp_reward <= 0 and definition.gold_reward <= 0):
+	if definition == null:
+		return
+	# The XP of a scaling NPC comes from its level and rank (NpcStats); one that does not scale keeps its literal reward.
+	var level: int = victim.npc_level if victim.npc_level > 0 else NpcStats.level_for(definition)
+	if NpcStats.xp_reward(definition, level) <= 0 and definition.gold_reward <= 0:
 		return
 	var fortress_id: StringName = _z._fortresses.fortress_of_defender(victim.net_id) if _z._fortresses != null else &""
 	if not fortress_id.is_empty() and _z._fortresses.is_forced(fortress_id):
 		return
 	var combatant: Combatant = _z._combat.get_combatant(victim.net_id)
 	if combatant != null:
-		_z._progress.on_npc_killed(definition, combatant.ledger.contributors(s), s)
+		_z._progress.on_npc_killed(definition, combatant.ledger.contributors(s), s, level)
 
 
 # The definition of NPC [param entity] (that of the spawner system, which may override the catalog's in tests), or

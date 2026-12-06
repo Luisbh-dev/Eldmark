@@ -476,8 +476,9 @@ far; 810-849 reserved. New parameter types: 8 QUEST, 9 EVENT, 10 SPEC, 11 NPC, 1
   `merchant_vardheim`…), role, `dialogue_id`, services, post and a stroll of at most 3 m. Proper names are added to the
   reserved list of `NameRules` (SOC-01) with the validator, so nobody can take them.
 
-**As built (CV1 batch 3, lane J).** `ServiceNpcRole` (`scripts/shared/world/`) holds the roles with stable numbers and the
-services each one may open; `ServiceNpcMarker` (an `InteractableNode` of type NPC with `npc_tag`, `npc_name`, `role` and
+**As built (CV1 batch 3, lane J).** `ServiceNpcRole` (`scripts/shared/world/`) holds the services each role may open, keyed
+by the numbers of `NpcRole.Role` (the byte the NPC SPAWN tail carries, so there is one numbering for every role);
+`ServiceNpcMarker` (an `InteractableNode` of type NPC with `npc_tag`, `npc_name`, `role` and
 `capital`) marks the NPC in the zone scene; `ServiceNpcValidator` checks tags, names (`NameRules`, and reserved so nobody can
 take them), the dialogue against the role (an option that opens a service the role does not provide, or a service the dialogue
 never opens) and, per capital, one Master of the Orders and four mentors. The `ZoneServices` subsystem receives every OPEN_*

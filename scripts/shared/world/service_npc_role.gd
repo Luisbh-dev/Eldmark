@@ -1,53 +1,38 @@
 class_name ServiceNpcRole
 extends RefCounted
-## The roles of the service NPCs and the service each one may open (docs/npcs.md section 7.1, MUN-55). A role is a fixed
+## The services each role of a service NPC may open (docs/npcs.md section 7.1, MUN-55). The role is a fixed
 ## property of the NPC's marker in the zone scene: the server refuses to open a service the role does not provide, whatever a
 ## dialogue file says, so a typo in content cannot turn a mentor into a merchant.
 ## [br][br]
-## The numbers are stable: MUN-50 sends the role as one byte in the NPC SPAWN tail.
+## The numbering is [enum NpcRole.Role]'s, the one the NPC SPAWN tail carries (MUN-50): nothing here is a number of its own.
 ## [br][br]
 ## Shared; data only, no clock, no randomness.
 
-enum Role {
-	CIVILIAN = 0,
-	QUARTERMASTER = 1,
-	PROVISIONS_MERCHANT = 2,
-	ARMORER = 3,
-	ARTISAN = 4,
-	BANKER = 5,
-	MASTER_OF_ORDERS = 6,
-	MENTOR = 7,
-	CARAVAN_MASTER = 8,
-	QUEST_GIVER = 9,
-	INNKEEPER = 10,
-	TOWN_GUARD = 11,
-}
-
 const _IDS: Dictionary = {
-	Role.CIVILIAN: &"civilian",
-	Role.QUARTERMASTER: &"quartermaster",
-	Role.PROVISIONS_MERCHANT: &"provisions_merchant",
-	Role.ARMORER: &"armorer",
-	Role.ARTISAN: &"artisan",
-	Role.BANKER: &"banker",
-	Role.MASTER_OF_ORDERS: &"master_of_orders",
-	Role.MENTOR: &"mentor",
-	Role.CARAVAN_MASTER: &"caravan_master",
-	Role.QUEST_GIVER: &"quest_giver",
-	Role.INNKEEPER: &"innkeeper",
-	Role.TOWN_GUARD: &"town_guard",
+	NpcRole.Role.CIVILIAN: &"civilian",
+	NpcRole.Role.QUARTERMASTER: &"quartermaster",
+	NpcRole.Role.PROVISIONS_MERCHANT: &"provisions_merchant",
+	NpcRole.Role.ARMORER: &"armorer",
+	NpcRole.Role.ARTISAN: &"artisan",
+	NpcRole.Role.BANKER: &"banker",
+	NpcRole.Role.MASTER_OF_ORDERS: &"master_of_orders",
+	NpcRole.Role.MENTOR: &"mentor",
+	NpcRole.Role.CARAVAN_MASTER: &"caravan_master",
+	NpcRole.Role.QUEST_GIVER: &"quest_giver",
+	NpcRole.Role.INNKEEPER: &"innkeeper",
+	NpcRole.Role.TOWN_GUARD: &"town_guard",
 }
 
 # The services of each role (the [enum DialogueAction.Kind] of the window it opens). Roles that are absent open none: the
 # quest giver goes through the quest actions, the mentor and the innkeeper only talk.
 const _SERVICES: Dictionary = {
-	Role.QUARTERMASTER: [DialogueAction.Kind.OPEN_VENDOR],
-	Role.PROVISIONS_MERCHANT: [DialogueAction.Kind.OPEN_VENDOR],
-	Role.ARMORER: [DialogueAction.Kind.OPEN_VENDOR, DialogueAction.Kind.OPEN_REPAIR],
-	Role.ARTISAN: [DialogueAction.Kind.OPEN_VENDOR],
-	Role.BANKER: [DialogueAction.Kind.OPEN_BANK],
-	Role.MASTER_OF_ORDERS: [DialogueAction.Kind.OPEN_SPECIALIZATION],
-	Role.CARAVAN_MASTER: [DialogueAction.Kind.OPEN_TRAVEL],
+	NpcRole.Role.QUARTERMASTER: [DialogueAction.Kind.OPEN_VENDOR],
+	NpcRole.Role.PROVISIONS_MERCHANT: [DialogueAction.Kind.OPEN_VENDOR],
+	NpcRole.Role.ARMORER: [DialogueAction.Kind.OPEN_VENDOR, DialogueAction.Kind.OPEN_REPAIR],
+	NpcRole.Role.ARTISAN: [DialogueAction.Kind.OPEN_VENDOR],
+	NpcRole.Role.BANKER: [DialogueAction.Kind.OPEN_BANK],
+	NpcRole.Role.MASTER_OF_ORDERS: [DialogueAction.Kind.OPEN_SPECIALIZATION],
+	NpcRole.Role.CARAVAN_MASTER: [DialogueAction.Kind.OPEN_TRAVEL],
 }
 
 
@@ -86,8 +71,8 @@ static func allows(role: int, kind: int) -> bool:
 ## How many NPCs of [param role] each capital must have (one Master of the Orders, one mentor per specialization of the slice).
 static func required_in_capital(role: int, mentors: int = 4) -> int:
 	match role:
-		Role.MASTER_OF_ORDERS:
+		NpcRole.Role.MASTER_OF_ORDERS:
 			return 1
-		Role.MENTOR:
+		NpcRole.Role.MENTOR:
 			return mentors
 	return 0
