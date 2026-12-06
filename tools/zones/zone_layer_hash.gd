@@ -20,21 +20,18 @@ const VISUAL_ONLY: Array[String] = [
 ]
 
 
-## Hash of the gameplay layer of the scene at [param path] (hex sha256), or "" if it does not load. The
-## scene is put in the tree of [param tree] for a frame, because the terrain loads its regions when it enters it.
-## [br][br]
-## The terrain's height maps are not in the hash (see [method _terrain_hash]): the terrain data is compared
-## as region files.
+## Hash of the gameplay layer of the scene at [param path] as it is stored (hex sha256), or "" if it does not
+## load. The scene is not put in the tree: there, the scripts of the zone build nodes and the terrain loads its
+## regions depending on the timing and on what was loaded before in the process, and the hash came out different
+## in every run. So the terrain's height maps are not in it either (they only exist once the terrain is in the
+## tree): the terrain data is compared as region files. [param tree] is kept for the callers.
 static func of_scene(path: String, tree: SceneTree) -> String:
 	# Without the cache: whoever rebuilds the same path has to hash the new file, not the first one loaded.
 	var scene: PackedScene = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
 	if scene == null:
 		return ""
 	var node: Node = scene.instantiate()
-	tree.root.add_child(node)
-	await tree.process_frame
 	var result: String = compute(node)
-	tree.root.remove_child(node)
 	node.free()
 	return result
 
@@ -134,13 +131,22 @@ static func _describe_shape(shape: Shape3D) -> String:
 	return ",".join(values)
 
 
-## Hash of the terrain's collision settings. The height maps of the regions are left out on purpose: read
-## from the live node they depend on how far the terrain has loaded (one frame, a cached scene or a busy
-## machine give different bytes), so the hash would not be reproducible. The terrain data itself is compared
-## as region files (byte for byte), which is what the zone kit's regeneration check does.
+## Hash of the height maps of the regions (the data the physics and the navigation read) and
+## of the collision settings. The paint and the instancer are visual and stay out of it.
 static func _terrain_hash(terrain: Node) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
+	var data: Object = terrain.get("data")
+	if data != null:
+		var regions: Dictionary = data.call("get_regions_all")
+		var keys: Array = regions.keys()
+		keys.sort()
+		for key: Variant in keys:
+			var region: Object = regions[key]
+			var image: Image = region.call("get_height_map") as Image
+			context.update(str(key).to_utf8_buffer())
+			if image != null:
+				context.update(image.get_data())
 	context.update(("%s|%s|%s|%s" % [terrain.get("collision_mode"), terrain.get("collision_layer"),
 			terrain.get("collision_mask"), terrain.get("vertex_spacing")]).to_utf8_buffer())
 	return context.finish().hex_encode()
