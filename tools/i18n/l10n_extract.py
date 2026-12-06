@@ -72,6 +72,11 @@ RESOURCE_FIELDS: dict[str, dict[str, str]] = {
 	"NpcDefinition": {"display_name": "npc"},
 	"FortressDefinition": {"display_name": "fort"},
 	"MapLandmark": {"label": "place"},
+	"ZoneDefinition": {"name_msgid": "place"},
+	"DungeonDefinition": {"name_msgid": "place"},
+	"TravelPoint": {"name_msgid": "place"},
+	"ZonePass": {"prompt_msgid": "place_prompt"},
+	"LayoutPlace": {"name_msgid": "place"},
 }
 
 MARKER_RE = re.compile(r"^\s*l10n(?:\s+(.*))?$")

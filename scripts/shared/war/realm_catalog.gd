@@ -46,13 +46,6 @@ const _FACTIONS: Dictionary = {
 	HUECOS: {"code": NEUTRAL_CODE, "name": "Huecos", "color": HUECOS_COLOR},
 }
 
-## Zone -> admitted realms (ids). A zone not listed here has no registered restriction.
-## Vado Gris is the border between Vardheim and Solmarch (world.md): Askarra does not enter.
-const _ZONE_REALMS: Dictionary = {
-	&"vado_gris": [VARDHEIM, SOLMARCH],
-	&"test_world": [VARDHEIM, SOLMARCH, ASKARRA],
-}
-
 
 ## true if [param id] is a playable realm (not the neutral side).
 static func is_realm(id: StringName) -> bool:
@@ -113,17 +106,13 @@ static func emblem_path(id: StringName) -> String:
 	return EMBLEM_PATH_FORMAT % String(id)
 
 
-## Realms admitted in [param zone_id] as ids. Empty if the zone has no registered restriction
-## (unknown zone): the caller decides what to do then.
+## Realms admitted in [param zone_id] as ids, from the world data ([ZoneCatalog]: the Vado Gris is
+## the border between Vardheim and Solmarch, so Askarra does not enter). Empty if the zone is
+## unknown: the caller decides what to do then.
 static func allowed_realm_ids(zone_id: StringName) -> Array[StringName]:
-	var result: Array[StringName] = []
-	result.assign(_ZONE_REALMS.get(zone_id, []))
-	return result
+	return ZoneCatalog.admitted_realms(zone_id)
 
 
-## Zones with registered admitted realms, sorted.
+## Zones that can run (they have a gameplay scene), sorted: all of them have admitted realms.
 static func zones_with_realms() -> Array[StringName]:
-	var ids: Array[StringName] = []
-	ids.assign(_ZONE_REALMS.keys())
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	return ids
+	return ZoneCatalog.scene_zone_ids()

@@ -27,6 +27,10 @@ Main options:
   --mp4                 video: additionally converts the AVI to MP4 with ffmpeg if available
   --before              captura: without the capture presentation (the "before" of a comparison)
   --sin-capsulas        mundo: the review cameras without the scale capsules
+  --zone <id>           mundo: the capture bench of one zone (MUN-60) instead of the Vado Gris scenarios. Steps (--steps):
+                        build (only if its scenes do not exist), plan, cameras (one capture per review camera with draw calls
+                        and primitives, metrics.json) and report (plan with names, contact sheet and index.md). The output
+                        goes to build/zones/<id>/ unless --out is given. Needs a window for the cameras, not for the rest.
   --clean-raw           deletes the loose frames in raw/ when done (keeps the meta.json files the index uses)
   --godot <path>        Godot executable (or GODOT in the environment; otherwise the winget one or `godot` on the PATH)
 """
@@ -412,7 +416,43 @@ def area_interfaz(ctx):
         print("[banco] recortes de la interfaz: %d" % len(made))
 
 
+def area_zona(ctx):
+    """MUN-60: one command captures a zone from its review cameras: build if needed, plan view, cameras and report."""
+    import zone_bench
+    zone = ctx.args.zone
+    out = ctx.out
+    built = (ROOT / "build" / "zones" / zone / "generated" / ("%s_gameplay.tscn" % zone)).exists()
+    definition = ROOT / "data" / "zones" / ("%s.tres" % zone)
+    registered = definition.exists() and re.search(r'^gameplay_scene = "[^"]+"', definition.read_text(encoding="utf-8"), re.M)
+    wants = lambda step: not ctx.steps or step in ctx.steps
+    # A zone with a gameplay scene in its definition is built by its own generator; the others are built here if needed.
+    if "build" in ctx.steps or (not ctx.steps and not built and not registered):
+        run_godot(ctx, "zona_%s_build" % zone, ["--headless", "--path", ROOT, "-s", "res://tools/zones/build_zone.gd", "--",
+                                                "--zone=%s" % zone], timeout=1800)
+    if wants("plan"):
+        run_godot(ctx, "zona_%s_plan" % zone, ["--headless", "--path", ROOT, "-s", "res://tools/zones/build_zone.gd", "--",
+                                               "--zone=%s" % zone, "--steps=plan"], timeout=900)
+        # The plan view of a zone built by its layout goes to build/zones/<id>/plan; copy it where the bench is.
+        source = ROOT / "build" / "zones" / zone / "plan"
+        if source.exists() and source.resolve() != (out / "plan").resolve():
+            shutil.copytree(source, out / "plan", dirs_exist_ok=True)
+    if wants("cameras"):
+        cams = out / "cameras"
+        cams.mkdir(parents=True, exist_ok=True)
+        args = ["--path", ROOT, "--resolution", ctx.res, "-s", "res://tools/render/render_screenshot_points.gd", "--",
+                "--zone=%s" % zone, "--out=%s" % ctx.posix(cams)]
+        if ctx.args.sin_capsulas:
+            args.append("--no-capsules")
+        run_godot(ctx, "zona_%s_camaras" % zone, args, timeout=1800)
+    if wants("report"):
+        zone_bench.annotate_plan(out / "plan")
+        zone_bench.contact_sheet(out / "cameras")
+        print("[banco] %s" % zone_bench.write_index(out, zone))
+
+
 def area_mundo(ctx):
+    if ctx.args.zone:
+        return area_zona(ctx)
     online = [s for s in ("vardheim", "solmarch") if ctx.want(s)]
     if online:
         # No NPCs or dummies: none block the scene.
@@ -634,6 +674,7 @@ def build_parser():
     parser.add_argument("--crf", type=int, default=26, help="x264 quality of --mp4 (higher is smaller; 26 keeps a minute under 50 MB)")
     parser.add_argument("--before", action="store_true", help="captura: the clients run without the capture presentation (ART-17)")
     parser.add_argument("--sin-capsulas", action="store_true")
+    parser.add_argument("--zone", default="", help="mundo: capture bench of a zone (MUN-60)")
     parser.add_argument("--clean-raw", action="store_true")
     parser.add_argument("--godot", default=None)
     return parser
@@ -650,6 +691,8 @@ def main(argv):
     if args.area == "indice":
         make_index.build(args.out)
         return 0
+    if args.area == "mundo" and args.zone and args.out == str(ROOT / "build" / "calidad"):
+        args.out = str(ROOT / "build" / "zones" / args.zone)
     ctx = Ctx(args)
     ctx.bots = lambda default: default if args.bots is None else args.bots
     if not (ROOT / "override.cfg").exists():
@@ -660,8 +703,9 @@ def main(argv):
             print("\n[banco] === %s ===" % area)
             start = time.monotonic()
             AREA_FUNCS[area](ctx)
-            record_run(ctx, area, time.monotonic() - start)
-            make_index.build(str(ctx.out))
+            if not (area == "mundo" and args.zone):
+                record_run(ctx, area, time.monotonic() - start)
+                make_index.build(str(ctx.out))
     except KeyboardInterrupt:
         print("\n[banco] interrumpido")
         return 130
@@ -675,7 +719,7 @@ def main(argv):
     if _FAILED:
         print("\n[banco] pasos que fallaron: %s" % ", ".join(_FAILED))
         return 1
-    print("\n[banco] listo: %s" % (ctx.out / "indice.md"))
+    print("\n[banco] listo: %s" % (ctx.out / ("index.md" if args.zone and args.area == "mundo" else "indice.md")))
     return 0
 
 

@@ -95,13 +95,13 @@ func test_pvp_mode_of_known_and_unknown_zones() -> void:
 	assert_eq(Zones.PvpMode.RVR, 1, "RVR is 1 in the enum")
 
 
-func test_every_registered_zone_declares_its_pvp_mode() -> void:
-	for zone_id: StringName in Zones.get_zone_ids():
-		assert_true(Zones.PVP_MODES.has(zone_id),
-				"zone %s must declare its PvP mode in Zones.PVP_MODES" % zone_id)
-	for zone_id: StringName in Zones.PVP_MODES:
-		assert_true(Zones.has_zone(zone_id),
-				"Zones.PVP_MODES mentions a zone that does not exist: %s" % zone_id)
+func test_every_zone_of_the_world_declares_its_pvp_mode() -> void:
+	# The mode is part of each ZoneDefinition (no zone can forget it); the safe ones are the peaceful types.
+	for zone_id: StringName in ZoneCatalog.zone_ids():
+		var zone: ZoneDefinition = ZoneCatalog.zone(zone_id)
+		var rvr: bool = zone.type == ZoneDefinition.Type.WARZONE or zone.type == ZoneDefinition.Type.SKIRMISH 				or zone.type == ZoneDefinition.Type.TEST
+		assert_eq(Zones.get_pvp_mode(zone_id), Zones.PvpMode.RVR if rvr else Zones.PvpMode.SAFE,
+				"zone %s: PvP mode fits its type" % zone_id)
 
 
 # --- Utilities --------------------------------------------------------------------------------
