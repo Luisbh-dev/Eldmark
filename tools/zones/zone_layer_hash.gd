@@ -20,15 +20,11 @@ const VISUAL_ONLY: Array[String] = [
 ]
 
 
-## Maximum time (s) waited for the terrain of a scene to settle before hashing it.
-const TERRAIN_SETTLE_TIMEOUT_S: float = 30.0
-## Consecutive samples (0.1 s apart) with the same terrain hash that count as settled.
-const TERRAIN_SETTLE_SAMPLES: int = 3
-
-
 ## Hash of the gameplay layer of the scene at [param path] (hex sha256), or "" if it does not load. The
-## scene is put in the tree of [param tree] until its terrain has settled, because the terrain loads its
-## regions when it enters it and the heights have to be in the hash.
+## scene is put in the tree of [param tree] for a frame, because the terrain loads its regions when it enters it.
+## [br][br]
+## The terrain's height maps are not in the hash (see [method _terrain_hash]): the terrain data is compared
+## as region files.
 static func of_scene(path: String, tree: SceneTree) -> String:
 	# Without the cache: whoever rebuilds the same path has to hash the new file, not the first one loaded.
 	var scene: PackedScene = ResourceLoader.load(path, "", ResourceLoader.CACHE_MODE_IGNORE) as PackedScene
@@ -36,65 +32,11 @@ static func of_scene(path: String, tree: SceneTree) -> String:
 		return ""
 	var node: Node = scene.instantiate()
 	tree.root.add_child(node)
-	# The regions appear and their height maps fill in over several frames: hash only when the terrain's own
-	# hash has been the same for a few samples in a row. A scene without terrain is hashed at once.
-	if _has_terrain(node):
-		var previous: String = ""
-		var stable: int = 0
-		var waited: float = 0.0
-		while waited < TERRAIN_SETTLE_TIMEOUT_S:
-			var current: String = _terrain_signature(node)
-			if current != "" and current == previous:
-				stable += 1
-				if stable >= TERRAIN_SETTLE_SAMPLES:
-					break
-			else:
-				stable = 0
-			previous = current
-			await tree.create_timer(0.1).timeout
-			waited += 0.1
+	await tree.process_frame
 	var result: String = compute(node)
 	tree.root.remove_child(node)
 	node.free()
 	return result
-
-
-## true if there is a Terrain3D under [param root].
-static func _has_terrain(root: Node) -> bool:
-	if root.get_class() == "Terrain3D":
-		return true
-	for child: Node in root.get_children():
-		if _has_terrain(child):
-			return true
-	return false
-
-
-## Hash of the terrain nodes under [param root] (their regions' height maps and collision settings), or
-## "" while one of them still has no regions (they are loading).
-static func _terrain_signature(root: Node) -> String:
-	var parts: PackedStringArray = []
-	if not _collect_terrain(root, parts):
-		return ""
-	var context := HashingContext.new()
-	context.start(HashingContext.HASH_SHA256)
-	context.update("\n".join(parts).to_utf8_buffer())
-	return context.finish().hex_encode()
-
-
-## Appends the hash of every Terrain3D under [param node]. false if one of them has no regions yet.
-static func _collect_terrain(node: Node, parts: PackedStringArray) -> bool:
-	var settled: bool = true
-	if node.get_class() == "Terrain3D":
-		var data: Object = node.get("data")
-		var regions: Dictionary = data.call("get_regions_all") if data != null else {}
-		if regions.is_empty():
-			settled = false
-		else:
-			parts.append(_terrain_hash(node))
-	for child: Node in node.get_children():
-		if not _collect_terrain(child, parts):
-			settled = false
-	return settled
 
 
 ## Hex sha256 of the canonical description of the gameplay layer under [param root].
@@ -192,22 +134,13 @@ static func _describe_shape(shape: Shape3D) -> String:
 	return ",".join(values)
 
 
-## Hash of the height maps of the regions (the data the physics and the navigation read) and
-## of the collision settings. The paint and the instancer are visual and stay out of it.
+## Hash of the terrain's collision settings. The height maps of the regions are left out on purpose: read
+## from the live node they depend on how far the terrain has loaded (one frame, a cached scene or a busy
+## machine give different bytes), so the hash would not be reproducible. The terrain data itself is compared
+## as region files (byte for byte), which is what the zone kit's regeneration check does.
 static func _terrain_hash(terrain: Node) -> String:
 	var context := HashingContext.new()
 	context.start(HashingContext.HASH_SHA256)
-	var data: Object = terrain.get("data")
-	if data != null:
-		var regions: Dictionary = data.call("get_regions_all")
-		var keys: Array = regions.keys()
-		keys.sort()
-		for key: Variant in keys:
-			var region: Object = regions[key]
-			var image: Image = region.call("get_height_map") as Image
-			context.update(str(key).to_utf8_buffer())
-			if image != null:
-				context.update(image.get_data())
 	context.update(("%s|%s|%s|%s" % [terrain.get("collision_mode"), terrain.get("collision_layer"),
 			terrain.get("collision_mask"), terrain.get("vertex_spacing")]).to_utf8_buffer())
 	return context.finish().hex_encode()
