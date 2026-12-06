@@ -141,6 +141,11 @@ static func realm_layer(realm_code: int) -> int:
 	return 1 << (REALM_LAYER_BASE + realm_code - 1)
 
 
+## true if simulating a neutral input would change nothing: on the ground, motionless and with the combat state at rest
+## ([method ActionMachine.is_at_rest]). The server skips the simulation of NPCs in that state (MUN-51).
+func is_at_rest() -> bool:
+	return grounded and velocity == Vector3.ZERO and not _floor_contact_dirty and ActionMachine.is_at_rest(combat)
+
 ## Advances the simulation one tick with the given input. Deterministic: it reads no Input, time,
 ## randomness or global state, only the state members ([member yaw], [member grounded],
 ## [member prev_buttons], [member last_input_tick], [member coyote_ticks],

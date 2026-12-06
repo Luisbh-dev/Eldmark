@@ -145,9 +145,11 @@ func is_fake_calm(net_id: int) -> bool:
 ## history. With [param immortal] it is a dummy: health does not drop below 1 and it heals fully after 5 s
 ## without damage. Returns its [code]net_id[/code], or -1 if the server is not running or no ids are left. With
 ## [param definition] (an [NpcDefinition]) the NPC takes from it its health, its weapon, whether it ignores safe
-## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN).
+## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN). A scaling definition takes its
+## health from [NpcStats] at [param level] (0 = the bottom of its level range); the others keep their literal health. [param role] ([enum NpcRole.Role]) and
+## [param tag] (stable identity) travel in the SPAWN.
 func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector3, yaw: float,
-		immortal: bool = false, definition: NpcDefinition = null) -> int:
+		immortal: bool = false, definition: NpcDefinition = null, level: int = 0, role: int = 0, tag: int = 0) -> int:
 	if _z._run_state != ZoneServer._RunState.RUNNING or brain == null:
 		return -1
 	var entity: NetEntity = _create_body(NetProtocol.EntityKind.NPC, display_name, realm, 0, _z._tick,
@@ -155,16 +157,26 @@ func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector
 	if entity == null:
 		return -1
 	_z._npcs[entity.net_id] = brain
+	_z._npc_ids_dirty = true
 	var combatant: Combatant = _z._combat.get_combatant(entity.net_id)
 	if definition != null:
 		# Its definition rules: health, weapon, safe zone and the number the client sees (model and boss bar).
 		entity.npc_def_id = NpcCatalog.number_of(definition.id)
-		combatant.max_health = definition.max_health
-		combatant.health = definition.max_health
+		var npc_level: int = NpcStats.level_for(definition, level)
+		var scaled_health: int = NpcStats.max_health(definition, npc_level)
+		entity.npc_rank = int(definition.rank)
+		if definition.scales_with_level:
+			entity.npc_level = npc_level
+			combatant.npc_level = npc_level
+			combatant.npc_output_scale = NpcStats.output_scale(definition, npc_level)
+		combatant.max_health = scaled_health
+		combatant.health = scaled_health
 		combatant.ignores_safe_area = definition.ignores_safe_area
 		_z._combat.set_weapon(combatant, CombatCatalog.weapon_id(definition.weapon_id))
 		entity.set_health_view(combatant.health, combatant.max_health, 0, 0)
 		immortal = immortal or definition.immortal
+	entity.npc_role = clampi(role, 0, NpcRole.MAX_ROLE)
+	entity.npc_tag = tag & 0xFFFFFFFF
 	combatant.immortal = immortal
 	if immortal:
 		_z._dummies_created += 1
@@ -502,6 +514,7 @@ func _remove_player(entity: NetEntity, s: int, reason: int, bleed: bool = true,
 	_z._queues.erase(net_id)
 	_z._fakes.erase(net_id)
 	_z._npcs.erase(net_id)
+	_z._npc_ids_dirty = true
 	_z._lingering.erase(net_id)
 	_z._lingering_save_reasons.erase(net_id)
 	_z._scores.forget(net_id)
@@ -540,6 +553,7 @@ func _clear_players() -> void:
 	_z._queues.clear()
 	_z._fakes.clear()
 	_z._npcs.clear()
+	_z._npc_ids_dirty = true
 	_z._lingering.clear()
 	_z._lingering_save_reasons.clear()
 	_z._scores.clear()
@@ -577,6 +591,33 @@ func _ground_position(position: Vector3) -> Vector3:
 	if hit.is_empty():
 		return position
 	return (hit["position"] as Vector3) + Vector3(0.0, 0.05, 0.0)
+
+
+## Capture and demo tool (the server option [code]--demo-camp[/code]): standing, hostile NPCs in two rows around
+## [param center]. [param spec] is a comma list of [code]definition_id:level[/code]; the level is not limited to the
+## definition's range (the copy gets 1 to 60), so one camp can show every difficulty color. Returns how many were created.
+func spawn_demo_camp(spec: String, center: Vector3, yaw: float) -> int:
+	var entries: PackedStringArray = spec.split(",", false)
+	var created: int = 0
+	var right := Vector3(cos(yaw), 0.0, -sin(yaw))
+	var forward := Vector3(-sin(yaw), 0.0, -cos(yaw))
+	for index: int in entries.size():
+		var parts: PackedStringArray = entries[index].strip_edges().split(":")
+		var definition: NpcDefinition = NpcCatalog.get_definition(StringName(parts[0]))
+		if definition == null:
+			continue
+		definition = definition.duplicate() as NpcDefinition
+		definition.level_min = 1
+		definition.level_max = 60
+		var level: int = int(parts[1]) if parts.size() > 1 else 0
+		var row: int = index % 2
+		var column: int = index / 2
+		var offset: float = (float(column) - float(entries.size() - 1) / 4.0) * 3.2 + (1.6 if row == 1 else 0.0)
+		var position: Vector3 = center + right * offset + forward * (float(row) * 4.0)
+		if add_npc(NpcBrain.new(NpcBrain.Mode.STILL), definition.display_name, RealmCatalog.NEUTRAL_CODE,
+				_ground_position(position), yaw + PI, false, definition, level) > 0:
+			created += 1
+	return created
 
 
 # Kills the registered captain NPC (for fort_kill_captain). Returns false if it cannot.

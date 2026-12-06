@@ -41,3 +41,12 @@ scripts/client/l10n/server_message_text.gd
 scripts/client/ui/dialogue_window.gd
 scripts/client/world/dialogue_texts.gd
 data/dialogues/*.tres
+# UI-73: the NPC nameplate list (its drawing, nameplate.gd, waits for UIFonts.draw_text) and the translated names of the scaling NPC definitions.
+scripts/client/nameplates.gd
+scripts/client/l10n/npc_text.gd
+data/npcs/wolves/*.tres
+data/npcs/boars/*.tres
+data/npcs/fauna/*.tres
+data/npcs/bandits/*.tres
+data/npcs/forsworn/*.tres
+data/npcs/hollow/hollow_*.tres

@@ -2,12 +2,10 @@ class_name BossInfo
 extends RefCounted
 ## Which NPCs are bosses, for the boss bar (UI-18, docs/fortress.md sections 2 and 4.2).
 ## [br][br]
-## An NPC's ENTITY_SPAWN carries its [code]npc_def_id[/code]: the index (1..n, in alphabetical order of the
-## id) of its [code]NpcDefinition[/code] in [code]data/npcs/*.tres[/code] (the catalog that arrives with the
-## NPC package, F4). Here that folder is inspected without depending on the catalog class: the files are
-## sorted by name (each definition's id is the file without extension), the one at position
-## [code]npc_def_id[/code] is loaded and its [code]is_boss[/code] property is read. Without the folder
-## (until the NPCs arrive) there are no bosses.
+## An NPC's ENTITY_SPAWN carries its [code]npc_def_id[/code]: the number (1..n, in alphabetical order of the
+## id) of its [NpcDefinition] in the shared [NpcCatalog], which lists [code]data/npcs/[/code] and its family
+## subfolders (MUN-49). The number is resolved with the catalog and the definition's [code]is_boss[/code] is read.
+## Without definitions there are no bosses.
 ## [br][br]
 ## The lookup can be replaced with [member resolver] (tests, or whoever has the catalog at hand).
 ## Client only.
@@ -21,7 +19,6 @@ static var resolver: Callable = Callable()
 
 static var _directory_for_cache: String = ""
 static var _cache: Dictionary[int, Dictionary] = {}
-static var _ids: PackedStringArray = PackedStringArray()
 
 
 ## true if NPC definition [param npc_def_id] is a boss.
@@ -55,7 +52,6 @@ static func ids_in_order(file_names: PackedStringArray) -> PackedStringArray:
 ## Forgets what was read from the folder (so that a test or a reload looks again).
 static func clear_cache() -> void:
 	_cache.clear()
-	_ids = PackedStringArray()
 	_directory_for_cache = ""
 
 
@@ -63,15 +59,11 @@ static func _from_directory(directory: String, npc_def_id: int) -> Dictionary:
 	if _directory_for_cache != directory:
 		clear_cache()
 		_directory_for_cache = directory
-		_ids = ids_in_order(DirAccess.get_files_at(directory)) if DirAccess.dir_exists_absolute(directory) \
-				else PackedStringArray()
 	if _cache.has(npc_def_id):
 		return _cache[npc_def_id]
 	var found: Dictionary = {}
-	if npc_def_id >= 1 and npc_def_id <= _ids.size():
-		var path: String = "%s/%s.tres" % [directory, _ids[npc_def_id - 1]]
-		var definition: Resource = load(path) as Resource if ResourceLoader.exists(path) else null
-		if definition != null:
-			found = {"is_boss": bool(definition.get(&"is_boss")), "name": _ids[npc_def_id - 1]}
+	var definition: NpcDefinition = NpcCatalog.get_by_number(npc_def_id)
+	if definition != null:
+		found = {"is_boss": definition.is_boss, "name": String(definition.id)}
 	_cache[npc_def_id] = found
 	return found

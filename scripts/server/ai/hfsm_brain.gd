@@ -39,6 +39,9 @@ enum Attack { LIGHT, HEAVY, SPECIAL, BLOCK }
 
 ## How many ticks between thoughts.
 const THINK_INTERVAL_TICKS: int = 6
+## Ticks between thoughts of an NPC that is [i]near[/i] but calm (MUN-51, 2 Hz). A multiple of
+## [constant THINK_INTERVAL_TICKS], so its thinks fall on the same grid.
+const NEAR_THINK_INTERVAL_TICKS: int = 30
 ## Distance (m) at which it considers a patrol point or its post reached.
 const ARRIVE_DISTANCE: float = 1.2
 ## Distance (m) to an intermediate route point at which it moves on to the next one.
@@ -88,6 +91,11 @@ const STATE_LOG_MAX: int = 256
 ## Margin (m) over the distance to whoever hit it from beyond its lose radius (an archer) by which its radius is
 ## raised to go after them.
 const ATTACKER_RADIUS_MARGIN: float = 4.0
+
+## Ticks between thoughts while it is calm (resting or patrolling): [constant THINK_INTERVAL_TICKS] by default,
+## [constant NEAR_THINK_INTERVAL_TICKS] when the [NpcActivity] LOD says only a distant player is around. A brain that
+## is alerted, fighting or returning always thinks every [constant THINK_INTERVAL_TICKS].
+var calm_interval: int = THINK_INTERVAL_TICKS
 
 ## The NPC's definition.
 var definition: NpcDefinition = null
@@ -288,7 +296,8 @@ func next_input(tick: int, position: Vector3, yaw: float) -> PlayerInput:
 		idle.tick = tick
 		idle.look_yaw = yaw
 		return idle
-	if _last_think < 0 or (tick % THINK_INTERVAL_TICKS == _phase and tick != _last_think):
+	var interval: int = calm_interval if state <= State.PATROL else THINK_INTERVAL_TICKS
+	if _last_think < 0 or (tick % interval == _phase and tick != _last_think):
 		_think(tick, position, yaw)
 		_last_think = tick
 	var input := PlayerInput.new()
@@ -300,6 +309,30 @@ func next_input(tick: int, position: Vector3, yaw: float) -> PlayerInput:
 	if tick < _press_until:
 		input.buttons |= _press_buttons
 	return input
+
+
+## true while it neither fights nor comes back: resting or patrolling with no target (it may be put to sleep).
+func is_calm() -> bool:
+	return is_alive() and state <= State.PATROL and _target_id == 0
+
+
+## true if the plan it repeats between thoughts is to stand still with no buttons: its next input is neutral.
+func is_plan_idle(tick: int) -> bool:
+	return _plan_move == Vector2.ZERO and not _plan_sprint and tick >= _press_until
+
+
+## Puts the calm NPC to sleep at its post (MUN-51): a patrol is interrupted and it rests facing its post's heading. The
+## caller moves the body to [method get_home].
+func sleep(tick: int) -> void:
+	if state != State.REST:
+		_enter(State.REST, tick)
+	_plan_move = Vector2.ZERO
+	_plan_sprint = false
+	_look_yaw = _rest_yaw
+	_path = PackedVector3Array()
+	_position = _post
+	_combatant.heal_full()
+	_rest_until = tick + _rng.randi_range(PATROL_REST_TICKS.x, PATROL_REST_TICKS.y)
 
 
 ## true if it has already called its reinforcements in this life (or it is not due to call them until re-armed).

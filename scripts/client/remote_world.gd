@@ -72,7 +72,12 @@ func on_spawn(msg: NetMessages.EntitySpawn) -> void:
 	body.name = "Remote%d" % msg.net_id
 	add_child(body)
 	if install_visuals:
-		if HumanoidVisual.install_replacing_placeholder(body) == null:
+		# An NPC variant with a visual id (ART-77) brings its own look: a humanoid with its profile or a creature.
+		var spec: NpcVisualCatalog.Spec = NpcVisualCatalog.spec_for_number(msg.npc_def_id) 				if msg.kind == NetProtocol.EntityKind.NPC else null
+		if spec != null:
+			if NpcVisualCatalog.install(body, spec) == null:
+				push_warning("[Eldmark] Sin visual para el PNJ %d (%s)" % [msg.net_id, spec.id])
+		elif HumanoidVisual.install_replacing_placeholder(body) == null:
 			push_warning("[Eldmark] Sin visual del humanoide para el remoto %d" % msg.net_id)
 	var view := RemotePlayerView.new()
 	view.name = "View%d" % msg.net_id

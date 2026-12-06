@@ -69,7 +69,7 @@ SCENE_TEXT_PROPERTIES: dict[str, tuple[str, ...]] = {
 RESOURCE_FIELDS: dict[str, dict[str, str]] = {
 	"ItemDefinition": {"display_name": "item", "description": "item_desc"},
 	"RaceDefinition": {"display_name": "race", "description": "race_desc"},
-	"NpcDefinition": {"display_name": "npc"},
+	"NpcDefinition": {"display_name": "npc", "title": "npc_title"},
 	"FortressDefinition": {"display_name": "fort"},
 	"MapLandmark": {"label": "place"},
 	"ZoneDefinition": {"name_msgid": "place"},

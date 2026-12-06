@@ -46,6 +46,10 @@ var _net_id: int = 0
 var _kind: int = NetProtocol.EntityKind.PLAYER
 var _display_name: String = ""
 var _npc_def_id: int = 0
+var _npc_level: int = 0
+var _npc_rank: int = 1
+var _npc_role: int = 0
+var _npc_tag: int = 0
 var _realm: int = NetProtocol.Realm.NONE
 var _spawn_tick: int = 0
 var _despawn_tick: int = -1
@@ -84,6 +88,10 @@ func setup(body: PlayerCharacter, spawn: NetMessages.EntitySpawn) -> void:
 	_kind = spawn.kind
 	_display_name = spawn.display_name
 	_npc_def_id = spawn.npc_def_id
+	_npc_level = spawn.npc_level
+	_npc_rank = spawn.npc_rank
+	_npc_role = spawn.npc_role
+	_npc_tag = spawn.npc_tag
 	_realm = spawn.realm
 	_spawn_tick = spawn.spawn_tick
 	_despawn_tick = -1
@@ -225,6 +233,23 @@ func get_display_name() -> String:
 ## can tell whether it is a boss ([BossInfo]).
 func get_npc_def_id() -> int:
 	return _npc_def_id
+
+
+## NPC (MUN-50): its level (0 = it has none), rank ([enum NpcDefinition.Rank]), role ([enum NpcRole.Role]) and stable tag.
+func get_npc_level() -> int:
+	return _npc_level
+
+
+func get_npc_rank() -> int:
+	return _npc_rank
+
+
+func get_npc_role() -> int:
+	return _npc_role
+
+
+func get_npc_tag() -> int:
+	return _npc_tag
 
 
 func get_realm() -> int:

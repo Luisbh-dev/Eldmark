@@ -117,6 +117,8 @@ var _fade_meshes: Array[MeshInstance3D] = []
 var _fade_value: float = -1.0
 # NPC visual profile set (ART-52) or null.
 var _profile: NpcVisualProfile = null
+## Profile of the NPC variant given by the [NpcVisualCatalog] (ART-77); when set it replaces the one the weapon would bring.
+var profile_override: NpcVisualProfile = null
 # Sword variant requested before _ready (empty = none).
 var _realm: int = 0
 var _foot_ids: Array[int] = []
@@ -263,8 +265,9 @@ func set_unarmed() -> void:
 
 func _on_weapon_shown(weapon_id: int) -> void:
 	WeaponProps.show_weapon(_skeleton, weapon_id)
-	# An NPC with a visual profile (ART-52) changes the shield, color, eyes, scale and stance.
-	apply_profile(NpcVisualProfile.for_weapon_id(weapon_id))
+	# An NPC with a visual profile (ART-52) changes the shield, color, eyes, scale and stance. The catalog's profile of
+	# its variant (ART-77) wins over the one of its weapon.
+	apply_profile(profile_override if profile_override != null else NpcVisualProfile.for_weapon_id(weapon_id))
 	# The bow is created the first time it is needed: its meshes also get faded.
 	_apply_camera_fade()
 

@@ -79,6 +79,10 @@ var immortal: bool = false
 ## A Gate Guardian: it can attack from the safe zone of its own realm and attacks the enemies
 ## inside it (docs/combat.md, section 5). Set by whoever creates the NPC, according to its [code]NpcDefinition[/code].
 var ignores_safe_area: bool = false
+## An NPC with a scaling definition (MUN-50): its level and the output scale of its blows ([method NpcStats.output_scale]).
+## 0 and 1.0 for everyone else (players, fake players and the NPCs that do not scale).
+var npc_level: int = 0
+var npc_output_scale: float = 1.0
 var in_combat_until: int = 0
 var protected_until: int = 0
 ## Tick of death (-1 if alive), first tick at which it can respawn if requested and tick at which it

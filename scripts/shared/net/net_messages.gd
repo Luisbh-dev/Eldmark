@@ -34,8 +34,11 @@ const MAX_DEBUG_PAYLOAD_BYTES: int = 64
 const MAX_OBJECT_FIELDS: int = 32
 ## Header of an OBJECT_STATE: [code]u8 type, u16 net_id, u32 tick, u8 field_count[/code].
 const OBJECT_STATE_HEADER_SIZE: int = 8
-## Bytes that its [code]u16 npc_def_id[/code] adds to an NPC's ENTITY_SPAWN.
-const NPC_SPAWN_TAIL_SIZE: int = 2
+## Bytes that an NPC's ENTITY_SPAWN adds after the name: [code]u16 npc_def_id[/code] and, since MUN-50, 7 B more
+## ([code]u8 level, u8 rank, u8 role, u32 tag[/code]).
+const NPC_SPAWN_TAIL_SIZE: int = 2 + 7
+## Highest rank value of an NPC tail (the eight ranks of docs/npcs.md section 1.3).
+const NPC_MAX_RANK: int = 7
 ## Bytes added to a player's ENTITY_SPAWN after the name (protocol 7, docs/progression.md §7.3): the
 ## [code]u8 level[/code] and the 8 B of [CharacterAppearance].
 const PLAYER_SPAWN_TAIL_SIZE: int = 1 + CharacterAppearance.ENCODED_SIZE
@@ -1289,7 +1292,8 @@ class Snapshot:
 ## ([member appearance]). [method decode] only checks its size and that the level does not exceed the cap; the validity of the
 ## appearance is checked by whoever draws it (an invalid one is replaced by the race's default).
 ## [br]- [code]NPC[/code]: the same as a player without the level or appearance and, after the name, a
-## [code]u16 npc_def_id[/code] ([member npc_def_id]).
+## [code]u16 npc_def_id[/code] ([member npc_def_id]) and 7 B (MUN-50): [code]u8 level[/code] ([member npc_level], 0 = none),
+## [code]u8 rank[/code], [code]u8 role[/code] ([enum NpcRole.Role]) and [code]u32 tag[/code] (stable identity, 0 = none).
 ## [br]- [code]STRUCTURE[/code]: [code]u8 def_len[/code], the definition id in ASCII
 ## ([member definition_id]), [code]u8 field_count[/code] and the complete fields ([member fields]); it
 ## carries no player state or name. Without repeating type, net_id or tick: they are those of the header.
@@ -1326,6 +1330,12 @@ class EntitySpawn:
 	## NPC: id of its definition in the NPC catalog ([code]NpcCatalog[/code], ids 1..n in alphabetical
 	## order; 0 = no definition). Comes after the name.
 	var npc_def_id: int = 0
+	## NPC (MUN-50): level (0 = it has none, as in the normalized zones), rank ([enum NpcDefinition.Rank], 0 to 7), role
+	## ([enum NpcRole.Role]) and the stable identity tag (0 = none).
+	var npc_level: int = 0
+	var npc_rank: int = 1
+	var npc_role: int = 0
+	var npc_tag: int = 0
 	## PLAYER (protocol 7): character level, from 1 to [constant ProgressMessages.MAX_LEVEL]; 0 if the
 	## receiver is not of its realm (the enemy's level does not cross over) or it is not known. Saturates to the cap when encoding.
 	var level: int = 0
@@ -1438,6 +1448,10 @@ class EntitySpawn:
 		var tail_offset: int = name_offset + 1 + name_bytes.size()
 		if kind == NetProtocol.EntityKind.NPC:
 			bytes.encode_u16(tail_offset, npc_def_id & 0xFFFF)
+			bytes.encode_u8(tail_offset + 2, clampi(npc_level, 0, ProgressMessages.MAX_LEVEL))
+			bytes.encode_u8(tail_offset + 3, clampi(npc_rank, 0, NetMessages.NPC_MAX_RANK))
+			bytes.encode_u8(tail_offset + 4, clampi(npc_role, 0, NpcRole.MAX_ROLE))
+			bytes.encode_u32(tail_offset + 5, npc_tag & 0xFFFFFFFF)
 		else:
 			bytes.encode_u8(tail_offset, clampi(level, 0, ProgressMessages.MAX_LEVEL))
 			if appearance.size() == CharacterAppearance.ENCODED_SIZE:
@@ -1488,6 +1502,13 @@ class EntitySpawn:
 		var tail_offset: int = name_offset + 1 + name_len
 		if kind_code == NetProtocol.EntityKind.NPC:
 			spawn.npc_def_id = bytes.decode_u16(tail_offset)
+			spawn.npc_level = bytes[tail_offset + 2]
+			spawn.npc_rank = bytes[tail_offset + 3]
+			spawn.npc_role = bytes[tail_offset + 4]
+			spawn.npc_tag = bytes.decode_u32(tail_offset + 5)
+			if spawn.npc_level > ProgressMessages.MAX_LEVEL or spawn.npc_rank > NetMessages.NPC_MAX_RANK \
+					or not NpcRole.is_valid(spawn.npc_role):
+				return null
 		else:
 			spawn.level = bytes[tail_offset]
 			if spawn.level > ProgressMessages.MAX_LEVEL:

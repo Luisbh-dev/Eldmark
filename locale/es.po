@@ -627,6 +627,26 @@ msgctxt "name_rule"
 msgid "{min} to {max} letters, starting with a capital letter"
 msgstr "de {min} a {max} letras, empezando por mayúscula"
 
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Boss"
+msgstr "Jefe"
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Dungeon Boss"
+msgstr "Jefe de mazmorra"
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Elite"
+msgstr "Élite"
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "World Boss"
+msgstr "Jefe del mundo"
+
 #: scripts/client/l10n/realm_text.gd
 msgctxt "realm"
 msgid "Askarra"
@@ -676,6 +696,11 @@ msgstr "Te has alejado de la conversación."
 msgctxt "map_legend"
 msgid "Party members"
 msgstr "Compañeros de grupo"
+
+#: scripts/client/nameplate.gd
+msgctxt "nameplate"
+msgid "Lv {level}"
+msgstr "Nv {level}"
 
 #: scripts/client/progress/battle_report.gd
 #: scripts/client/progress/reward_feed.gd

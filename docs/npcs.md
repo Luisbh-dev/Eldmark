@@ -521,11 +521,15 @@ full design.
 | Patrol | about 45 | ≤ 45 | ≤ 12 | ≤ 3 |
 | Combat | 50-100 | ≤ 85 | ≤ 25 | none |
 
-- **AI activity LOD** (MUN-51, for PvE zones; MUN-29 stays with Eldrun): COMBAT (it has a target or a player within 50 m): the
-  brain thinks at 10 Hz (every 6 ticks) and simulates every tick. NEAR (a player within 150 m): thinks at 2 Hz (every 30
-  ticks) and simulates only if it moves. ASLEEP (no player within 150 m, with 30 m of hysteresis): neither thinks nor
-  simulates, and stays motionless where it is. Evaluated per camp every 30 ticks from its center. Respawn timers keep running
-  in absolute ticks. An NPC that falls asleep away from its post returns to it instantly.
+- **AI activity LOD** (MUN-51, for PvE zones; MUN-29 stays with Eldrun; `NpcActivity`): COMBAT (it is not calm, or a player within
+  50 m): the brain thinks at 10 Hz (every 6 ticks) and simulates every tick. NEAR (its camp is awake): thinks at 2 Hz (every 30
+  ticks) and its body is not simulated while it stands still (`PlayerCharacter.is_at_rest`). ASLEEP (every player farther than
+  140 m from the camp's post; it wakes inside 120 m): the entity is `dormant`, so the brain loop, the telegraph loop, the
+  simulation, the combat step and the history skip it, and it is not even in their lists. Each camp (spawner post) is refreshed
+  every 30 ticks, staggered by its index so the work does not land on one tick; the end of each 30-tick cycle applies the cap and
+  moves the camps. Only definitions with `scales_with_level` take part (the Vado Gris garrisons always think). A camp with an NPC
+  that is not calm never sleeps. Respawn timers keep running in absolute ticks. A calm NPC that falls asleep away from its post is
+  put back at it, healed and resting. The figures of the stress scene are in section 8.3.
 - A **spatial index** of 16 m (once per tick) for `query_targets`: today it walks every combatant in each query, O(N²) with
   300 NPCs.
 - **Light creature** (`CreatureBody extends PlayerCharacter`, server): the same `ActionMachine` (attack times equal to the
@@ -550,16 +554,44 @@ The count of a full PvE zone: 48 players × 70 µs = 3.4 ms; 30 NPCs in combat �
 the 16.7 ms tick. The NPC share is **p50 ≤ 3 ms and p99 ≤ 5 ms**. Going from 48 to 64 players needs MUN-51 measured and,
 perhaps, `simulate()` in C++.
 
-- If the awake cap is exceeded, the camps farthest from any player are put to sleep first.
+- If the awake cap (`NpcActivity.awake_cap`, 90) is exceeded, the calm camps farthest from any player are put to sleep first.
+- Target queries (`NpcWorld.query_targets`) walk only the realms hostile to the asker, grouped once per tick, which for the
+  neutral bestiary is the players alone (the 16 m grid of the first plan is not needed at 240 NPCs; see 8.3).
 - **Network:** with radius interest a player in a camp sees 10-15 NPCs and about 20 players, well under the 50 records per
   snapshot; the NPC SPAWN carries a 7 B tail (level, rank, role, tag).
 - Quests cost at most 0.1 ms on average and 0.5 ms at p99 with 200 players.
+
+### 8.3 Measured: the 240 NPC stress scene
+
+`tools/ai/npc_stress.gd` (scene in `tests/npc_stress.gd`) runs, without a network, 60 camps of 4 NPCs (240) and 20 bots in a flat
+1.5 km zone, 1200 ticks after a warm-up, and prints the cost per tick of the NPCs: the brains, the simulation of their bodies and
+the spawner step (`ServerMetrics` section `npc_cost`; combat and snapshot work on them is part of the tick but not of that figure).
+The bots wander, so camps wake and sleep around them and the NPCs near a bot fight it. The scene has no navigation mesh: routes are
+straight lines, so a real zone adds the cost of its paths. The second table puts the 20 bots together in one corner (almost every
+camp asleep) against the same 20 bots without NPCs, to price the sleepers.
+
+| LOD | NPCs | bots | NPC p50 (ms) | NPC p99 (ms) | NPC max (ms) | tick p50 (ms) | tick p99 (ms) | asleep / near / combat |
+|---|---|---|---|---|---|---|---|---|
+| off | 240 | 20 | 5.25 | 6.64 | 7.64 | 9.56 | 12.11 | 0 / 0 / 0 |
+| on | 240 | 20 | 1.25 | 2.07 | 3.07 | 3.02 | 4.54 | 152 / 64 / 24 |
+
+| Scene (bots clustered in a corner) | NPCs | NPC p50 (ms) | NPC p99 (ms) | tick p50 (ms) | tick p99 (ms) | asleep / near / combat |
+|---|---|---|---|---|---|---|
+| no NPCs | 0 | 0.003 | 0.011 | 0.56 | 1.01 | 0 / 0 / 0 |
+| with the NPCs | 240 | 0.130 | 0.371 | 0.76 | 1.34 | 240 / 0 / 0 |
+
+Measured on 5 December 2026 (a loaded development machine, two runs agree within 0.05 ms): with the LOD the NPC cost is **p50 1.25 ms and
+p99 2.1 ms** against 5.2 and 6.6 ms without it, and the whole tick goes from 9.6 to 3.0 ms at p50. 152 NPCs sleep, 64 are near and 24
+fight. In the clustered scene the 240 sleepers add 0.13 ms to the NPC cost (about 0.5 µs each, against about 85 µs for a fighting
+humanoid) and 0.2 ms to the tick: they are in the loops of the history and of the simulation only to be skipped. The 16 m grid of the first
+plan is not built: with the targets of a neutral NPC grouped by realm a query walks the players only, and the cost of the thinking
+NPCs is already inside the budget.
 
 ## 9. Data, validators and tools
 
 | Data | Where | Format | Validator |
 |---|---|---|---|
-| Bestiary variants | `data/npcs/<family>/<id>.tres` (recursive catalog, unique id) | `NpcDefinition` v2 | `test_npc_catalog` extended: references (weapon, abilities, loot, visual, family), levels 1-60, health and damage envelopes by rank ±30 % (1.3), minimum windows, `level_min <= level_max` |
+| Bestiary variants | `data/npcs/<family>/<id>.tres` (recursive catalog, unique id; the five of Vado Gris live in `hollow/` and `realm/`) | `NpcDefinition` v2 | `test_npc_catalog` extended: references (weapon, abilities, loot, visual, family), levels 1-60, health and damage envelopes by rank ±30 % (1.3), minimum windows, `level_min <= level_max` |
 | Families | `data/npcs/families.tres` | list: id, name (context `npc_family`), default resistances, default loot table | same |
 | Scaling | reads O(L) and D(L) from the progression sheet | `NpcScalingRules` | length 60, monotonic |
 | Bosses | sub-resource or `data/npcs/bosses/<id>.tres` | `BossScript` | ordered phases, existing weapons, `adds_cap >= 1` if there are adds |
@@ -599,7 +631,7 @@ integrated the same hooks go where `zone_server.gd` has them today.
 | `scripts/server/ai/threat_table.gd`, `npc_contribution.gd` | server | threat and credit |
 | `scripts/server/ai/boss_director.gd` | server | phases, arena, enrage, adds |
 | `scripts/server/ai/camp_system.gd` | server | camps, respawn, rares, chests |
-| `scripts/server/ai/npc_activity.gd`, `spatial_index.gd` | server | sleep, LOD, index |
+| `scripts/server/ai/npc_activity.gd` (`spatial_index.gd` was not needed, see 8.3) | server | sleep, LOD |
 | `scripts/server/ai/creature_body.gd` | server | light body |
 | `scripts/server/ai/ambient_npc_system.gd` | server | ambient and service |
 | `scripts/server/zone/zone_interactions.gd` | server (TEC-65 subsystem) | `INTERACT_*`, channels, dispatch to services |

@@ -184,13 +184,16 @@ const SAVE_REJECTED_TEXT: String = "No se ha podido guardar tu personaje; vuelve
 const LEASE_LOST_TEXT: String = "Tu personaje ha entrado en otro servidor"
 ## Tick sections that appear in the metrics line (the same ones the loop measures).
 const LOGGED_SECTIONS: Array[StringName] = [&"net", &"platform", &"npc_brains", &"sim", &"combat", &"combat_resolve",
-		&"combat_projectiles", &"combat_events", &"war", &"npc", &"social", &"history", &"snapshot", &"flush"]
+		&"combat_projectiles", &"combat_events", &"war", &"npc", &"npc_cost", &"social", &"history", &"snapshot", &"flush"]
 ## [ServerMetrics] sections for NPCs: the brains (step 0) and the spawner system.
 const SECTION_NPC_BRAINS: StringName = &"npc_brains"
 ## Metrics section with the dispatch of platform events and the finals of the claims (inside
 ## "net"; docs/platform.md §16).
 const SECTION_PLATFORM: StringName = &"platform"
 const SECTION_NPC: StringName = &"npc"
+## [ServerMetrics] section with the NPC cost of the tick (MUN-51): their brains, the simulation of their bodies and the
+## spawner system step. It does not include what combat or the snapshot spend on them.
+const SECTION_NPC_COST: StringName = &"npc_cost"
 ## [ServerMetrics] section for the fortress step (4b of the tick).
 const SECTION_WAR: StringName = &"war"
 ## [ServerMetrics] section for the social step (invitation expiry and PARTY_STATUS). Incoming chat and
@@ -290,6 +293,12 @@ var _fortresses: FortressController = null
 var _npc_system: NpcSpawnerSystem = null
 # The civilians that walk routes (MUN-19); they are not entities.
 var _ambient_npcs: AmbientNpcSystem = AmbientNpcSystem.new()
+# The ids of [member _npcs] in ascending order, rebuilt when an NPC is added or removed (the brains run in that order).
+var _npc_ids_sorted: Array[int] = []
+var _npc_ids_dirty: bool = true
+# The awake subset of [member _npc_ids_sorted] and the [member NetEntity.dormancy_changes] it was built at.
+var _npc_awake_ids: Array[int] = []
+var _npc_awake_version: int = -1
 var _scores: ScoreKeeper = ScoreKeeper.new()
 # The fortress records and their history on the platform (docs/platform.md §8); null without it.
 var _fortress_persistence: FortressPersistence = null
@@ -370,6 +379,8 @@ var _fake_leaving: Array[int] = []
 var _fake_leaving_quietly: Dictionary[int, bool] = {}
 # Load measurements (report): µs of simulate() per call and of building snapshots.
 var _simulate_calls: int = 0
+# Microseconds the NPCs have taken in this tick (brains, bodies and spawner step), for [constant SECTION_NPC_COST].
+var _npc_cost_usec: int = 0
 var _simulate_usec_total: int = 0
 var _simulate_usec_max: int = 0
 var _snapshots_sent: int = 0
@@ -815,6 +826,11 @@ func get_npc_ids() -> Array[int]:
 	return ids
 
 
+## Number of [method PlayerCharacter.simulate] calls made since the server started (measurement and tests).
+func get_simulate_calls() -> int:
+	return _simulate_calls
+
+
 ## The brain of NPC [param net_id], or null.
 func get_npc_brain(net_id: int) -> BotBrain:
 	return _npcs.get(net_id)
@@ -1007,10 +1023,10 @@ func teleport(net_id: int, position: Vector3) -> void:
 ## history. With [param immortal] it is a dummy: health does not drop below 1 and it heals fully after 5 s
 ## without damage. Returns its [code]net_id[/code], or -1 if the server is not running or no ids are left. With
 ## [param definition] (an [NpcDefinition]) the NPC takes from it its health, its weapon, whether it ignores safe
-## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN).
+## zones and its catalog number (the [code]npc_def_id[/code] of the ENTITY_SPAWN). [param level] is the camp level (0 = the bottom of its range).
 func add_npc(brain: BotBrain, display_name: String, realm: int, position: Vector3, yaw: float,
-		immortal: bool = false, definition: NpcDefinition = null) -> int:
-	return _zone_bodies.add_npc(brain, display_name, realm, position, yaw, immortal, definition)
+		immortal: bool = false, definition: NpcDefinition = null, level: int = 0, role: int = 0, tag: int = 0) -> int:
+	return _zone_bodies.add_npc(brain, display_name, realm, position, yaw, immortal, definition, level, role, tag)
 
 
 ## Removes NPC [param net_id] (DESPAWN to whoever saw it). Returns false if it is not an NPC.
@@ -1023,6 +1039,11 @@ func remove_npc(net_id: int) -> bool:
 ## one below. Returns its net_id, or -1 if there is no room ([constant MAX_DUMMIES]) or it cannot be created.
 func spawn_dummy(position: Vector3, yaw: float, mode: int = NpcBrain.Mode.STILL) -> int:
 	return _zone_bodies.spawn_dummy(position, yaw, mode)
+
+
+## Standing hostile NPCs for captures (see [method ZoneBodies.spawn_demo_camp]); returns how many it created.
+func spawn_demo_camp(spec: String, center: Vector3, yaw: float) -> int:
+	return _zone_bodies.spawn_demo_camp(spec, center, yaw)
 
 
 ## Places a still dummy at each marker of the zone's [code]dummy_points[/code] group (one in
@@ -1124,7 +1145,9 @@ func _physics_process(delta: float) -> void:
 	_zone_bodies._process_departures(s)
 
 	_metrics.begin_section(SECTION_NPC_BRAINS)
+	var npc_start: int = Time.get_ticks_usec()
 	_run_npc_brains(s)
+	_npc_cost_usec = Time.get_ticks_usec() - npc_start
 	_metrics.end_section(SECTION_NPC_BRAINS)
 
 	_metrics.begin_section(&"sim")
@@ -1152,7 +1175,9 @@ func _physics_process(delta: float) -> void:
 	_ambient_npcs.step(s)
 	if _npc_system != null:
 		_metrics.begin_section(SECTION_NPC)
+		var step_start: int = Time.get_ticks_usec()
 		_npc_system.step(s)
+		_npc_cost_usec += Time.get_ticks_usec() - step_start
 		_metrics.end_section(SECTION_NPC)
 	_zone_lifecycle._check_shutdown_countdown(s)
 	_zone_lifecycle._check_maintenance()
@@ -1186,6 +1211,8 @@ func _physics_process(delta: float) -> void:
 		_transport.flush()
 	_metrics.end_section(&"flush")
 
+	if _npc_system != null:
+		_metrics.add_section_usec(SECTION_NPC_COST, _npc_cost_usec)
 	_metrics.end_tick(s)
 	if s % METRICS_LOG_TICKS == 0:
 		_zone_report._log_metrics(s)
@@ -1217,10 +1244,8 @@ func _run_npc_brains(s: int) -> void:
 		return
 	if _npc_system != null:
 		_npc_system.begin_tick(s)
-	var ids: Array[int] = []
-	ids.assign(_npcs.keys())
-	ids.sort()
-	for net_id: int in ids:
+	var activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
+	for net_id: int in _awake_npc_ids():
 		var entity: NetEntity = _registry.get_entity(net_id)
 		var queue: InputQueue = _queues.get(net_id)
 		var brain: BotBrain = _npcs.get(net_id)
@@ -1228,15 +1253,37 @@ func _run_npc_brains(s: int) -> void:
 			continue
 		var character: PlayerCharacter = entity.get_character()
 		var generated: PlayerInput = brain.next_input(s, character.global_position, character.yaw)
+		# At rest and calm: neither an input nor a simulation this tick.
+		if activity != null and brain is HfsmBrain and activity.plan_tick(brain as HfsmBrain, character, s):
+			continue
 		generated.tick = s
 		queue.push(generated.quantized(), 0, s)
+
+
+# The NPC ids that are awake (not [member NetEntity.dormant]) in ascending order, so that a sleeping NPC costs the brain loop and
+# the telegraph loop nothing (MUN-51). Rebuilt when an NPC is added or removed or somebody falls asleep or wakes.
+func _awake_npc_ids() -> Array[int]:
+	if _npc_ids_dirty:
+		_npc_ids_sorted.assign(_npcs.keys())
+		_npc_ids_sorted.sort()
+		_npc_ids_dirty = false
+		_npc_awake_version = -1
+	if _npc_awake_version != NetEntity.dormancy_changes:
+		_npc_awake_version = NetEntity.dormancy_changes
+		var awake: Array[int] = []
+		for net_id: int in _npc_ids_sorted:
+			var entity: NetEntity = _registry.get_entity(net_id)
+			if entity != null and not entity.dormant:
+				awake.append(net_id)
+		_npc_awake_ids = awake
+	return _npc_awake_ids
 
 
 # TELEGRAPH notice (docs/fortress.md, section 5) of each heavy attack an NPC launches at tick [param s]: the danger
 # zone (a sector in front of it, with the reach of the hit) and the ticks remaining until impact, so the
 # client draws and fills it. Light attacks are not telegraphed: their windup is already visible in the movement.
 func _emit_npc_telegraphs(s: int) -> void:
-	for net_id: int in _npcs:
+	for net_id: int in _awake_npc_ids():
 		var entity: NetEntity = _registry.get_entity(net_id)
 		var character: PlayerCharacter = entity.get_character() if entity != null else null
 		if character == null:
@@ -1259,20 +1306,26 @@ func _simulate_players(s: int, delta: float) -> void:
 	var inputs_consumed: int = 0
 	var inputs_substituted: int = 0
 	var logging_states: bool = _state_log != null
+	var npc_activity: NpcActivity = _npc_system.get_activity() if _npc_system != null else null
 	for entity: NetEntity in _registry.get_sorted():
+		if entity.dormant:
+			continue
 		var character: PlayerCharacter = entity.get_character()
 		var queue: InputQueue = _queues.get(entity.net_id)
 		if character == null or queue == null:
 			continue
+		if npc_activity != null and npc_activity.is_resting(entity.net_id):
+			continue
 		var before: Vector3 = character.global_position
 		var brain: BotBrain = _fakes.get(entity.net_id)
 		# NPCs already pushed their input in step 0 (_run_npc_brains); the fakes generate it here.
-		var synthetic: bool = brain != null or _npcs.has(entity.net_id)
+		var is_npc: bool = _npcs.has(entity.net_id)
+		var synthetic: bool = brain != null or is_npc
 		if brain != null:
 			var generated: PlayerInput = brain.next_input(s, before, character.yaw)
 			generated.tick = s
 			queue.push(generated.quantized(), 0, s)
-		elif _npcs.has(entity.net_id):
+		elif is_npc:
 			pass
 		elif _lingering.has(entity.net_id):
 			# The body of whoever left in combat: truly neutral inputs (no buttons), standing still.
@@ -1294,6 +1347,8 @@ func _simulate_players(s: int, delta: float) -> void:
 		character.simulate(input, delta)
 		var simulate_usec: int = Time.get_ticks_usec() - simulate_start
 		_simulate_calls += 1
+		if is_npc:
+			_npc_cost_usec += simulate_usec
 		_simulate_usec_total += simulate_usec
 		_simulate_usec_max = maxi(_simulate_usec_max, simulate_usec)
 		_check_motion(entity, before)
@@ -1357,7 +1412,7 @@ func _announce_arrival(entity: NetEntity, peer: ServerPeer, s: int) -> void:
 # state "after s".
 func _record_history(s: int) -> void:
 	for entity: NetEntity in _registry.get_sorted():
-		if entity.kind == NetProtocol.EntityKind.STRUCTURE:
+		if entity.kind == NetProtocol.EntityKind.STRUCTURE or entity.dormant:
 			continue
 		var character: PlayerCharacter = entity.get_character()
 		var position: Vector3 = entity.get_position()

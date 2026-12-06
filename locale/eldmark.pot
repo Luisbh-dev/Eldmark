@@ -624,6 +624,26 @@ msgctxt "name_rule"
 msgid "{min} to {max} letters, starting with a capital letter"
 msgstr ""
 
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Boss"
+msgstr ""
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Dungeon Boss"
+msgstr ""
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "Elite"
+msgstr ""
+
+#: scripts/client/l10n/npc_text.gd
+msgctxt "npc_rank"
+msgid "World Boss"
+msgstr ""
+
 #: scripts/client/l10n/realm_text.gd
 msgctxt "realm"
 msgid "Askarra"
@@ -672,6 +692,11 @@ msgstr ""
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"
+msgstr ""
+
+#: scripts/client/nameplate.gd
+msgctxt "nameplate"
+msgid "Lv {level}"
 msgstr ""
 
 #: scripts/client/progress/battle_report.gd

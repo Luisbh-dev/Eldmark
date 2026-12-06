@@ -122,6 +122,19 @@ func end_section(section: StringName) -> void:
 	_section_accum[section] = _section_accum.get(section, 0) + elapsed
 
 
+## Forgets the durations measured so far (the sections and their maxima), keeping the counters: a measurement that wants to
+## leave out the start of the run (warm-up, population) calls it once the run is steady.
+func reset_sections() -> void:
+	_sections.clear()
+	_section_accum.clear()
+
+
+## Adds [param usec] to what [param section] has in this tick, for work measured by the caller in pieces (several spans that
+## add up to one figure per tick).
+func add_section_usec(section: StringName, usec: int) -> void:
+	_section_accum[section] = _section_accum.get(section, 0) + maxi(usec, 0)
+
+
 ## Closes tick [param tick]: stores the duration of each section used in it and that of the whole tick
 ## ([constant SECTION_TICK]).
 func end_tick(tick: int) -> void:

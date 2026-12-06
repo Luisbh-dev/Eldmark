@@ -42,6 +42,10 @@ const ENEMY_RANGE: float = 70.0
 const PARTY_COLOR: Color = Color(0.4, 0.7, 1.0, 1.0)
 ## Seconds a damaged enemy keeps its health bar.
 const DAMAGED_SECONDS: float = 5.0
+## Distance (m) up to which a fightable NPC with a level (or of named rank or above) shows its name and level without being
+## aimed at (UI-73), and where its fade starts.
+const NPC_NAME_RANGE: float = 32.0
+const NPC_FADE_START: float = 24.0
 ## Plates in the pool.
 const MAX_PLATES: int = 32
 ## Frames between two occlusion rays of the same player.
@@ -61,6 +65,7 @@ var _own_realm: int = NetProtocol.Realm.NONE
 var _party: PartyState = null
 # Network client: each entity's effects and the draw tick (null = no effects).
 var _client: NetClient = null
+var _progress: ClientProgress = null
 var _plates: Array[Nameplate] = []
 # net_id -> plate assigned in the last frame.
 var _assigned: Dictionary[int, Nameplate] = {}
@@ -104,6 +109,12 @@ func set_client(client: NetClient) -> void:
 ## [constant PARTY_COLOR] instead of the realm color (SOC-08). null removes it.
 func set_party(party: PartyState) -> void:
 	_party = party
+
+
+## Gives the plates the local player's progress ([param progress]): its level is the reference of the difficulty color of
+## the NPCs' levels (UI-73). Without it the plates take it from the client ([method set_client]).
+func set_progress(progress: ClientProgress) -> void:
+	_progress = progress
 
 
 ## The party given to the plates ([method set_party]), or null.
@@ -279,7 +290,11 @@ func _show(plate: Nameplate, candidate: Dictionary, camera: Camera3D) -> void:
 	else:
 		var aimed: bool = candidate["aimed"]
 		var damaged: bool = was_damaged_recently(net_id) and distance <= ENEMY_RANGE
-		if not aimed and not damaged:
+		if not aimed and not damaged and shows_npc_name(view) and distance <= NPC_NAME_RANGE:
+			# A creature with a level: its name and level at a glance, no bar until it is aimed at or hit.
+			show_name = true
+			alpha = 1.0 - smoothstep(NPC_FADE_START, NPC_NAME_RANGE, distance)
+		elif not aimed and not damaged:
 			# Neither aimed at nor wounded: only the side mark (a diamond) within MARK_RANGE m, to
 			# tell an enemy from an ally at a distance (UI-56). NPCs do not carry it.
 			if view.get_kind() != NetProtocol.EntityKind.PLAYER or distance > MARK_RANGE:
@@ -296,8 +311,11 @@ func _show(plate: Nameplate, candidate: Dictionary, camera: Camera3D) -> void:
 	var realm_color: Color = RealmCatalog.color_of(RealmCatalog.id_of_code(view.get_realm()))
 	if ally and _party != null and _party.has_member(net_id):
 		realm_color = PARTY_COLOR
-	plate.configure(net_id, view.get_display_name(), realm_color, show_name, show_bar, fraction,
-			ally, alpha)
+	var display_name: String = view.get_display_name()
+	var is_npc: bool = view.get_kind() == NetProtocol.EntityKind.NPC
+	if is_npc:
+		display_name = NpcText.name_of(view.get_npc_def_id(), display_name)
+	plate.configure(net_id, display_name, realm_color, show_name, show_bar, fraction, ally, alpha)
 	plate.set_near(distance <= Nameplate.NEAR_RANGE)
 	var mark: int = Nameplate.Mark.NONE
 	if view.get_kind() == NetProtocol.EntityKind.PLAYER and distance <= MARK_RANGE:
@@ -306,11 +324,28 @@ func _show(plate: Nameplate, candidate: Dictionary, camera: Camera3D) -> void:
 	plate.set_downed((view.get_drawn_action() & 15) == CombatState.Action.DOWNED)
 	# The level only for allies (an enemy's arrives as 0 and is not shown, docs/progression.md §7.3).
 	plate.set_level(view.get_level() if ally else 0)
+	if is_npc and view.get_npc_def_id() > 0:
+		var subtitle: String = NpcText.title_of(view.get_npc_def_id())
+		if subtitle.is_empty():
+			subtitle = NpcText.rank_label(view.get_npc_rank())
+		plate.set_npc(view.get_npc_level(), view.get_npc_rank(), _own_level(), subtitle)
 	if is_instance_valid(_client):
 		plate.set_statuses(_client.get_status_tracker(net_id),
 				int(_client.get_interpolation_clock().get_render_tick()))
 	plate.place(camera.unproject_position(head))
 	plate.visible = true
+
+
+## true if the NPC [param view] shows its name and level from afar: a fightable one that has a level or is named or above.
+static func shows_npc_name(view: RemotePlayerView) -> bool:
+	return view.get_kind() == NetProtocol.EntityKind.NPC and view.get_npc_def_id() > 0 			and NpcRole.is_combatant(view.get_npc_role()) 			and (view.get_npc_level() > 0 or view.get_npc_rank() >= NpcDefinition.Rank.NAMED)
+
+
+# The local player's level (0 if unknown): the reference of the difficulty colors.
+func _own_level() -> int:
+	if _progress != null:
+		return _progress.get_level()
+	return _client.get_progress().get_level() if is_instance_valid(_client) else 0
 
 
 # Stacks upward the plates that touch (UI-56): the others rise just enough not to overlap them, up to
