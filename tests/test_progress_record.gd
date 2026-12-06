@@ -11,7 +11,7 @@ const SAVED_AT: int = 1793282400
 const APPEARANCE_B64: String = "AQAAAQEDAgE="
 
 
-# A record with everything: level 8 with 12345 XP (I8), position, health, currencies, items in the bag and in the equipment
+# A record with everything: level 6 with 12345 XP (I8), position, health, currencies, items in the bag and in the equipment
 # and timers. [param with_location]: with position (and its saved_at_unix) or without it.
 func _rich_record(with_location: bool = true) -> ProgressRecord:
 	var db: ItemDatabase = ItemDatabase.shared()
@@ -20,7 +20,7 @@ func _rich_record(with_location: bool = true) -> ProgressRecord:
 	record.appearance = Marshalls.base64_to_raw(APPEARANCE_B64)
 	record.starter_template_id = &"squire"
 	record.starter_granted = true
-	record.level = 8
+	record.level = 6
 	record.xp_total = 12345
 	record.realm_points = 420
 	record.played_seconds = 5400
@@ -107,7 +107,7 @@ func test_round_trip_through_json_without_location() -> void:
 func test_the_claim_example_of_the_document_reads() -> void:
 	# The §3.4 example as is (with the ids as strings and the integers as numbers).
 	var text: String = '{"progress_format": 1, "race_id": "race_vardheim", "appearance": "AQAAAQEDAgE=", \
-"starter_template_id": "squire", "starter_granted": true, "level": 8, "xp_total": 12345, "realm_points": 420, \
+"starter_template_id": "squire", "starter_granted": true, "level": 6, "xp_total": 12345, "realm_points": 420, \
 "played_seconds": 5400, "bag_slots": 30, "active_weapon_slot": 0, "health": 820, "location": {"zone_id": \
 "vado_gris", "channel": 0, "x": 12.5, "y": 0.0, "z": -40.25, "yaw": 1.57, "in_combat": false, \
 "saved_at_unix": 1793282400}, "wallets": [{"currency": 1, "balance": 150}, {"currency": 2, "balance": 3200}], \
@@ -167,7 +167,7 @@ func test_ids_must_be_decimal_strings() -> void:
 
 func test_integers_rewritten_as_floats_are_accepted() -> void:
 	var data: Dictionary = _rich_record().to_claim_dictionary(SAVED_AT)
-	data["level"] = 8.0
+	data["level"] = 6.0
 	data["health"] = 820.0
 	data["items"][0]["count"] = 3.0
 	data["items"][1]["slot"] = 29.0
@@ -175,7 +175,7 @@ func test_integers_rewritten_as_floats_are_accepted() -> void:
 	data["timers"][0]["ends_at_unix"] = float(SAVED_AT + 1800)
 	var record: ProgressRecord = ProgressRecord.from_dictionary(data, null)
 	if assert_not_null(record, "820.0 is valid where an integer goes"):
-		assert_eq([record.level, record.health, record.wallets[1]], [8, 820, 150], "and is read as an integer")
+		assert_eq([record.level, record.health, record.wallets[1]], [6, 820, 150], "and is read as an integer")
 		assert_eq(typeof(record.level), TYPE_INT, "int")
 	data["health"] = 820.5
 	assert_null(ProgressRecord.from_dictionary(data, null), "820.5 no")
@@ -204,7 +204,7 @@ func test_missing_unknown_and_out_of_range_values_are_null() -> void:
 
 const BROKEN_CASES: Array[String] = [
 	"una clave de más", "ops en la reclamación", "progress_format 2", "nivel que no cuadra con la XP (I8)", "nivel 0",
-	"nivel 41", "XP negativa", "XP por encima del tope", "puntos de reino negativos", "bag_slots 0", "bag_slots 121",
+	"nivel 61", "XP negativa", "XP por encima del tope", "puntos de reino negativos", "bag_slots 0", "bag_slots 121",
 	"ranura activa 2", "starter_granted como número", "vida por encima del máximo", "vida negativa", "raza vacía",
 	"raza con mayúsculas", "plantilla como número", "apariencia de 7 B", "apariencia de 9 B",
 	"apariencia que no es base64", "apariencia en base64 no canónico", "apariencia como lista",
@@ -232,13 +232,13 @@ func _break(data: Dictionary, label: String) -> void:
 			data["level"] = 9
 		"nivel 0":
 			data["level"] = 0
-		"nivel 41":
-			data["level"] = 41
+		"nivel 61":
+			data["level"] = 61
 		"XP negativa":
 			data["xp_total"] = -1
 		"XP por encima del tope":
-			data["xp_total"] = LevelCurve.shared().total_to(40) + 1
-			data["level"] = 40
+			data["xp_total"] = LevelCurve.shared().total_to(60) + 1
+			data["level"] = 60
 		"puntos de reino negativos":
 			data["realm_points"] = -5
 		"bag_slots 0":

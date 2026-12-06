@@ -25,3 +25,6 @@ scripts/client/ui/title_screen.gd
 data/zones/*.tres
 data/zones/*/layout.tres
 data/dungeons/*.tres
+# PRG-47: the level-up notice and what the level opens.
+scripts/client/progress/level_up_banner.gd
+scripts/client/progress/unlock_text.gd

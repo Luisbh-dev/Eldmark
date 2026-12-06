@@ -363,6 +363,12 @@ def area_progreso(ctx):
             release(helper)
 
 
+def area_desbloqueos(ctx):
+    """PRG-47: the level-up notice with the unlocks (levels 3 and 10) and the character window at level 25. Only with --steps desbloqueos."""
+    with server(ctx, "desbloqueos", bots=[]):
+        driver(ctx, "sc_desbloqueos.gd", "desbloqueos", name="Cronista")
+
+
 def area_nivel_video(ctx):
     """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
     video = ctx.out / "video"
@@ -401,6 +407,8 @@ def area_interfaz(ctx):
         area_progreso(ctx)
     if "nivel_video" in ctx.steps:
         area_nivel_video(ctx)
+    if "desbloqueos" in ctx.steps:
+        area_desbloqueos(ctx)
     if ctx.want("titulo"):
         driver(ctx, "sc_front.gd", "front", realm=None, name=None, connect=False, extra=["--front"], timeout=300)
     if ctx.want("galeria"):

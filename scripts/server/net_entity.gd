@@ -69,7 +69,7 @@ var npc_def_id: int = 0
 ## state at the time of addition.
 var definition_id: String = ""
 var fortress_state: FortressState = null
-## PLAYER (protocol 7, docs/progression.md §7.3): character level (1 to 40; 0 = no progress, like a fake
+## PLAYER (protocol 7, docs/progression.md §7.3): character level (1 to 60; 0 = no progress, like a fake
 ## player) and the 8 B of its [CharacterAppearance] (empty = no appearance). Set by progress on spawn and on
 ## leveling up; they travel in its ENTITY_SPAWN (the level, only toward its realm: see [method encode_spawn]).
 var level: int = 0

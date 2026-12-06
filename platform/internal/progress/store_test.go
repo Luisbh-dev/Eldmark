@@ -159,7 +159,7 @@ func TestSummaries(t *testing.T) {
 	w.apply(42, kit)
 	w.apply(42, play)
 	level2 := edit(t, play, func(m map[string]any) {
-		m["ops"], m["xp_total"], m["level"], m["played_seconds"] = []any{}, 600, 2, 180
+		m["ops"], m["xp_total"], m["level"], m["played_seconds"] = []any{}, 900, 2, 180
 		m["location"].(map[string]any)["channel"] = 3
 	})
 	if got, _ := w.apply(42, level2); got != "applied" {

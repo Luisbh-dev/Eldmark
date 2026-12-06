@@ -68,6 +68,12 @@ static func has_zone(zone_id: StringName) -> bool:
 	return ZoneCatalog.has_scene(zone_id)
 
 
+## true if [param zone_id] is a normalized zone ([member ZoneDefinition.normalized] in the world data):
+## effective level 60 and the reference attributes (docs/advancement.md I22). False if the zone is unknown.
+static func is_normalized(zone_id: StringName) -> bool:
+	return ZoneCatalog.is_normalized(zone_id)
+
+
 ## Scene path of [param zone_id], or an empty string if the zone does not exist.
 static func get_scene_path(zone_id: StringName) -> String:
 	return ZoneCatalog.scene_path(zone_id)

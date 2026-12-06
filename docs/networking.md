@@ -816,7 +816,7 @@ removal without waiting for the timeout.
   realm (0 to 3); 11, `u8` with the factor (1 to 255); 12 and 13, `u8` (0 turns off, 1 turns on); 14, `u8
   status_id` (1 to 255) and `u16` ticks (0 = the duration from the data); v7: 40, `u16` item net id (from 1; whether
   it exists is checked by the server) and `u16` quantity (1 to 999); 41, `u8` currency (1 gold, 2 merits) and `s32` amount
-  (≠ 0; the `note` is "debug"); 42, `u8` level (1 to 40); 43, `u32` XP (1 to 10,000,000). A fixed id whose handler
+  (≠ 0; the `note` is "debug"); 42, `u8` level (1 to 60); 43, `u32` XP (1 to 10,000,000). A fixed id whose handler
   does not exist yet on the server is accepted without a warning and without effect (7 to 12 until F3 and F4 arrived; 13
   and 14 until H3a, 15 and 16 until H3c; 40 to 43 until progression.md P5d, which brings them). With `--platform`, the role that
   each one requires is from progression.md §10 and platform.md §9.1: `admin` for 5, 13, 16 and 40 to 43 (they create or
@@ -924,7 +924,7 @@ Payload according to `kind`:
 
 - **PLAYER** (1): `PlayerState` (111 B since v6, 69 B up to v5; state after `spawn_tick`), `u8
   name_len` and the name (≤ 48 B) and, v7 ([progression.md](progression.md) §7.3), **9 B** after the name: `u8 level`
-  (1 to 40; **0 if the receiver is not from their realm**, because the enemy's level does not cross over, or if they have no
+  (1 to 60; **0 if the receiver is not from their realm**, because the enemy's level does not cross over, or if they have no
   progress, like a fake player) and the 8 B of `CharacterAppearance` (8 B at 0 = no appearance). Size: 10 +
   111 + 1 + n + 9 B. That is why the server encodes a player's SPAWN per receiving realm
   (`NetEntity.encode_spawn(tick, for_owner, receiver_realm)`): the player's own carries the real level; the newcomer's,
@@ -1009,7 +1009,7 @@ other messages of channel 3.
 | 9 LOADOUT (v6) | `u8 template_id`, `u16 weapon_1`, `u16 weapon_2` (in slot order; 0 = none), `u8 charges` (bits 0–3 potion 1, 4–7 potion 2; 0 for anyone who is not the owner) | 6 | 15 B |
 | 10 DOWNED (v6) | `u16 attacker`, `u16 source` | 4 | 13 B |
 | 11 INTERACT (v6) | `u16 actor`, `u8 op` (1 revive, 2 revive cancelled, 3 revived, 4 finish off, 5 finish off cancelled), `u32 end_tick` | 7 | 16 B |
-| 16 LEVEL_UP (v7) | `u8 level` (1 to 40) | 1 | 10 B |
+| 16 LEVEL_UP (v7) | `u8 level` (1 to 60) | 1 | 10 B |
 
 - **WAR**: the `net_id` is the fortress and the `realm` the realm that accompanies the notice
   (`FortressState.event_realm`). It goes to the whole zone and is applied on the render tick
@@ -1040,7 +1040,7 @@ other messages of channel 3.
   `n > 16` (assistants do at least 10% of the damage, so there are never more than 10), a WAR carries
   a notice outside 1–7 or a realm greater than 3, a TELEGRAPH carries a shape that is neither 0 nor 1, a STATUS
   or an INTERACT carries an `op` out of range, or an applied STATUS carries 0 stacks (v6), or a LEVEL_UP carries
-  a level outside 1 to 40 (v7).
+  a level outside 1 to 60 (v7; the range moved from 40 to 60 with PRG-46, which needs the protocol bump of the integrator).
   `encode` trims a KILL to 16 assistants.
 - **Recipients and timing:** see [combat.md 6](combat.md#6-protocol-tec-13-protocol_version--2).
 

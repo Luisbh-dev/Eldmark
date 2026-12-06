@@ -68,6 +68,12 @@ static func max_players(zone_id: StringName) -> int:
 	return found.max_players_per_channel if found != null else 0
 
 
+## true if [param zone_id] is normalized (the rules of level 60 for everybody); false if unknown.
+static func is_normalized(zone_id: StringName) -> bool:
+	var found: ZoneDefinition = zone(zone_id)
+	return found.normalized if found != null else false
+
+
 ## Realms admitted in [param zone_id] ([method ZoneDefinition.effective_admitted_realms]); empty if unknown.
 static func admitted_realms(zone_id: StringName) -> Array[StringName]:
 	var found: ZoneDefinition = zone(zone_id)
