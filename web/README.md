@@ -64,10 +64,25 @@ images as WebP around 1600 px wide, video as short H.264 loops without audio.
 
 ## Publishing
 
-The site is published on GitHub Pages at **https://luisbh-dev.github.io/Eldmark/**. The source of
-truth is this folder inside the main repository: the `Pages` workflow
+The site is published on GitHub Pages at **https://eldmark-game.github.io/**, from the
+[eldmark-game](https://github.com/eldmark-game) organization: `eldmark-game.github.io` is its user
+site, so the website is the whole root of the `eldmark-game/eldmark-game.github.io` repository. The
+same site is also published from the main repository at **https://luisbh-dev.github.io/Eldmark/**.
+
+In both cases the source of truth is this folder inside the main repository: the `Pages` workflow
 (`.github/workflows/pages.yml`) uploads `web/` as it is, with no build step, and it runs on every
 push to `main` that touches `web/`. It can also be run by hand from the Actions tab.
+
+The organization site is a mirror, so it has to be published by hand after each change to `web/`.
+Run this from the main repository's root:
+
+```bash
+tools/web/publish_site.sh
+```
+
+The script splits `web/` into its own history and pushes it on top of the current site, without
+forcing anything and without deleting branches. `tools/web/publish_site.sh --dry-run` shows what it
+would push.
 
 The page is ready for any static host too: this folder is the site root (`.nojekyll` tells GitHub
 Pages to serve it as is). The links to the game's code point to `github.com/Luisbh-dev/Eldmark`.
