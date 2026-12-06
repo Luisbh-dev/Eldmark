@@ -64,12 +64,17 @@ images as WebP around 1600 px wide, video as short H.264 loops without audio.
 
 ## Publishing
 
-The page is ready for GitHub Pages or any static host: this folder is the site root (`.nojekyll`
-tells GitHub Pages to serve it as is). The links to the game's code point to
-`github.com/Luisbh-dev/Eldmark`, so they only work once that repository is public.
+The site is published on GitHub Pages at **https://luisbh-dev.github.io/Eldmark/**. The source of
+truth is this folder inside the main repository: the `Pages` workflow
+(`.github/workflows/pages.yml`) uploads `web/` as it is, with no build step, and it runs on every
+push to `main` that touches `web/`. It can also be run by hand from the Actions tab.
 
-To update the mirror after committing changes to `web/` in the main repository, run this from the
-main repository's root:
+The page is ready for any static host too: this folder is the site root (`.nojekyll` tells GitHub
+Pages to serve it as is). The links to the game's code point to `github.com/Luisbh-dev/Eldmark`.
+
+The site is also mirrored to [Eldmark-website](https://github.com/Luisbh-dev/Eldmark-website) with
+`git subtree`. To update that mirror after committing changes to `web/` in the main repository, run
+this from the main repository's root:
 
 ```bash
 git subtree push --prefix=web https://github.com/Luisbh-dev/Eldmark-website main
