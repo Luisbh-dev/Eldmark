@@ -23,6 +23,14 @@ func test_stamina_matches_the_combat_rules() -> void:
 	assert_eq(StatBlock.reference_for(&"squire").max_stamina(), rules.stamina_max, "stamina 1000 as today")
 
 
+func test_the_armor_reference_matches_the_combat_rules() -> void:
+	# The reference armor lives in two places (StatBlock and CombatRules): retuning one without the other
+	# would make the sheet disagree with the damage formula, so this fails.
+	var rules: CombatRules = load("res://data/combat/combat_rules.tres") as CombatRules
+	assert_eq(StatBlock.ARMOR_REF, rules.armor_reference, "physical reference armor")
+	assert_eq(StatBlock.ARMOR_ELEMENTAL_REF, rules.armor_reference_elemental, "elemental reference armor")
+
+
 func test_base_health_table() -> void:
 	var expected: Dictionary[int, int] = {1: 600, 10: 646, 20: 697, 25: 722, 30: 748, 40: 799, 50: 850, 60: 901}
 	for lvl: int in expected:
