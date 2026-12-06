@@ -4,6 +4,9 @@ extends TestCase
 ## materials resolved from the project (not the importer's default white) and a triangle budget.
 
 const DIR: String = "res://scenes/world/pieces/"
+## The gallery with the Village sample lives with the preview scenes: it depends on a script of tools/, which
+## the client export leaves out.
+const GALLERY: String = "res://scenes/tests/vardheim_gallery.tscn"
 ## piece -> [min size, max size] of the full-detail model (meters, Godot axes: x width, y height, z depth)
 const SIZES: Dictionary = {
 	"longhouse": [Vector3(15.0, 5.0, 7.0), Vector3(18.5, 7.5, 9.5)],
@@ -182,7 +185,7 @@ func test_gate_leaves_swing_from_the_hinges_and_coals_glow() -> void:
 
 
 func test_gallery_scene_loads_with_the_village_sample() -> void:
-	var gallery: Node = (load(DIR + "vardheim_gallery.tscn") as PackedScene).instantiate()
+	var gallery: Node = (load(GALLERY) as PackedScene).instantiate()
 	_world.add_child(gallery)
 	for node_name: String in ["Longhouse", "Runestone", "GranvikPillar", "PalisadeGate", "PalisadeSection", "VillageHouse", "ScaleFigure", "ShadeFill", "LonghouseFigure", "GateFigure"]:
 		assert_not_null(gallery.get_node_or_null(node_name), "gallery node %s" % node_name)

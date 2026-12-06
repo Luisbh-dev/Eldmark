@@ -535,7 +535,8 @@ full design.
   300 NPCs.
 - **Light creature** (`CreatureBody extends PlayerCharacter`, server): the same `ActionMachine` (attack times equal to the
   humanoid) but without `move_and_slide`: it advances and adjusts height with `NavigationServer3D.map_get_closest_point`. It
-  moves on the mesh (baked with a 0.4 m radius) even if large, and takes hits with its own capsule: small r 0.45 × h 0.9, human
+  moves on the mesh (baked with a 0.4 m radius) even if large, and takes hits with its own capsule: small r 0.45 × h 0.9 (the
+  upright light creature; the quadrupeds use the horizontal one described below), human
   0.4 × 1.8, large 0.8 × 2.2, huge 1.2 × 3.5 (`HitShapes` already takes radius and height as parameters).
   **Quadrupeds hit with a horizontal capsule** (decided in ART-78, to be implemented in MUN-52): a vertical capsule of
   r 0.45 × h 0.9 would leave the head, the neck, the haunches and the tail of a 2.7 m long animal out of the hit zone, and

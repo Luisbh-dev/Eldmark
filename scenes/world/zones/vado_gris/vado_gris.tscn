@@ -4084,7 +4084,7 @@ dialogue_id = &"vado_gris_vardheim_quartermaster"
 realm = &"vardheim"
 npc_tag = &"vado_gris_vardheim_quartermaster"
 npc_name = "Eira"
-role = 1
+role = 8
 
 [node name="MercaderVardheim" type="Node3D" parent="Interactables"]
 transform = Transform3D(0.9394, 0, -0.3429, 0, 1, 0, 0.3429, 0, 0.9394, -1.5, 6.2, -131.5)
@@ -4095,7 +4095,7 @@ dialogue_id = &"vado_gris_vardheim_merchant"
 realm = &"vardheim"
 npc_tag = &"vado_gris_vardheim_merchant"
 npc_name = "Torvald"
-role = 2
+role = 13
 
 [node name="ArmeroVardheim" type="Node3D" parent="Interactables"]
 transform = Transform3D(0.9394, 0, 0.3429, 0, 1, 0, -0.3429, 0, 0.9394, -8.5, 6.2, -131.5)
@@ -4106,7 +4106,7 @@ dialogue_id = &"vado_gris_vardheim_armorer"
 realm = &"vardheim"
 npc_tag = &"vado_gris_vardheim_armorer"
 npc_name = "Sigrun"
-role = 3
+role = 2
 
 [node name="TablonSolmarch" type="Node3D" parent="Interactables"]
 transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 6.2, 131)

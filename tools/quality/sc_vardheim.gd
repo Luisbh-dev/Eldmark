@@ -1,11 +1,11 @@
 extends SceneTree
 ## Views of the Vardheim pieces (ART-22) with the game's light: the gallery scene
-## (scenes/world/pieces/vardheim_gallery.tscn), a camera that orbits each piece at several angles, one
+## (scenes/tests/vardheim_gallery.tscn), a camera that orbits each piece at several angles, one
 ## overview and one close-up per piece. Needs a window and a GPU (not headless). By hand:
 ##   godot --path . --resolution 1280x720 -s res://tools/quality/sc_vardheim.gd -- --out=C:/x/vardheim
 ## Options: --out=<folder>, --only=<comma-separated pieces>.
 
-const GALLERY: String = "res://scenes/world/pieces/vardheim_gallery.tscn"
+const GALLERY: String = "res://scenes/tests/vardheim_gallery.tscn"
 ## piece node -> [target point, distance, height of the camera over the target, fov]
 const VIEWS: Dictionary = {
 	"Longhouse": [Vector3(-24.0, 2.0, 0.0), 24.0, 5.0, 40.0],

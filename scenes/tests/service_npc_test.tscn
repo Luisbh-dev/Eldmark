@@ -56,7 +56,7 @@ dialogue_id = &"test_merchant"
 realm = &"vardheim"
 npc_tag = &"test_merchant"
 npc_name = "Torvald"
-role = 2
+role = 13
 capital = &"test_capital"
 
 [node name="Armorer" type="Node3D" parent="Interactables"]
@@ -68,7 +68,7 @@ dialogue_id = &"test_armorer"
 realm = &"vardheim"
 npc_tag = &"test_armorer"
 npc_name = "Sigrun"
-role = 3
+role = 2
 capital = &"test_capital"
 
 [node name="Banker" type="Node3D" parent="Interactables"]
@@ -80,7 +80,7 @@ dialogue_id = &"test_banker"
 realm = &"vardheim"
 npc_tag = &"test_banker"
 npc_name = "Ingrid"
-role = 5
+role = 4
 capital = &"test_capital"
 
 [node name="Master" type="Node3D" parent="Interactables"]
@@ -92,7 +92,7 @@ dialogue_id = &"test_master"
 realm = &"vardheim"
 npc_tag = &"test_master"
 npc_name = "Hedda"
-role = 6
+role = 5
 capital = &"test_capital"
 
 [node name="Caravan" type="Node3D" parent="Interactables"]
@@ -104,7 +104,7 @@ dialogue_id = &"test_caravan"
 realm = &"vardheim"
 npc_tag = &"test_caravan"
 npc_name = "Gunnar"
-role = 8
+role = 7
 capital = &"test_capital"
 
 [node name="MentorVanguard" type="Node3D" parent="Interactables"]
@@ -116,7 +116,7 @@ dialogue_id = &"test_mentor_vanguard"
 realm = &"vardheim"
 npc_tag = &"test_mentor_vanguard"
 npc_name = "Rurik"
-role = 7
+role = 6
 capital = &"test_capital"
 
 [node name="MentorLinebreaker" type="Node3D" parent="Interactables"]
@@ -128,7 +128,7 @@ dialogue_id = &"test_mentor_linebreaker"
 realm = &"vardheim"
 npc_tag = &"test_mentor_linebreaker"
 npc_name = "Ragna"
-role = 7
+role = 6
 capital = &"test_capital"
 
 [node name="MentorHunter" type="Node3D" parent="Interactables"]
@@ -140,7 +140,7 @@ dialogue_id = &"test_mentor_hunter"
 realm = &"vardheim"
 npc_tag = &"test_mentor_hunter"
 npc_name = "Osvald"
-role = 7
+role = 6
 capital = &"test_capital"
 
 [node name="MentorHealer" type="Node3D" parent="Interactables"]
@@ -152,5 +152,5 @@ dialogue_id = &"test_mentor_healer"
 realm = &"vardheim"
 npc_tag = &"test_mentor_healer"
 npc_name = "Freya"
-role = 7
+role = 6
 capital = &"test_capital"
