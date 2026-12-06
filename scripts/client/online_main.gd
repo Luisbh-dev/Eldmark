@@ -125,6 +125,8 @@ var _entities: Node3D = null
 var _world: Node3D = null
 var _camera_rig: CameraRig = null
 var _hud: HUD = null
+var _interaction: InteractionDetector = null
+var _interaction_ui: Array[Node] = []
 var _net_debug: NetDebugOverlay = null
 var _brain: BotBrain = null
 var _loading_path: String = ""
@@ -197,6 +199,10 @@ func get_camera_rig() -> CameraRig:
 
 
 ## HUD (null in bot mode or before spawning).
+func get_interaction() -> InteractionDetector:
+	return _interaction
+
+
 func get_hud() -> HUD:
 	return _hud
 
@@ -661,8 +667,8 @@ func _on_disconnected(text: String) -> void:
 	_fail(text)
 
 
-func _on_notice(code: int, text: String) -> void:
-	print("[Eldmark] Aviso del servidor (%d): %s" % [code, text])
+func _on_notice(code: int, block: NetMessages.MessageBlock) -> void:
+	print("[Eldmark] Aviso del servidor (%d): %s" % [code, ServerMessages.describe(block)])
 
 
 # --- The local character spawns ---------------------------------------------------------------
@@ -713,11 +719,63 @@ func _on_local_spawned(character: PlayerCharacter) -> void:
 		# On the network, the HUD's debug panel starts hidden: F3 toggles it together with the network one.
 		_hud.set_debug_visible(false)
 
+	_setup_interaction(character)
+
 	# Network debugging (F3 and F4). It does not mark F3 as handled: the HUD receives it too.
 	_net_debug = _instantiate_scene(NET_DEBUG_SCENE_PATH, NetDebugOverlay) as NetDebugOverlay
 	if _net_debug != null:
 		add_child(_net_debug)
 		_net_debug.bind(_client)
+
+
+# The "Press E" prompt and the window of inscriptions (UI-27, MUN-16), driven by an InteractionDetector over the zone's objects.
+func _setup_interaction(character: PlayerCharacter) -> void:
+	_free_interaction()
+	if _world == null or _client == null:
+		return
+	var prompt: InteractionPrompt = InteractionPrompt.new()
+	prompt.name = "InteractionPrompt"
+	var window: InscriptionWindow = InscriptionWindow.new()
+	# The prompt lives with the HUD (its own layer is the HUD's); the window goes with the other windows.
+	add_child(prompt)
+	if _ui_root != null:
+		_ui_root.get_layer(UIRoot.Layer.WINDOWS).add_child(window)
+		_ui_root.register_window(window, UIRoot.POLICY_WINDOW)
+	else:
+		add_child(window)
+	window.bind_camera(_camera_rig)
+	_interaction = InteractionDetector.new()
+	_interaction.name = "InteractionDetector"
+	add_child(_interaction)
+	_interaction.bind(_world, character, _camera_rig, _client, prompt, window, _ui_root)
+	var dialogue: DialogueWindow = DialogueWindow.new()
+	if _ui_root != null:
+		_ui_root.get_layer(UIRoot.Layer.WINDOWS).add_child(dialogue)
+		_ui_root.register_window(dialogue, UIRoot.POLICY_WINDOW)
+	else:
+		add_child(dialogue)
+	dialogue.bind_camera(_camera_rig)
+	dialogue.bind(_client, _interaction.get_registry(), func() -> String: return config.display_name)
+	# The service NPCs of the zone get a body: the server only knows them as markers.
+	for item: Interactable in _interaction.get_registry().get_all():
+		if item.type == Interactable.Type.NPC and item.source is Node3D:
+			ServiceNpcBody.attach(item.source as Node3D, item.source.get(&"realm"))
+	# The civilians that walk their routes: the same simulation as the server, read at the estimated server tick.
+	var ambient := AmbientNpcView.new()
+	ambient.name = "AmbientNpcView"
+	add_child(ambient)
+	ambient.bind(_world, func() -> int: return _client.get_estimated_server_tick() if _client != null else 0)
+	_interaction_ui = [prompt, window, dialogue, ambient]
+
+
+# Frees the detector and the prompt and window it built (a session ends or restarts).
+func _free_interaction() -> void:
+	for node: Node in _interaction_ui + [_interaction]:
+		if is_instance_valid(node):
+			node.get_parent().remove_child(node)
+			node.free()
+	_interaction_ui = []
+	_interaction = null
 
 
 # --- Realm choice -----------------------------------------------------------------------------
@@ -816,6 +874,7 @@ func _return_to_realm_select(notice: String) -> void:
 func _teardown_session() -> void:
 	_loading_path = ""
 	set_process(false)
+	_free_interaction()
 	if _ui_root != null:
 		_ui_root.end_session()
 	for node: Node in [_net_debug, _hud, _camera_rig, _world]:

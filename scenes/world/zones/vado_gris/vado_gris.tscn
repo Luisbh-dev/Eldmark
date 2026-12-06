@@ -43,6 +43,9 @@
 [ext_resource type="ArrayMesh" path="res://assets/models/environment/custom/rubble.tres" id="41_1ynel"]
 [ext_resource type="Material" path="res://assets/materials/realms/eldrun/palisade_log.tres" id="42_8lsso"]
 [ext_resource type="Script" path="res://scripts/world/npc_spawner.gd" id="43_4t2dv"]
+[ext_resource type="Script" path="res://scripts/world/interactable_node.gd" id="interactable_node"]
+[ext_resource type="Script" path="res://scripts/world/service_npc_marker.gd" id="service_npc_marker"]
+[ext_resource type="Script" path="res://scripts/world/ambient_npc_marker.gd" id="ambient_npc_marker"]
 
 [sub_resource type="Gradient" id="Gradient_1uq3c"]
 offsets = PackedFloat32Array(0.2, 1)
@@ -4005,3 +4008,120 @@ metadata/fov = 55.0
 [node name="puerta_del_fuerte" type="Marker3D" parent="ScreenshotPoints" unique_id=1550444364 groups=["screenshot_points"]]
 transform = Transform3D(-0.42288548, -0.11332647, -0.89906895, 0, 0.9921493, -0.12505913, 0.9061831, -0.05288569, -0.41956553, -34, 10.307572, -7)
 metadata/fov = 60.0
+
+[node name="Interactables" type="Node3D" parent="."]
+
+[node name="AmbientNpcs" type="Node3D" parent="."]
+
+[node name="Aldeano1" type="Node3D" parent="AmbientNpcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -16, 6.2, -124)
+script = ExtResource("ambient_npc_marker")
+ambient_id = &"vado_gris_vardheim_villager_1"
+realm = &"vardheim"
+routine = 0
+phase_seconds = 0
+
+[node name="P1" type="Marker3D" parent="AmbientNpcs/Aldeano1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 0)
+
+[node name="P2" type="Marker3D" parent="AmbientNpcs/Aldeano1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 9, 0, 9)
+
+[node name="Aldeano2" type="Node3D" parent="AmbientNpcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 6.2, -124)
+script = ExtResource("ambient_npc_marker")
+ambient_id = &"vado_gris_vardheim_villager_2"
+realm = &"vardheim"
+routine = 0
+phase_seconds = 40
+
+[node name="P1" type="Marker3D" parent="AmbientNpcs/Aldeano2"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -2, 0, 7)
+
+[node name="Obrero1" type="Node3D" parent="AmbientNpcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -12, 6.2, -133)
+script = ExtResource("ambient_npc_marker")
+ambient_id = &"vado_gris_vardheim_worker_1"
+realm = &"vardheim"
+routine = 1
+phase_seconds = 0
+
+[node name="Barrendero1" type="Node3D" parent="AmbientNpcs"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -3, 6.2, -126)
+script = ExtResource("ambient_npc_marker")
+ambient_id = &"vado_gris_vardheim_sweeper_1"
+realm = &"vardheim"
+routine = 2
+phase_seconds = 0
+
+[node name="P1" type="Marker3D" parent="AmbientNpcs/Barrendero1"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 4, 0, 0)
+
+[node name="TablonVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, -12, 6.2, -131)
+script = ExtResource("interactable_node")
+object_id = &"vado_gris_vardheim_board"
+type = 5
+focus_height = 1.3
+
+[node name="CofreVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(-1, 0, -8.742278e-08, 0, 1, 0, 8.742278e-08, 0, -1, 10, 6.2, -132)
+script = ExtResource("interactable_node")
+object_id = &"vado_gris_vardheim_chest"
+type = 4
+channel_seconds = 1.5
+personal = true
+focus_height = 0.4
+content_item = &"potion_stamina"
+content_count = 2
+
+[node name="IntendenteVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(1.0000, 0, -0.0000, 0, 1, 0, 0.0000, 0, 1.0000, -5, 6.2, -130)
+script = ExtResource("service_npc_marker")
+object_id = &"vado_gris_vardheim_quartermaster"
+focus_height = 1.4
+dialogue_id = &"vado_gris_vardheim_quartermaster"
+realm = &"vardheim"
+npc_tag = &"vado_gris_vardheim_quartermaster"
+npc_name = "Eira"
+role = 1
+
+[node name="MercaderVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(0.9394, 0, -0.3429, 0, 1, 0, 0.3429, 0, 0.9394, -1.5, 6.2, -131.5)
+script = ExtResource("service_npc_marker")
+object_id = &"vado_gris_vardheim_merchant"
+focus_height = 1.4
+dialogue_id = &"vado_gris_vardheim_merchant"
+realm = &"vardheim"
+npc_tag = &"vado_gris_vardheim_merchant"
+npc_name = "Torvald"
+role = 2
+
+[node name="ArmeroVardheim" type="Node3D" parent="Interactables"]
+transform = Transform3D(0.9394, 0, 0.3429, 0, 1, 0, -0.3429, 0, 0.9394, -8.5, 6.2, -131.5)
+script = ExtResource("service_npc_marker")
+object_id = &"vado_gris_vardheim_armorer"
+focus_height = 1.4
+dialogue_id = &"vado_gris_vardheim_armorer"
+realm = &"vardheim"
+npc_tag = &"vado_gris_vardheim_armorer"
+npc_name = "Sigrun"
+role = 3
+
+[node name="TablonSolmarch" type="Node3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 12, 6.2, 131)
+script = ExtResource("interactable_node")
+object_id = &"vado_gris_solmarch_board"
+type = 5
+focus_height = 1.3
+
+[node name="CofreSolmarch" type="Node3D" parent="Interactables"]
+transform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, -10, 6.2, 132)
+script = ExtResource("interactable_node")
+object_id = &"vado_gris_solmarch_chest"
+type = 4
+channel_seconds = 1.5
+personal = true
+focus_height = 0.4
+content_item = &"potion_stamina"
+content_count = 2

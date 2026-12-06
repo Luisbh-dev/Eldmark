@@ -222,14 +222,7 @@ func _gm(peer: ServerPeer, line: String, replies: int = 1) -> PackedStringArray:
 
 
 func _system_texts(peer: ServerPeer) -> PackedStringArray:
-	var texts := PackedStringArray()
-	for bytes: PackedByteArray in _recorder.sent.get(peer.peer_id, []):
-		if NetMessages.peek_type(bytes) != NetProtocol.MSG_CHAT_MESSAGE:
-			continue
-		var message: NetMessages.ChatMessage = NetMessages.ChatMessage.decode(bytes)
-		if message != null and message.channel == ChatChannel.Id.SYSTEM:
-			texts.append(message.text)
-	return texts
+	return SystemLines.texts(_recorder.sent.get(peer.peer_id, []))
 
 
 func _messages(peer: ServerPeer, type: int) -> Array[PackedByteArray]:

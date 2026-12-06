@@ -29,7 +29,7 @@ const SERVER_DIR: String = "res://scripts/server"
 ## Subsystems of the zone server (TEC-65), the limit of lines of zone_server.gd and how many subsystems exist.
 const ZONE_SUBSYSTEMS_DIR: String = "res://scripts/server/zone"
 const ZONE_SERVER_MAX_LINES: int = 2000
-const ZONE_SUBSYSTEM_COUNT: int = 9
+const ZONE_SUBSYSTEM_COUNT: int = 12
 ## Scenes, besides the zone ones, that the dedicated server loads: the character (preloaded by
 ## [code]ZoneServer[/code]) and the server's root scene. They cannot depend on the client either.
 const SERVER_SCENES: Array[String] = [

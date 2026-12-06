@@ -389,6 +389,7 @@ func _announce_arrival(entity: NetEntity, peer: ServerPeer, s: int) -> void:
 	var spawn_by_realm: Dictionary[int, PackedByteArray] = {}
 	if peer != null:
 		_z._send(peer, NetProtocol.CH_RELIABLE, entity.encode_spawn(s, true))
+		_z._zone_interactions.on_arrival(peer)
 	for other: NetEntity in _z._registry.get_sorted():
 		if other == entity:
 			continue
@@ -504,6 +505,8 @@ func _remove_player(entity: NetEntity, s: int, reason: int, bleed: bool = true,
 	_z._lingering.erase(net_id)
 	_z._lingering_save_reasons.erase(net_id)
 	_z._scores.forget(net_id)
+	_z._zone_interactions.on_departure(net_id)
+	_z._zone_dialogues.on_departure(net_id)
 	if _z._progress != null:
 		_z._progress.on_departure(net_id)
 	_z._combat.remove(net_id, s)

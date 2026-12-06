@@ -288,6 +288,8 @@ var _npcs: Dictionary[int, BotBrain] = {}
 var _combat: CombatDirector
 var _fortresses: FortressController = null
 var _npc_system: NpcSpawnerSystem = null
+# The civilians that walk routes (MUN-19); they are not entities.
+var _ambient_npcs: AmbientNpcSystem = AmbientNpcSystem.new()
 var _scores: ScoreKeeper = ScoreKeeper.new()
 # The fortress records and their history on the platform (docs/platform.md §8); null without it.
 var _fortress_persistence: FortressPersistence = null
@@ -386,6 +388,9 @@ var _zone_lingering: ZoneLingering
 var _zone_intents: ZoneIntents
 var _zone_events: ZoneEvents
 var _zone_bodies: ZoneBodies
+var _zone_interactions: ZoneInteractions
+var _zone_dialogues: ZoneDialogues
+var _zone_services: ZoneServices
 
 
 ## Player record for the report: what is known about them while present and on leaving.
@@ -525,6 +530,9 @@ func _init() -> void:
 	_zone_intents = ZoneIntents.new(self)
 	_zone_events = ZoneEvents.new(self)
 	_zone_bodies = ZoneBodies.new(self)
+	_zone_interactions = ZoneInteractions.new(self)
+	_zone_dialogues = ZoneDialogues.new(self)
+	_zone_services = ZoneServices.new(self)
 
 
 func _ready() -> void:
@@ -612,6 +620,9 @@ func start(config: ServerConfig, world: Node3D, transport: NetTransport,
 		_fortress_persistence.load_records(_platform.fortress_records(), _tick)
 		_fortresses.war_event_emitted.connect(_fortress_persistence.on_war_event)
 	_setup_npcs(world)
+	_ambient_npcs.setup(world)
+	_zone_interactions.setup(world)
+	_zone_interactions.content_granter = Callable(self, "_grant_world_item")
 	_commands.audit_sink = Callable(self, "_log")
 	_zone_commands._register_commands()
 	_social = SocialService.new(Callable(self, "_social_peers"), Callable(self, "_social_send"),
@@ -783,6 +794,11 @@ func get_safe_areas() -> SafeAreas:
 ## [method FortressController.on_captain_died] and [method FortressController.set_guards_alive].
 func get_fortresses() -> FortressController:
 	return _fortresses
+
+
+## The ambient NPCs of the zone (civilians on routes, MUN-19).
+func get_ambient_npcs() -> AmbientNpcSystem:
+	return _ambient_npcs
 
 
 ## The NPC spawner system (posts, navigation, records). null before [method start] or with
@@ -1131,6 +1147,9 @@ func _physics_process(delta: float) -> void:
 		_fortress_persistence.step(s)
 	_zone_lingering._process_unstuck(s)
 	_metrics.end_section(SECTION_WAR)
+	_zone_interactions.step(s)
+	_zone_dialogues.step(s)
+	_ambient_npcs.step(s)
 	if _npc_system != null:
 		_metrics.begin_section(SECTION_NPC)
 		_npc_system.step(s)
@@ -1439,6 +1458,14 @@ func _send(peer: ServerPeer, channel: int, bytes: PackedByteArray) -> void:
 		_transport.send(peer.peer_id, channel, bytes)
 
 
+# What a world object's content does (a chest, MUN-16): into the bag through the progress service. A player with no
+# inventory (a fake one) takes nothing and the chest counts as used.
+func _grant_world_item(net_id: int, item_id: StringName, count: int) -> int:
+	if _progress == null or not _progress.has_inventory(net_id):
+		return InteractionRules.Result.OK
+	return InteractionRules.Result.OK if _progress.grant_world_item(net_id, item_id, count) == InventoryOps.Result.OK 			else InteractionRules.Result.NO_ROOM
+
+
 # What the social service needs from the server: the peers in the world and sending over the reliable channel.
 func _social_peers() -> Array[ServerPeer]:
 	return _world_peers
@@ -1606,7 +1633,11 @@ func _send_notice(peer: ServerPeer, text: String) -> void:
 	var notice := NetMessages.Notice.new()
 	notice.code = NetProtocol.NoticeCode.INFO
 	notice.text = text
-	_transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, notice.encode())
+	var bytes: PackedByteArray = notice.encode()
+	if bytes.is_empty():
+		_log("NOTICE that cannot be written for peer %d: dropped" % peer.peer_id)
+		return
+	_transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, bytes)
 
 
 # -- Battle log (GUE-17) --

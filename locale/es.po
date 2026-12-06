@@ -647,6 +647,31 @@ msgctxt "realm"
 msgid "Vardheim"
 msgstr "Vardheim"
 
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "Message from the server."
+msgstr "Mensaje del servidor."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That is no longer an option."
+msgstr "Ya no es una opción."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That service is not available yet."
+msgstr "Ese servicio todavía no está disponible."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You cannot do that in combat."
+msgstr "No puedes hacer eso en combate."
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You walked away from the conversation."
+msgstr "Te has alejado de la conversación."
+
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"
@@ -1308,6 +1333,11 @@ msgctxt "stuck"
 msgid "Takes you to a safe point of your realm after {seconds} s without combat"
 msgstr "Te lleva a un punto seguro de tu reino tras {seconds} s sin combatir"
 
+#: scripts/client/ui/interaction_prompt.gd
+msgctxt "interact_prompt"
+msgid "{verb} · {target}"
+msgstr "{verb} · {target}"
+
 #: scripts/client/ui/loading_screen.gd
 msgctxt "game_title"
 msgid "Eldmark"
@@ -1518,3 +1548,153 @@ msgstr "Atascado estará disponible de nuevo en {time}."
 msgctxt "stuck"
 msgid "You cannot use Stuck in combat."
 msgstr "No puedes usar Atascado en combate."
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "dialogue_hint"
+msgid "Press 1-6 or click to answer. Esc to leave."
+msgstr "Pulsa 1-6 o haz clic para responder. Esc para salir."
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Armorer Sigrun"
+msgstr "Armera Sigrun"
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Merchant Torvald"
+msgstr "Mercader Torvald"
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Quartermaster Eira"
+msgstr "Intendente Eira"
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Sergeant"
+msgstr "Sargento"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "Interrupted."
+msgstr "Interrumpido."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "It is already in use."
+msgstr "Ya lo está usando alguien."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "There is nothing left."
+msgstr "No queda nada."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You are too far away."
+msgstr "Estás demasiado lejos."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You cannot do that in combat."
+msgstr "No puedes hacer eso en combate."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You cannot do that now."
+msgstr "No puedes hacer eso ahora."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You cannot reach it from here."
+msgstr "No llegas desde aquí."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You do not meet the requirements."
+msgstr "No cumples los requisitos."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You have already taken your share."
+msgstr "Ya has cogido tu parte."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "Your bag is full."
+msgstr "Tienes la bolsa llena."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Carved stone"
+msgstr "Piedra grabada"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Dawnwall camp notices"
+msgstr "Avisos del campamento de la Muralla del Alba"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Frostwall camp notices"
+msgstr "Avisos del campamento del Muro de Escarcha"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Supply chest"
+msgstr "Cofre de suministros"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Wooden door"
+msgstr "Puerta de madera"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_text"
+msgid "Muster at dawn by the fire. No company crosses the river without orders from the sergeant. The wounded go to the tents; the supply chest is for everyone, one issue each."
+msgstr "Formación al alba junto al fuego. Ninguna compañía cruza el río sin órdenes del sargento. Los heridos, a las tiendas; el cofre de suministros es para todos, una entrega por cabeza."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_text"
+msgid "The ford is contested. Keep to the road, cross the bridge in pairs and report any sign of the Hollow to the sergeant. One issue from the supply chest for each soldier."
+msgstr "El vado está en disputa. Id por el camino, cruzad el puente de dos en dos y avisad al sargento de cualquier rastro de los Huecos. Cada soldado tiene derecho a una entrega del cofre de suministros."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_text"
+msgid "Whoever opens the door should close it behind them."
+msgstr "Quien abra la puerta, que la cierre al pasar."
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Close"
+msgstr "Cerrar"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Open"
+msgstr "Abrir"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Pick up"
+msgstr "Recoger"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Read"
+msgstr "Leer"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Talk"
+msgstr "Hablar"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Travel"
+msgstr "Viajar"
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Use"
+msgstr "Usar"

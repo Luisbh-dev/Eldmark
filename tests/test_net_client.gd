@@ -561,8 +561,8 @@ func test_notice_text_becomes_the_disconnect_text() -> void:
 	await _start()
 	assert_true(await _wait_until(_in_world))
 	var notices: Array[Dictionary] = []
-	_client.notice_received.connect(func(code: int, text: String) -> void:
-		notices.append({"code": code, "text": text}))
+	_client.notice_received.connect(func(code: int, block: NetMessages.MessageBlock) -> void:
+		notices.append({"code": code, "text": ServerMessageText.render(block)}))
 	var texts: Array[String] = []
 	_client.disconnected.connect(func(text: String) -> void: texts.append(text))
 	_fake.send_notice(NetProtocol.NoticeCode.KICK, "Expulsado del servidor: prueba")
@@ -666,18 +666,22 @@ func test_chat_messages_reach_the_signal_and_chat_sends_reach_the_server() -> vo
 	line.sender = "Ana"
 	line.text = "Hola desde el servidor"
 	_fake.transport.send(_fake.peer_id, NetProtocol.CH_RELIABLE, line.encode())
-	var system := NetMessages.ChatMessage.new()
-	system.channel = ChatChannel.Id.SYSTEM
-	system.text = "Aviso del sistema"
-	_fake.transport.send(_fake.peer_id, NetProtocol.CH_RELIABLE, system.encode())
+	# The system line is a NOTICE with the CHAT code (protocol 8): it reaches notice_received, not chat_received.
+	var system_lines: Array[String] = []
+	_client.notice_received.connect(func(code: int, block: NetMessages.MessageBlock) -> void:
+		if code == NetProtocol.NoticeCode.CHAT:
+			system_lines.append(ServerMessageText.render(block)))
+	_fake.send_notice(NetProtocol.NoticeCode.CHAT, "Aviso del sistema")
 	# A malformed CHAT_MESSAGE counts as a malformed packet and does not reach the signal.
 	_fake.transport.send(_fake.peer_id, NetProtocol.CH_RELIABLE, PackedByteArray([0x41, 0, 0, 0]))
-	assert_true(await _wait_until(func() -> bool: return received.size() >= 2), "both arrive")
+	assert_true(await _wait_until(func() -> bool: return not received.is_empty() and not system_lines.is_empty()),
+			"both arrive")
 	await wait_physics_frames(10)
-	assert_eq(received.size(), 2, "only the valid ones")
+	assert_eq(received.size(), 1, "only the valid one reaches chat_received")
 	assert_eq(received[0].sender, "Ana", "sender")
 	assert_eq(received[0].text, "Hola desde el servidor", "text")
-	assert_eq(received[1].channel, ChatChannel.Id.SYSTEM, "the system's too")
+	assert_eq(system_lines, ["Aviso del sistema"] as Array[String], "the system line came as a CHAT notice")
+	assert_eq(_client.get_last_notice_text(), "", "and it is not the reason of a disconnection")
 	var stats: Dictionary = _client.get_stats()
 	assert_eq(stats["chat_received"], 2, "two received")
 	assert_eq(stats["malformed_packets"], 1, "one malformed")

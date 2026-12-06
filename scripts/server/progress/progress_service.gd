@@ -501,6 +501,20 @@ func force_refill(net_id: int, s: int) -> bool:
 	return true
 
 
+## What a world object gives (a chest, MUN-16): [param count] of [param def_id] into the bag of [param net_id], with its
+## INVENTORY_DELTA. [constant InventoryOps.Result.OK] on success; NO_ROOM if it does not fit; INVALID without a
+## [PlayerProgress] or with an unknown item.
+func grant_world_item(net_id: int, def_id: StringName, count: int) -> int:
+	var session: _Session = _sessions.get(net_id)
+	if session == null:
+		return InventoryOps.Result.INVALID
+	var outcome: InventoryOps.Outcome = session.player.grant_loot(def_id, count)
+	if outcome.is_ok():
+		_stats[&"world_grants"] = _stats.get(&"world_grants", 0) + 1
+		_send_server_delta(session, outcome.changed, EconomyReason.LOOT)
+	return outcome.result
+
+
 ## WALLET_UPDATE and PROGRESS_UPDATE of tick [param s] (§12): to each player, at most one every
 ## [constant FLUSH_INTERVAL_TICKS] ticks (staggered by [code]net_id[/code]), with the summed delta of each currency that
 ## has changed (and the reason for its last change) and, if the level, XP or realm points changed, the progress with

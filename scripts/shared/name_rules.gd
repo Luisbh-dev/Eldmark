@@ -63,6 +63,8 @@ const RESERVED: Array[String] = [
 	"Aldcor", "Grauholt", "Velmont", "Sarnath",
 	# NPCs.
 	"Capitán", "Guardia",
+	# Service NPCs of the camps and capitals (MUN-55): nobody can impersonate a merchant or the Master of the Orders.
+	"Eira", "Torvald", "Sigrun", "Hedda", "Rurik", "Ingrid", "Gunnar", "Ragna", "Osvald", "Freya",
 ]
 
 ## Equivalences for [method normalize_key] (already lowercase). They are exported by

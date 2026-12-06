@@ -644,6 +644,31 @@ msgctxt "realm"
 msgid "Vardheim"
 msgstr ""
 
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "Message from the server."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That is no longer an option."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "That service is not available yet."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You cannot do that in combat."
+msgstr ""
+
+#: scripts/client/l10n/server_message_text.gd
+msgctxt "server"
+msgid "You walked away from the conversation."
+msgstr ""
+
 #: scripts/client/map/world_map.gd
 msgctxt "map_legend"
 msgid "Party members"
@@ -1305,6 +1330,11 @@ msgctxt "stuck"
 msgid "Takes you to a safe point of your realm after {seconds} s without combat"
 msgstr ""
 
+#: scripts/client/ui/interaction_prompt.gd
+msgctxt "interact_prompt"
+msgid "{verb} · {target}"
+msgstr ""
+
 #: scripts/client/ui/loading_screen.gd
 msgctxt "game_title"
 msgid "Eldmark"
@@ -1514,4 +1544,154 @@ msgstr ""
 #: scripts/client/unstuck_channel.gd
 msgctxt "stuck"
 msgid "You cannot use Stuck in combat."
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "dialogue_hint"
+msgid "Press 1-6 or click to answer. Esc to leave."
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Armorer Sigrun"
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Merchant Torvald"
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Quartermaster Eira"
+msgstr ""
+
+#: scripts/client/world/dialogue_texts.gd
+msgctxt "npc"
+msgid "Sergeant"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "Interrupted."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "It is already in use."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "There is nothing left."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You are too far away."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You cannot do that in combat."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You cannot do that now."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You cannot reach it from here."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You do not meet the requirements."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "You have already taken your share."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_notice"
+msgid "Your bag is full."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Carved stone"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Dawnwall camp notices"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Frostwall camp notices"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Supply chest"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_object"
+msgid "Wooden door"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_text"
+msgid "Muster at dawn by the fire. No company crosses the river without orders from the sergeant. The wounded go to the tents; the supply chest is for everyone, one issue each."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_text"
+msgid "The ford is contested. Keep to the road, cross the bridge in pairs and report any sign of the Hollow to the sergeant. One issue from the supply chest for each soldier."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_text"
+msgid "Whoever opens the door should close it behind them."
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Close"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Open"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Pick up"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Read"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Talk"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Travel"
+msgstr ""
+
+#: scripts/client/world/interaction_texts.gd
+msgctxt "interact_verb"
+msgid "Use"
 msgstr ""

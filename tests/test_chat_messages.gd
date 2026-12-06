@@ -258,7 +258,6 @@ func test_chat_message_round_trip() -> void:
 		{"channel": ChatChannel.Id.ZONE, "realm": 2, "sender": "Peña", "recipient": "", "text": "¿Y el fuerte?"},
 		{"channel": ChatChannel.Id.WHISPER, "realm": 3, "sender": "Álvaro", "recipient": "Bruno", "text": "Psst"},
 		{"channel": ChatChannel.Id.PARTY, "realm": 1, "sender": "Ana", "recipient": "", "text": "Vamos"},
-		{"channel": ChatChannel.Id.SYSTEM, "realm": 0, "sender": "", "recipient": "", "text": "Hablas demasiado rápido."},
 		{"channel": ChatChannel.Id.GM, "realm": 0, "sender": "Moderador", "recipient": "", "text": "Aviso"},
 		{"channel": ChatChannel.Id.SAY, "realm": 1, "sender": "Ana", "recipient": "", "text": ""},
 	]
@@ -279,6 +278,19 @@ func test_chat_message_round_trip() -> void:
 		assert_eq(decoded.sender, sample["sender"], "sender")
 		assert_eq(decoded.recipient, sample["recipient"], "recipient")
 		assert_eq(decoded.text, sample["text"], "text")
+
+
+func test_the_system_channel_no_longer_travels_as_a_chat_message() -> void:
+	# Protocol 8: a system line is a NOTICE with the CHAT code (docs/localization.md section 7.5).
+	var message := NetMessages.ChatMessage.new()
+	message.channel = ChatChannel.Id.SYSTEM
+	message.sender = "Ana"
+	message.text = "Hola"
+	assert_true(message.encode().is_empty(), "it cannot be written")
+	assert_null(NetMessages.ChatMessage.decode(_raw_message(ChatChannel.Id.SYSTEM, 0, "Ana", "", "Hola")),
+			"nor read, with a sender")
+	assert_null(NetMessages.ChatMessage.decode(_raw_message(ChatChannel.Id.SYSTEM, 0, "", "", "Hola")),
+			"nor read, without one")
 
 
 func test_chat_message_maximum_size_fits_in_one_packet() -> void:

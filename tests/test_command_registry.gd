@@ -105,7 +105,9 @@ func test_ids_of_the_network_commands_are_fixed() -> void:
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"currency_add"], 41)
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"level_set"], 42)
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"xp_add"], 43)
-	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 20)
+	# Protocol 8: the test notice.
+	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"notice_test"], 44)
+	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 21)
 
 
 func test_network_execution_results_and_audit() -> void:

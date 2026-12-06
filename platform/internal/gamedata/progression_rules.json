@@ -210,11 +210,21 @@
 			"Velmont",
 			"Sarnath",
 			"Capitán",
-			"Guardia"
+			"Guardia",
+			"Eira",
+			"Torvald",
+			"Sigrun",
+			"Hedda",
+			"Rurik",
+			"Ingrid",
+			"Gunnar",
+			"Ragna",
+			"Osvald",
+			"Freya"
 		],
 		"upper_letters": "ABCDEFGHIJKLMNOPQRSTUVWXYZÁÉÍÓÚÜÑ"
 	},
-	"protocol_version": 7,
+	"protocol_version": 8,
 	"races": [
 		{
 			"allows_no_beard": false,

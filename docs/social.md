@@ -339,9 +339,9 @@ protocol.
 |---|---|---|---|
 | 0 | u8 | type | `0x41` |
 | 1 | u8 | channel | `ChatChannel.Id` |
-| 2 | u8 | sender_realm | sender's realm (0 for the system) |
+| 2 | u8 | sender_realm | sender's realm (never 0: the system channel is not valid here) |
 | 3 | u32 | tick | server tick at delivery |
-| 7 | u8 | sender_len | 0 if and only if the channel is the system one |
+| 7 | u8 | sender_len | at least 1 |
 | 8 | u8 | recipient_len | only in a whisper (and mandatory there) |
 | 9 | u16 | text_len | ≤ 768 |
 | 11 | n B | sender | canonical name of the sender |
@@ -354,13 +354,15 @@ Channels (`ChatChannel.Id`, never reordered): `0` say, `1` zone, `2` whisper, `3
 guild, `6` realm, `7` system, `8` GM. In phase 4 the server delivers say, zone, whisper, party and
 system; the others answer "Ese canal aún no está disponible" (That channel is not available yet). Since protocol 7 (phase 5, platform.md §9 and
 §19.12), `8` carries the commands handled by the server: the client sends `/gm …`, `/ignorar`, `/designorar` and
-`/reportar` as they are, without the slash, and the reply arrives through the system channel.
+`/reportar` as they are, without the slash, and the reply arrives as a system line. Since protocol 8 the system
+channel (`7`) is no longer valid in `CHAT_MESSAGE` in either direction: system lines (GM replies, chat warnings, party
+texts) travel as `NOTICE` with code 3 (`CHAT`) and a message block (networking.md 5.2 and localization.md 7).
 
 `decode` returns `null` (and logs no engine error) if the size does not match the lengths,
-if the channel does not exist, if a client sends the system one, if a whisper has no recipient or any
+if the channel does not exist, if the channel is the system one (also from the server since protocol 8), if a whisper has no recipient or any
 other channel has one, if any text is not valid UTF-8 or contains a null byte, if the recipient exceeds
 24 characters or the text exceeds 255 characters or 768 B. A CHAT_MESSAGE also requires a sender on every
-channel except the system one and a recipient only in the whisper. A mandatory name that reads as empty
+channel and a recipient only in the whisper. A mandatory name that reads as empty
 is also `null`: `get_string_from_utf8` skips a BOM (`EF BB BF`) at the start, so those three bytes
 alone would pass the length check and come out as "". Empty text does decode: it is the
 server that drops it when sanitizing. `encode` trims to the limits without splitting any character.

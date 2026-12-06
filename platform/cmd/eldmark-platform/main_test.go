@@ -160,7 +160,7 @@ func startServeApp(t *testing.T, pool *pgxpool.Pool, env map[string]string) *app
 func request(t *testing.T, method, url, token, body string) (int, map[string]any) {
 	t.Helper()
 	req, _ := http.NewRequest(method, url, strings.NewReader(body))
-	req.Header.Set("X-Eldmark-Protocol", "7")
+	req.Header.Set("X-Eldmark-Protocol", strconv.Itoa(gamedata.MustLoad().ProtocolVersion))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

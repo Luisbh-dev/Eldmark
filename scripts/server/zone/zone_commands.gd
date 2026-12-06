@@ -35,6 +35,9 @@ extends RefCounted
 ## normative (docs/networking.md, section 3).
 
 
+## Texts of the test messages of [code]notice_test[/code] (legacy.text until TEC-60: the Spanish of today).
+const TEST_NOTICE_TEXT: String = "Aviso de prueba del servidor."
+const TEST_SYSTEM_TEXT: String = "Línea de sistema de prueba."
 ## Maximum coordinate (in absolute value) that a debug teleport accepts.
 const MAX_TELEPORT_COORDINATE: float = 5000.0
 ## Distance (m) in front of the player at which a dummy from the spawn_dummy command appears.
@@ -100,6 +103,7 @@ func _register_commands() -> void:
 	_z._commands.register(&"apply_status", "apply_status <jugador> <efecto> [ticks]", _console_apply_status,
 			_net_apply_status)
 	_z._commands.register(&"down", "down <jugador>", _console_down, _net_down)
+	_z._commands.register(&"notice_test", "notice_test", Callable(), _net_notice_test)
 	_z._commands.register(&"refill", "refill <jugador> [motivo… (con plataforma, obligatorio)]", _console_refill,
 			_net_refill, gm, admin)
 	_z._fortresses.register_commands(_z._commands, Callable(_z, "_next_tick"))
@@ -279,6 +283,18 @@ func _net_down(ctx: CommandRegistry.Context) -> int:
 	var combatant: Combatant = _combatant_of_peer(ctx)
 	if combatant == null or not _z._combat.down(combatant, _z._tick + 1):
 		return CommandRegistry.Result.REFUSED
+	return CommandRegistry.Result.OK
+
+
+# 44 notice_test (protocol 8): sends the caller a test NOTICE and a test system line, both as legacy.text, so the bench can
+# photograph the two paths (the banner/toast one and the chat one).
+func _net_notice_test(ctx: CommandRegistry.Context) -> int:
+	if not ctx.payload.is_empty():
+		return CommandRegistry.Result.BAD_ARGUMENTS
+	if ctx.peer == null or ctx.peer.state != ServerPeer.State.IN_WORLD or _z._social == null:
+		return CommandRegistry.Result.REFUSED
+	_z.send_notice(ctx.peer, TEST_NOTICE_TEXT)
+	_z._social.get_chat().send_system(ctx.peer, TEST_SYSTEM_TEXT, _z._tick)
 	return CommandRegistry.Result.OK
 
 

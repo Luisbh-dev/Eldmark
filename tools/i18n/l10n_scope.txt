@@ -28,3 +28,16 @@ data/dungeons/*.tres
 # PRG-47: the level-up notice and what the level opens.
 scripts/client/progress/level_up_banner.gd
 scripts/client/progress/unlock_text.gd
+# UI-27 (MUN-16): the "Press E" prompt, the window of inscriptions and the texts of the interactables.
+scripts/client/world/interaction_texts.gd
+scripts/client/world/interaction_detector.gd
+scripts/client/ui/interaction_prompt.gd
+scripts/client/ui/inscription_window.gd
+
+# L4a: the client text of the server messages (the catalog templates live here).
+scripts/client/l10n/server_message_text.gd
+
+# MUN-18 and UI-28: the dialogue window and the dialogues of the NPCs.
+scripts/client/ui/dialogue_window.gd
+scripts/client/world/dialogue_texts.gd
+data/dialogues/*.tres

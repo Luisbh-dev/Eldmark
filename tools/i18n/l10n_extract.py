@@ -77,6 +77,8 @@ RESOURCE_FIELDS: dict[str, dict[str, str]] = {
 	"TravelPoint": {"name_msgid": "place"},
 	"ZonePass": {"prompt_msgid": "place_prompt"},
 	"LayoutPlace": {"name_msgid": "place"},
+	"DialogueNode": {"text": "dialogue"},
+	"DialogueOption": {"text": "dialogue_option"},
 }
 
 MARKER_RE = re.compile(r"^\s*l10n(?:\s+(.*))?$")
@@ -584,11 +586,12 @@ def extract_tres(ref: str, text: str, template: Template, root: Path, cache: dic
 		if fields is None:
 			continue
 		where = f"{ref}:{section.line}: "
+		note = scene_string(section.props["translator_note"], where) if "translator_note" in section.props else ""
 		for name, ctx in fields.items():
 			if name in section.props:
 				value = scene_string(section.props[name], where)
 				if value:
-					template.add(Occurrence(value, ctx, ref))
+					template.add(Occurrence(value, ctx, ref, comments=[note] if note else []))
 
 
 # ---------------------------------------------------------------------------------------------

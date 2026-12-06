@@ -117,7 +117,7 @@ func test_damage_interrupts_the_channel_and_it_can_be_retried() -> void:
 	channel.request()
 	channel.on_notice_text("/atascado: te llevaré al punto más cercano de tu reino en 10 s si no entras en combate")
 	channel.advance(3.0)
-	client.notice_received.emit(NetProtocol.NoticeCode.INFO, "/atascado: interrumpido")
+	client.notice_received.emit(NetProtocol.NoticeCode.INFO, ServerMessages.legacy("/atascado: interrumpido"))
 	assert_eq(channel.get_state(), UnstuckChannel.State.IDLE, "an interruption ends the channel")
 	assert_eq(channel.get_last_reply(), UnstuckChannel.Reply.INTERRUPTED)
 	assert_eq(channel.get_cooldown_left(), 0.0, "without a cooldown")

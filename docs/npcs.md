@@ -439,7 +439,7 @@ DialogueAction     kind ∈ {ACCEPT_QUEST(q), TURN_IN_QUEST(q, choice), OPEN_VEN
 
 Messages **0x24-0x28** (the interaction and dialogue range of the common registry): 0x24 `INTERACT_REQUEST` (C→S), 0x25
 `INTERACT_RESULT`, 0x26 `DIALOGUE_SHOW`, 0x27 `DIALOGUE_CHOOSE` (C→S), 0x28 `DIALOGUE_CLOSE` (both ways).
-`DIALOGUE_SHOW`: `u16 session, u32 key, u16 node, u16 visible-options mask, u16 npc net_id` (about 12 B). `DIALOGUE_CHOOSE`:
+`DIALOGUE_SHOW`: `u16 session, u32 key, u16 node, u16 visible-options mask, u16 npc` (13 B; `npc` is the `Interactable.index`, since service NPCs are markers of the scene). `DIALOGUE_CHOOSE`:
 `u16 session, u8 option`. The server checks a live session, a visible option, the conditions again and distance ≤ 5 m;
 moving beyond 6 m closes it. The NPC stops and faces the player during the session.
 
@@ -476,7 +476,26 @@ far; 810-849 reserved. New parameter types: 8 QUEST, 9 EVENT, 10 SPEC, 11 NPC, 1
   `merchant_vardheim`…), role, `dialogue_id`, services, post and a stroll of at most 3 m. Proper names are added to the
   reserved list of `NameRules` (SOC-01) with the validator, so nobody can take them.
 
+**As built (CV1 batch 3, lane J).** `ServiceNpcRole` (`scripts/shared/world/`) holds the roles with stable numbers and the
+services each one may open; `ServiceNpcMarker` (an `InteractableNode` of type NPC with `npc_tag`, `npc_name`, `role` and
+`capital`) marks the NPC in the zone scene; `ServiceNpcValidator` checks tags, names (`NameRules`, and reserved so nobody can
+take them), the dialogue against the role (an option that opens a service the role does not provide, or a service the dialogue
+never opens) and, per capital, one Master of the Orders and four mentors. The `ZoneServices` subsystem receives every OPEN_*
+action of a dialogue: it refuses a service the role does not provide, beyond 5 m or in combat, and opens the window. Until the
+owner of a service registers a provider (`ZoneServices.set_provider`: PRG-23 vendor, PRG-24 repair, PRG-25 bank, PRG-49
+specialization, MUN-33 travel) the window is a provisional dialogue of the same NPC (`data/dialogues/service_provisional_*.tres`,
+speaker `@npc`). In the Vado Gris Vardheim camp: Eira (quartermaster), Torvald (provisions merchant), Sigrun (armorer).
+
 ### 7.2 Body, routes and routines
+
+**As built (CV1 batch 3, lane J), a lighter shape than the one below.** An ambient NPC is not a `NetEntity`: `AmbientNpcSim`
+(`scripts/shared/world/`) computes its position, heading and activity as a pure function of the tick (a route walked back and
+forth at 1.4 m/s with pauses at the ends, a fixed schedule by minute of the day from `AmbientClock`: one game day is two real
+hours), so the server (`AmbientNpcSystem`, brain at 2 Hz, each NPC on its own tick of the half second) and every client
+(`AmbientNpcView`, at the estimated server tick) agree without a single message and nothing enters a snapshot or `StateHistory`.
+`AmbientNpcMarker` places it in the scene (the route is its `Marker3D` children). Routes are straight legs between the markers:
+the navigation-mesh polylines, the activity byte in the record, the 90 m interest weight and the NPC SPAWN tail wait for the
+full design.
 
 - `AmbientNpcSystem` (server): an entity without `PlayerCharacter` or `Combatant` (`NetEntity.encode_record` already admits
   entities without a character); it cannot be damaged and does not enter `StateHistory`.
@@ -584,7 +603,8 @@ integrated the same hooks go where `zone_server.gd` has them today.
 | `scripts/server/ai/creature_body.gd` | server | light body |
 | `scripts/server/ai/ambient_npc_system.gd` | server | ambient and service |
 | `scripts/server/zone/zone_interactions.gd` | server (TEC-65 subsystem) | `INTERACT_*`, channels, dispatch to services |
-| `scripts/server/dialogue/dialogue_service.gd` | server | sessions and validation |
+| `scripts/server/zone/zone_dialogues.gd` | server (TEC-65 subsystem) | dialogue sessions and validation (MUN-18) |
+| `scripts/shared/dialogue/*.gd` | shared | `DialogueDefinition` and its parts, `DialogueRules`, `DialogueCatalog`, `DialogueValidator` |
 | `scripts/client/world/interaction_detector.gd` | client | the "Press E" prompt (UI-27) |
 | `scripts/client/ui/dialogue_window.gd` | client | the dialogue window (UI-28) |
 | `scripts/client/npc_visual_catalog.gd` | client | `visual_id` → humanoid scene (outfit, tint, scale) or creature |

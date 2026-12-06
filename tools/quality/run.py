@@ -58,17 +58,18 @@ import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí
 # Share (%) of the client's inputs the server may substitute during the video before it is marked as not valid.
 SUBSTITUTED_LIMIT_PCT = 5.0
 
-AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
+AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura", "interaccion")
 # What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
 TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "progreso"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "mensajes", "progreso"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
     "captura": ("capturas", "video"),
+    "interaccion": ("capturas",),
 }
 DRIVER = "res://tools/quality/online_driver.gd"
 SCENARIO = "res://tools/quality/%s"
@@ -403,6 +404,9 @@ def area_interfaz(ctx):
             if ctx.want("reino"):
                 # Without --realm: the client shows the realm selection screen.
                 driver(ctx, "sc_realm.gd", "realm", realm=None, name="Elector")
+    if ctx.want("mensajes"):
+        with server(ctx, "mensajes"):
+            driver(ctx, "sc_mensajes.gd", "mensajes", name="Mensajero")
     if "progreso" in ctx.steps:
         area_progreso(ctx)
     if "nivel_video" in ctx.steps:
@@ -609,9 +613,15 @@ def area_captura(ctx):
             _FAILED.append("captura_video")
 
 
+def area_interaccion(ctx):
+    """UI-27 and MUN-16: the Press E prompt, the notice board window and the supply chest at the camp (sc_interaccion.gd)."""
+    with server(ctx, "interaccion", extra=("--no-dummies",)):
+        driver(ctx, "sc_interaccion.gd", "interaccion", realm="vardheim", name="Lector", timeout=600)
+
+
 AREA_FUNCS = {
     "animacion": area_animacion, "mapa": area_mapa, "interfaz": area_interfaz, "mundo": area_mundo,
-    "combate": area_combate, "video": area_video, "captura": area_captura,
+    "combate": area_combate, "video": area_video, "captura": area_captura, "interaccion": area_interaccion,
 }
 
 

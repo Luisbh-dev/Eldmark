@@ -25,8 +25,6 @@ const SNAPSHOT_HEADER_SIZE_WITH_STATE: int = \
 		SNAPSHOT_HEADER_SIZE + PlayerState.ENCODED_SIZE + SNAPSHOT_EXTRA_SIZE
 ## Maximum records per section (the counter is a u8).
 const MAX_SECTION_RECORDS: int = 255
-## Maximum bytes of a NOTICE's text.
-const MAX_NOTICE_BYTES: int = 200
 ## Maximum bytes of a REJECT's text (the counter is a u8).
 const MAX_REJECT_TEXT_BYTES: int = 255
 ## Maximum bytes of data of a DEBUG_COMMAND.
@@ -478,13 +476,216 @@ class Welcome:
 		return welcome
 
 
-## REJECT (S→C, authentication): 6 B + text.
+## Message block (protocol 8, docs/localization.md section 7.2): a [ServerMessages] id plus typed parameters. NOTICE and
+## REJECT carry one. [code]u16 message_id, u8 param_count[/code] and, per parameter, [code]u8 kind[/code] and its value
+## ([enum ServerMessages.Param]): INT i32; NAME u8 len + UTF-8; TEXT u16 len + UTF-8 (up to
+## [constant ChatText.MAX_BYTES] B); TIME and SECONDS u32; REALM and SPEC u8; ITEM, QUEST, EVENT, NPC and PLACE u16.
+## All told it takes at most [constant MAX_BYTES] B. Each parameter carries its kind, so [method decode_at] needs no
+## catalog: it checks structure, sizes and UTF-8 only.
+class MessageBlock:
+	## Bytes of the header: [code]u16 message_id, u8 param_count[/code].
+	const HEADER_SIZE: int = 3
+	## Most bytes a block takes.
+	const MAX_BYTES: int = 1024
+
+	## [ServerMessages] id, at least 1.
+	var message_id: int = 0
+	## [enum ServerMessages.Param] of each parameter.
+	var kinds: PackedInt32Array = PackedInt32Array()
+	## Value of each parameter: int for the numeric kinds, String for NAME and TEXT.
+	var values: Array = []
+	## Bytes the block took when it came from [method decode_at] (0 otherwise).
+	var decoded_size: int = 0
+
+
+	static func of(id: int, param_kinds: PackedInt32Array, param_values: Array) -> MessageBlock:
+		var block := MessageBlock.new()
+		block.message_id = id
+		block.kinds = param_kinds.duplicate()
+		block.values = param_values.duplicate()
+		return block
+
+
+	## The first TEXT parameter, or an empty string if there is none.
+	func first_text() -> String:
+		for i: int in kinds.size():
+			if kinds[i] == ServerMessages.Param.TEXT:
+				return String(values[i])
+		return ""
+
+
+	## Bytes of the block, or an empty array if it cannot be written (id out of range, more than
+	## [constant ServerMessages.MAX_PARAMS] parameters, kinds and values that do not match or a value of the wrong type).
+	## TEXT is cut at a UTF-8 boundary to fit [constant MAX_BYTES]; NAME at the protocol's name limit.
+	func encode() -> PackedByteArray:
+		var count: int = kinds.size()
+		if message_id < ServerMessages.MIN_ID or message_id > ServerMessages.MAX_ID \
+				or count > ServerMessages.MAX_PARAMS or values.size() != count:
+			return PackedByteArray()
+		var bytes := PackedByteArray()
+		bytes.resize(HEADER_SIZE)
+		bytes.encode_u16(0, message_id)
+		bytes.encode_u8(2, count)
+		for i: int in count:
+			var value: Variant = values[i]
+			var kind: int = kinds[i]
+			var piece := PackedByteArray()
+			match kind:
+				ServerMessages.Param.INT:
+					if typeof(value) != TYPE_INT:
+						return PackedByteArray()
+					piece.resize(4)
+					piece.encode_s32(0, clampi(int(value), -2147483648, 2147483647))
+				ServerMessages.Param.NAME:
+					if typeof(value) != TYPE_STRING:
+						return PackedByteArray()
+					var name_bytes: PackedByteArray = NetMessages.utf8_limited(String(value),
+							NetProtocol.MAX_NAME_BYTES)
+					piece.resize(1 + name_bytes.size())
+					piece.encode_u8(0, name_bytes.size())
+					for j: int in name_bytes.size():
+						piece[1 + j] = name_bytes[j]
+				ServerMessages.Param.TEXT:
+					if typeof(value) != TYPE_STRING:
+						return PackedByteArray()
+					# What is left once the later parameters have their minimum, shared among the TEXTs still to write.
+					var texts_left: int = 1
+					var later_reserve: int = 0
+					for k: int in range(i + 1, count):
+						later_reserve += _min_param_size(kinds[k])
+						if kinds[k] == ServerMessages.Param.TEXT:
+							texts_left += 1
+					var room: int = mini(ChatText.MAX_BYTES,
+							floori(float(MAX_BYTES - bytes.size() - 1 - 2 - later_reserve) / texts_left))
+					var text_bytes: PackedByteArray = NetMessages.utf8_limited(String(value), maxi(room, 0))
+					piece.resize(2 + text_bytes.size())
+					piece.encode_u16(0, text_bytes.size())
+					for j: int in text_bytes.size():
+						piece[2 + j] = text_bytes[j]
+				ServerMessages.Param.TIME, ServerMessages.Param.SECONDS:
+					if typeof(value) != TYPE_INT:
+						return PackedByteArray()
+					piece.resize(4)
+					piece.encode_u32(0, clampi(int(value), 0, 0xFFFFFFFF))
+				ServerMessages.Param.REALM, ServerMessages.Param.SPEC:
+					if typeof(value) != TYPE_INT:
+						return PackedByteArray()
+					piece.resize(1)
+					piece.encode_u8(0, clampi(int(value), 0, 0xFF))
+				ServerMessages.Param.ITEM, ServerMessages.Param.QUEST, ServerMessages.Param.EVENT, \
+						ServerMessages.Param.NPC, ServerMessages.Param.PLACE:
+					if typeof(value) != TYPE_INT:
+						return PackedByteArray()
+					piece.resize(2)
+					piece.encode_u16(0, clampi(int(value), 0, 0xFFFF))
+				_:
+					return PackedByteArray()
+			bytes.append(kind)
+			bytes.append_array(piece)
+		if bytes.size() > MAX_BYTES:
+			return PackedByteArray()
+		return bytes
+
+
+	## Most bytes a parameter of [param kind] needs at least in a block (kind byte included), with NAME at its limit
+	## and TEXT empty: what [method encode] keeps for the parameters that come after the one it is writing.
+	static func _min_param_size(kind: int) -> int:
+		match kind:
+			ServerMessages.Param.INT, ServerMessages.Param.TIME, ServerMessages.Param.SECONDS:
+				return 5
+			ServerMessages.Param.NAME:
+				return 2 + NetProtocol.MAX_NAME_BYTES
+			ServerMessages.Param.TEXT:
+				return 3
+			ServerMessages.Param.REALM, ServerMessages.Param.SPEC:
+				return 2
+		return 3
+
+
+	## Reads a block that starts at [param offset] and ends at or before the end of [param bytes]. Returns null if it
+	## is not a valid one (also: id 0, more than [constant ServerMessages.MAX_PARAMS] parameters, an unknown kind,
+	## a value that runs past the end, text that is not UTF-8, or a block longer than [constant MAX_BYTES]).
+	## [member decoded_size] says how many bytes it took.
+	static func decode_at(bytes: PackedByteArray, offset: int) -> MessageBlock:
+		var size: int = bytes.size()
+		if offset < 0 or size - offset < HEADER_SIZE:
+			return null
+		var block := MessageBlock.new()
+		block.message_id = bytes.decode_u16(offset)
+		var count: int = bytes[offset + 2]
+		if block.message_id < ServerMessages.MIN_ID or count > ServerMessages.MAX_PARAMS:
+			return null
+		var cursor: int = offset + HEADER_SIZE
+		for i: int in count:
+			if cursor >= size:
+				return null
+			var kind: int = bytes[cursor]
+			cursor += 1
+			match kind:
+				ServerMessages.Param.INT:
+					if size - cursor < 4:
+						return null
+					block.values.append(bytes.decode_s32(cursor))
+					cursor += 4
+				ServerMessages.Param.NAME:
+					if size - cursor < 1:
+						return null
+					var name_len: int = bytes[cursor]
+					cursor += 1
+					if name_len > NetProtocol.MAX_NAME_BYTES \
+							or not NetMessages.is_valid_utf8(bytes, cursor, name_len):
+						return null
+					block.values.append(NetMessages.read_text(bytes, cursor, name_len))
+					cursor += name_len
+				ServerMessages.Param.TEXT:
+					if size - cursor < 2:
+						return null
+					var text_len: int = bytes.decode_u16(cursor)
+					cursor += 2
+					if text_len > ChatText.MAX_BYTES or not NetMessages.is_valid_utf8(bytes, cursor, text_len):
+						return null
+					block.values.append(NetMessages.read_text(bytes, cursor, text_len))
+					cursor += text_len
+				ServerMessages.Param.TIME, ServerMessages.Param.SECONDS:
+					if size - cursor < 4:
+						return null
+					block.values.append(bytes.decode_u32(cursor))
+					cursor += 4
+				ServerMessages.Param.REALM, ServerMessages.Param.SPEC:
+					if size - cursor < 1:
+						return null
+					block.values.append(bytes[cursor])
+					cursor += 1
+				ServerMessages.Param.ITEM, ServerMessages.Param.QUEST, ServerMessages.Param.EVENT, \
+						ServerMessages.Param.NPC, ServerMessages.Param.PLACE:
+					if size - cursor < 2:
+						return null
+					block.values.append(bytes.decode_u16(cursor))
+					cursor += 2
+				_:
+					return null
+			block.kinds.append(kind)
+		block.decoded_size = cursor - offset
+		if block.decoded_size > MAX_BYTES:
+			return null
+		return block
+
+
+## REJECT (S→C, authentication): 6 B + text, and since protocol 8 an optional [MessageBlock].
+## [br][br]
+## The prefix [code]u32 magic, u8 result, u8 text_len[/code] + text is the protocol 7 layout and it is frozen forever:
+## a v7 client only decodes a REJECT whose size is exactly [code]6 + text_len[/code], so the rejections sent before the
+## client's version is known (MALFORMED and VERSION) never carry a block. The v8 decoder is tolerant after the prefix:
+## it reads a block if the rest holds a valid one and ignores anything else, so a future version can extend it.
 class Reject:
 	const MIN_SIZE: int = 6
 
 	## Reason ([enum NetProtocol.Result]); it cannot be OK.
 	var result: int = NetProtocol.Result.MALFORMED
+	## English operator text (the client only shows it for a result it does not know).
 	var text: String = ""
+	## The specific message, or null if the REJECT carries none.
+	var block: MessageBlock = null
 
 
 	func encode() -> PackedByteArray:
@@ -497,6 +698,8 @@ class Reject:
 		bytes.encode_u8(5, text_bytes.size())
 		for i: int in text_bytes.size():
 			bytes[6 + i] = text_bytes[i]
+		if block != null:
+			bytes.append_array(block.encode())
 		return bytes
 
 
@@ -508,11 +711,13 @@ class Reject:
 		if result_code == NetProtocol.Result.OK:
 			return null
 		var text_len: int = bytes.decode_u8(5)
-		if size != MIN_SIZE + text_len or not NetMessages.is_valid_utf8(bytes, 6, text_len):
+		if size < MIN_SIZE + text_len or not NetMessages.is_valid_utf8(bytes, 6, text_len):
 			return null
 		var reject := Reject.new()
 		reject.result = result_code
 		reject.text = NetMessages.read_text(bytes, 6, text_len)
+		if size > MIN_SIZE + text_len:
+			reject.block = MessageBlock.decode_at(bytes, MIN_SIZE + text_len)
 		return reject
 
 
@@ -851,7 +1056,8 @@ class DebugCommand:
 			NetProtocol.DEBUG_TELEPORT:
 				return data.size() == TELEPORT_PAYLOAD_SIZE
 			NetProtocol.DEBUG_UNSTUCK, NetProtocol.DEBUG_FORT_RESET, \
-					NetProtocol.DEBUG_FORT_KILL_CAPTAIN, NetProtocol.DEBUG_DOWN, NetProtocol.DEBUG_REFILL:
+					NetProtocol.DEBUG_FORT_KILL_CAPTAIN, NetProtocol.DEBUG_DOWN, NetProtocol.DEBUG_REFILL, \
+					NetProtocol.DEBUG_NOTICE_TEST:
 				return data.is_empty()
 			NetProtocol.DEBUG_FORT_OWNER:
 				return data.size() == 1 and data[0] <= MAX_FORT_OWNER_REALM
@@ -1431,39 +1637,52 @@ class EntityDespawn:
 		return despawn
 
 
-## NOTICE (S→C, channel 3): 3 B + text (up to 200 B).
+## NOTICE (S→C, channel 3, protocol 8): [code]u8 type, u8 code[/code] and a [MessageBlock] (2 B + the block).
+## [br][br]
+## The text no longer travels: the block says which [ServerMessages] message to show and with which values, and the client
+## renders it. [member code] is a [enum NetProtocol.NoticeCode]; CHAT is the system line of the chat box (what
+## CHAT_MESSAGE did on the system channel until protocol 7). [method decode] keeps the exact-size rule: it returns null
+## if the code does not exist, the block is not valid or bytes remain after it.
 class Notice:
-	const MIN_SIZE: int = 3
+	const HEADER_SIZE: int = 2
 
 	## [enum NetProtocol.NoticeCode].
 	var code: int = NetProtocol.NoticeCode.INFO
-	var text: String = ""
+	## The message. Never null after [method decode].
+	var block: MessageBlock = ServerMessages.legacy("")
+	## Shortcut for the transitional [constant ServerMessages.LEGACY_TEXT] message: writing it replaces the block with a
+	## legacy one; reading it gives that text (empty for any other message).
+	var text: String:
+		get:
+			return block.first_text() if block != null and block.message_id == ServerMessages.LEGACY_TEXT else ""
+		set(value):
+			block = ServerMessages.legacy(value)
 
 
 	func encode() -> PackedByteArray:
-		var text_bytes: PackedByteArray = NetMessages.utf8_limited(text, MAX_NOTICE_BYTES)
+		var block_bytes: PackedByteArray = block.encode() if block != null else PackedByteArray()
+		if block_bytes.is_empty():
+			return PackedByteArray()
 		var bytes := PackedByteArray()
-		bytes.resize(MIN_SIZE + text_bytes.size())
+		bytes.resize(HEADER_SIZE)
 		bytes.encode_u8(0, NetProtocol.MSG_NOTICE)
 		bytes.encode_u8(1, code & 0xFF)
-		bytes.encode_u8(2, text_bytes.size())
-		for i: int in text_bytes.size():
-			bytes[3 + i] = text_bytes[i]
+		bytes.append_array(block_bytes)
 		return bytes
 
 
 	static func decode(bytes: PackedByteArray) -> Notice:
 		var size: int = bytes.size()
-		if size < MIN_SIZE or bytes[0] != NetProtocol.MSG_NOTICE:
+		if size < HEADER_SIZE + MessageBlock.HEADER_SIZE or bytes[0] != NetProtocol.MSG_NOTICE:
 			return null
-		var text_len: int = bytes[2]
-		if text_len > MAX_NOTICE_BYTES or size != MIN_SIZE + text_len:
+		if bytes[1] > NetProtocol.NoticeCode.CHAT:
 			return null
-		if not NetMessages.is_valid_utf8(bytes, 3, text_len):
+		var block: MessageBlock = MessageBlock.decode_at(bytes, HEADER_SIZE)
+		if block == null or HEADER_SIZE + block.decoded_size != size:
 			return null
 		var notice := Notice.new()
 		notice.code = bytes[1]
-		notice.text = NetMessages.read_text(bytes, 3, text_len)
+		notice.block = block
 		return notice
 
 
@@ -1547,10 +1766,11 @@ class ChatSend:
 ## text_len[/code], the sender (UTF-8), the recipient (UTF-8, only in a whisper) and the text (UTF-8).
 ## [member tick] is the server tick when distributing it. In a whisper both receive it: the recipient
 ## reads it as a whisper from [member sender] and the sender as the copy of what they sent. The one on the
-## system channel carries no sender. All told, it takes at most 875 B.
+## system channel is no longer carried here (protocol 8): a system line is a NOTICE with the CHAT code. All told, it
+## takes at most 875 B.
 ## [br][br]
-## [method decode] returns null if the size does not match, the channel or realm does not exist, a
-## system message carries a sender or recipient, another channel carries no sender, only a whisper carries a recipient, the
+## [method decode] returns null if the size does not match, the channel or realm does not exist or is the system one,
+## the message carries no sender, only a whisper carries a recipient, the
 ## text is not valid UTF-8 or exceeds [constant ChatText.MAX_CHARS] characters.
 class ChatMessage:
 	## Bytes of the header, before the names and the text.
@@ -1570,6 +1790,8 @@ class ChatMessage:
 
 
 	func encode() -> PackedByteArray:
+		if channel == ChatChannel.Id.SYSTEM:
+			return PackedByteArray()
 		var sender_bytes: PackedByteArray = NetMessages.utf8_limited(sender, NetProtocol.MAX_NAME_BYTES)
 		var recipient_bytes: PackedByteArray = NetMessages.utf8_limited(recipient,
 				NetProtocol.MAX_NAME_BYTES)
@@ -1601,13 +1823,14 @@ class ChatMessage:
 		var sender_len: int = bytes[7]
 		var recipient_len: int = bytes[8]
 		var text_len: int = bytes.decode_u16(9)
-		if not ChatChannel.is_valid(channel_id) or realm > NetProtocol.Realm.ASKARRA:
+		if not ChatChannel.is_valid(channel_id) or channel_id == ChatChannel.Id.SYSTEM \
+				or realm > NetProtocol.Realm.ASKARRA:
 			return null
 		if sender_len > NetProtocol.MAX_NAME_BYTES or recipient_len > NetProtocol.MAX_NAME_BYTES \
 				or text_len > ChatText.MAX_BYTES \
 				or size != HEADER_SIZE + sender_len + recipient_len + text_len:
 			return null
-		if (channel_id == ChatChannel.Id.SYSTEM) != (sender_len == 0):
+		if sender_len == 0:
 			return null
 		if (channel_id == ChatChannel.Id.WHISPER) != (recipient_len > 0):
 			return null
@@ -1626,7 +1849,7 @@ class ChatMessage:
 		message.text = NetMessages.read_text(bytes, text_offset, text_len)
 		if message.text.length() > ChatText.MAX_CHARS:
 			return null
-		if (channel_id != ChatChannel.Id.SYSTEM and message.sender.is_empty()) \
+		if message.sender.is_empty() \
 				or (channel_id == ChatChannel.Id.WHISPER and message.recipient.is_empty()):
 			return null
 		return message
@@ -2689,6 +2912,166 @@ class RespawnRequest:
 		var request := RespawnRequest.new()
 		request.point_index = bytes[1]
 		return request
+
+
+## INTERACT_REQUEST (C→S, channel 3): 6 B, [code]u8 type, u32 key, u8 verb[/code] (docs/npcs.md section 5.2, MUN-16). The
+## player names the object the prompt showed ([member Interactable.key]); [member verb] is 0 for its primary action and 1
+## for the secondary one (a door's close). The server validates distance, sight, state, requirements and rate and answers
+## with an [InteractResult].
+class InteractRequest:
+	const SIZE: int = 6
+	const VERB_PRIMARY: int = 0
+	const VERB_SECONDARY: int = 1
+	var key: int = 0
+	var verb: int = VERB_PRIMARY
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_INTERACT_REQUEST
+		bytes.encode_u32(1, key)
+		bytes[5] = verb
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> InteractRequest:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_INTERACT_REQUEST:
+			return null
+		if bytes[5] > VERB_SECONDARY:
+			return null
+		var request := InteractRequest.new()
+		request.key = bytes.decode_u32(1)
+		request.verb = bytes[5]
+		return request
+
+
+## INTERACT_RESULT (S→C, channel 3, only to the requester): 8 B, [code]u8 type, u32 key, u8 code, u16 channel_ticks[/code].
+## [member code] is an [enum InteractionRules.Result]; [member channel_ticks] is the length of the channel on a
+## [code]STARTED[/code] and 0 otherwise. What an inscription says or what a chest held is not in it: the client has the
+## text in its own scene and the items arrive as an INVENTORY_DELTA.
+class InteractResult:
+	const SIZE: int = 8
+	var key: int = 0
+	var code: int = 0
+	var channel_ticks: int = 0
+
+
+	static func make(object_key: int, result_code: int, ticks: int = 0) -> InteractResult:
+		var result := InteractResult.new()
+		result.key = object_key
+		result.code = result_code
+		result.channel_ticks = ticks
+		return result
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_INTERACT_RESULT
+		bytes.encode_u32(1, key)
+		bytes[5] = code
+		bytes.encode_u16(6, channel_ticks)
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> InteractResult:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_INTERACT_RESULT:
+			return null
+		if bytes[5] > InteractionRules.MAX_RESULT:
+			return null
+		var result := InteractResult.new()
+		result.key = bytes.decode_u32(1)
+		result.code = bytes[5]
+		result.channel_ticks = bytes.decode_u16(6)
+		return result
+
+
+## DIALOGUE_SHOW (S→C, channel 3, only to the player who talks): 13 B,
+## [code]u8 type, u16 session, u32 key, u16 node, u16 mask, u16 npc[/code] (docs/npcs.md section 6.2, MUN-18). [member key] is
+## the [method DialogueDefinition.get_key] of the dialogue, [member node] the index of the node in it and [member mask] has
+## bit i set if option i is offered to this player. [member npc] is the [member Interactable.index] of the NPC that speaks.
+## No text travels: the client reads the node from its own copy of the dialogue.
+class DialogueShow:
+	const SIZE: int = 13
+	var session: int = 0
+	var key: int = 0
+	var node: int = 0
+	var mask: int = 0
+	var npc: int = 0
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_DIALOGUE_SHOW
+		bytes.encode_u16(1, session)
+		bytes.encode_u32(3, key)
+		bytes.encode_u16(7, node)
+		bytes.encode_u16(9, mask)
+		bytes.encode_u16(11, npc)
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> DialogueShow:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_DIALOGUE_SHOW:
+			return null
+		var show := DialogueShow.new()
+		show.session = bytes.decode_u16(1)
+		show.key = bytes.decode_u32(3)
+		show.node = bytes.decode_u16(7)
+		show.mask = bytes.decode_u16(9)
+		show.npc = bytes.decode_u16(11)
+		return show
+
+
+## DIALOGUE_CHOOSE (C→S, channel 3): 4 B, [code]u8 type, u16 session, u8 option[/code]. The server checks the session, that the
+## option is visible, its conditions again and the distance before it executes anything.
+class DialogueChoose:
+	const SIZE: int = 4
+	var session: int = 0
+	var option: int = 0
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_DIALOGUE_CHOOSE
+		bytes.encode_u16(1, session)
+		bytes[3] = option
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> DialogueChoose:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_DIALOGUE_CHOOSE or bytes[3] >= DialogueNode.MAX_OPTIONS:
+			return null
+		var choose := DialogueChoose.new()
+		choose.session = bytes.decode_u16(1)
+		choose.option = bytes[3]
+		return choose
+
+
+## DIALOGUE_CLOSE (both ways, channel 3): 3 B, [code]u8 type, u16 session[/code]. The player closed the window, or the server
+## ended the session (the dialogue finished, the player walked away, combat began).
+class DialogueClose:
+	const SIZE: int = 3
+	var session: int = 0
+
+
+	func encode() -> PackedByteArray:
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_DIALOGUE_CLOSE
+		bytes.encode_u16(1, session)
+		return bytes
+
+
+	static func decode(bytes: PackedByteArray) -> DialogueClose:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_DIALOGUE_CLOSE:
+			return null
+		var close := DialogueClose.new()
+		close.session = bytes.decode_u16(1)
+		return close
 
 
 ## UNSTUCK_REQUEST (C→S, channel 3): 1 B. The player requests /atascado (docs/fortress.md, section 5): it is its own

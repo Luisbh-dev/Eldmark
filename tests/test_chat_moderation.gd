@@ -17,6 +17,8 @@ var _nodes: Array[Node3D] = []
 # peer_id -> the CHAT_MESSAGEs (decoded) and the PARTY_INVITATIONs (bytes) that would be sent to it.
 var _inbox: Dictionary = {}
 var _invitations: Dictionary = {}
+# peer_id -> every packet, for the system lines (NOTICE with the CHAT code).
+var _raw: Dictionary = {}
 var _strikes: Array = []
 var _commands: Array = []
 var _logged: Array[Dictionary] = []
@@ -28,6 +30,7 @@ func before_each() -> void:
 	_nodes.clear()
 	_inbox.clear()
 	_invitations.clear()
+	_raw.clear()
 	_strikes.clear()
 	_commands.clear()
 	_logged.clear()
@@ -57,6 +60,9 @@ func _on_send(peer_id: int, bytes: PackedByteArray) -> void:
 	if not _inbox.has(peer_id):
 		_inbox[peer_id] = []
 		_invitations[peer_id] = []
+	if not _raw.has(peer_id):
+		_raw[peer_id] = []
+	_raw[peer_id].append(bytes)
 	var message: NetMessages.ChatMessage = NetMessages.ChatMessage.decode(bytes)
 	if message != null:
 		_inbox[peer_id].append(message)
@@ -113,8 +119,7 @@ func _send(peer: ServerPeer, channel: int, text: String, recipient: String = "",
 func _chat_texts(peer: ServerPeer) -> PackedStringArray:
 	var texts := PackedStringArray()
 	for message: NetMessages.ChatMessage in _inbox.get(peer.peer_id, []):
-		if message.channel != ChatChannel.Id.SYSTEM:
-			texts.append("%s: %s" % [message.sender, message.text])
+		texts.append("%s: %s" % [message.sender, message.text])
 	return texts
 
 
@@ -123,11 +128,7 @@ func _last(texts: PackedStringArray) -> String:
 
 
 func _system_texts(peer: ServerPeer) -> PackedStringArray:
-	var texts := PackedStringArray()
-	for message: NetMessages.ChatMessage in _inbox.get(peer.peer_id, []):
-		if message.channel == ChatChannel.Id.SYSTEM:
-			texts.append(message.text)
-	return texts
+	return SystemLines.texts(_raw.get(peer.peer_id, []))
 
 
 # --- Ignored (§9.3) -----------------------------------------------------------------------------
