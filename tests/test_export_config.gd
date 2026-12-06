@@ -32,10 +32,15 @@ const REQUIRED_PATHS: Array[String] = [
 	"addons/proton_scatter/LICENSE", "assets/LICENSES.md",
 ]
 const PACK_PATH: String = "res://build/export_test/server_pack.zip"
-## Maximum seconds to wait for the exporting process (a test phase allows 30).
-const PACK_TIMEOUT_SECONDS: float = 26.0
+## Maximum seconds to wait for the exporting process. The runner allows 30 s per phase, so this class asks for
+## more: on a machine busy with other suites a whole Godot export is slow.
+const PACK_TIMEOUT_SECONDS: float = 150.0
 
 var _presets: ConfigFile = ConfigFile.new()
+
+
+func _init() -> void:
+	phase_timeout_msec = 180000
 
 
 func before_each() -> void:

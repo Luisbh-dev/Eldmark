@@ -40,6 +40,7 @@ option_item	Ninguno
 option_item	FXAA
 option_item	MSAA 2x
 option_item	MSAA 4x
+label	Efectos de luz
 button	Restaurar pestaña
 button	Restaurar todo
 button	Cerrar

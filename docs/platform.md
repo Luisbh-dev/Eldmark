@@ -110,11 +110,19 @@ platform/            go.mod: module eldmark/platform, go 1.26.11 (raised from 1.
 the same way as `build/*`.
 
 ### 2.2 Dependencies
-Three, with pinned versions: `github.com/jackc/pgx/v5` **v5.8.0** (driver and `pgxpool`), `golang.org/x/crypto`
-**v0.45.0** (`argon2.IDKey`) and, indirectly, `golang.org/x/text` v0.31.0; all three declare `go 1.24.0`. **The latest
-versions will not do:** pgx v5.9+ requires Go 1.25 and x/crypto v0.50+ requires 1.25 or 1.26, and with
-`GOTOOLCHAIN=auto` Go would try to download another toolchain (verified). Tests and CI use `GOTOOLCHAIN=local`. UUIDs
-come from `crypto/rand` with a custom format.
+Two direct ones, with pinned versions: `github.com/jackc/pgx/v5` **v5.13.0** (driver and `pgxpool`) and
+`golang.org/x/crypto` **v0.59.0** (`argon2.IDKey`), plus `x/sync` v0.25.0, `x/sys` v0.50.0 and `x/text` v0.44.0
+indirectly; all up to date on 5 December 2026 (the module declares `go 1.26.11`, which they accept). UUIDs come from
+`crypto/rand` with a custom format. Tests and CI use `GOTOOLCHAIN=local`, so Go never downloads another toolchain.
+
+**Go 1.27 is held back.** It was tried on 5 December 2026 (go.mod, the `golang` build image and `setup-go`): the
+tests and the export passed, but the `govulncheck` job failed. govulncheck v1.1.4, the latest release, panics with
+`unexpected expr: *ast.KeyValueExpr` in `x/tools` v0.29.0 while analysing code built with Go 1.27. Dependabot ignores
+the minor versions of `golang` (`.github/dependabot.yml`) until a govulncheck that supports 1.27 exists. PostgreSQL
+stays on 16: major versions are ignored too, because 19 is a database upgrade that needs a migration plan.
+
+**GitHub Actions** (all workflows) are pinned by full commit SHA with the version in a comment, and Dependabot keeps
+them current in one grouped pull request.
 
 ### 2.3 Configuration
 Environment variables; each secret accepts `<NAME>_FILE` with the path to a file (Docker secrets). A missing or

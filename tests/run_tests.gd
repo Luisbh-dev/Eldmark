@@ -290,12 +290,16 @@ func _call_with_timeout(target: Object, method: StringName, problems: Array[Stri
 	var flow: Dictionary = {"done": false}
 	_invoke(target, method, flow)
 	var started_msec: int = Time.get_ticks_msec()
+	var limit_msec: int = PHASE_TIMEOUT_MSEC
+	var own_limit: Variant = target.get(&"phase_timeout_msec")
+	if own_limit is int and own_limit > limit_msec:
+		limit_msec = own_limit
 	# A coroutine that hits a script error still finishes (Godot emits its "completed"),
 	# so the time limit is only needed for those waiting on something that never arrives.
 	while not flow["done"]:
-		if Time.get_ticks_msec() - started_msec > PHASE_TIMEOUT_MSEC:
+		if Time.get_ticks_msec() - started_msec > limit_msec:
 			problems.append("%s superó el tiempo límite (%.0f s)" % [
-				method, PHASE_TIMEOUT_MSEC / 1000.0,
+				method, limit_msec / 1000.0,
 			])
 			return false
 		await process_frame

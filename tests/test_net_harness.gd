@@ -4,11 +4,24 @@ extends TestCase
 ## with [method NetHarness.launch_process] and checked through their reports.
 
 const PROCESS_TIMEOUT_MSEC: int = 25000
+## Time a process may take to load the zone and open its port: on a machine busy with other suites it is far
+## longer than the 25 s that its session (a few hundred ticks) needs once started.
+## Times a server is launched again on another port when it could not open the one it was given.
+const SERVER_LAUNCH_ATTEMPTS: int = 5
+const STARTUP_TIMEOUT_MSEC: int = 120000
 ## A pid that does not exist (it does not fit in Linux or Windows pids).
 const DEAD_PID: int = 2147483000
+## Upper bound of server ticks for the tests that stop it by other means (about 3 minutes).
+const TICKS_GIVEN: int = 120
+const SAFETY_NET_TICKS: int = 10000
 
 var _viewports: Array[SubViewport] = []
 var _pids: Array[int] = []
+
+
+func _init() -> void:
+	# Startup (120 s) + the bot's session + stopping the server: more than the runner's 30 s per phase.
+	phase_timeout_msec = 200000
 
 
 func after_each() -> void:
@@ -32,17 +45,26 @@ func test_free_udp_port_gives_distinct_ports_that_can_be_bound() -> void:
 		var probe := PacketPeerUDP.new()
 		assert_eq(probe.bind(port), OK, "port %d can be opened" % port)
 		probe.close()
-	# A port that is busy right after the last one handed out is skipped.
+	# A port that is busy right after the last one handed out is skipped. The busy one is the first that can
+	# really be opened from there on: other suites and servers of the machine hold ports of this range,
+	# and a fixed second + 1 may be theirs.
 	var occupied := PacketPeerUDP.new()
-	assert_eq(occupied.bind(second + 1), OK)
+	var blocked: int = second + 1
+	while occupied.bind(blocked) != OK and blocked < NetHarness.LAST_PORT:
+		blocked += 1
+	assert_true(occupied.is_bound(), "a port after the last one is opened (%d)" % blocked)
 	var third: int = NetHarness.free_udp_port()
-	assert_true(third != second + 1 and third > second, "the busy one is not handed out again (%d)" % third)
+	assert_true(third != blocked and third > second, "the busy one is not handed out again (%d)" % third)
 	occupied.close()
 	# And one that an ENet server has open, neither.
 	var enet := ENetMultiplayerPeer.new()
-	assert_eq(enet.create_server(third + 1, 2, NetProtocol.CUSTOM_CHANNELS), OK)
+	var enet_port: int = third + 1
+	while enet.create_server(enet_port, 2, NetProtocol.CUSTOM_CHANNELS) != OK and enet_port < NetHarness.LAST_PORT:
+		enet_port += 1
+		enet = ENetMultiplayerPeer.new()
+	assert_true(enet.get_connection_status() != MultiplayerPeer.CONNECTION_DISCONNECTED, "the ENet server is open")
 	var fourth: int = NetHarness.free_udp_port()
-	assert_true(fourth != third + 1, "nor that of an ENet server (%d)" % fourth)
+	assert_true(fourth != enet_port, "nor that of an ENet server (%d)" % fourth)
 	enet.close()
 
 
@@ -142,44 +164,90 @@ func test_read_report_survives_missing_and_broken_files() -> void:
 		DirAccess.remove_absolute(path)
 
 
-## A server and a bot, each in its own process (no window), launched as a user would:
-## checks that [code]boot.gd[/code] routes [code]--server[/code] and [code]--bot[/code], that
-## [ClientConfig] really reads the arguments and that both reports come out.
+## Launches a server process in [code]test_world[/code] with [param extra_args] and waits for its log to say it
+## listens. The port is probed free and only then opened by the process, seconds later: another suite of the
+## machine can take it in between and the server dies ("No se pudo abrir el puerto"). In that case it is
+## launched again on another port (up to [constant SERVER_LAUNCH_ATTEMPTS] times). Returns
+## [code]{"pid": int, "port": int}[/code] ([code]pid[/code] -1 if it never listened).
+func _start_listening_server(extra_args: PackedStringArray, log_name: String) -> Dictionary:
+	for _attempt: int in SERVER_LAUNCH_ATTEMPTS:
+		var port: int = NetHarness.free_udp_port()
+		var args := PackedStringArray(["--server", "--zone=test_world", "--port=%d" % port])
+		args.append_array(extra_args)
+		var pid: int = NetHarness.launch_process(args, log_name)
+		_pids.append(pid)
+		var log_path: String = NetHarness.build_path("%s.log" % log_name)
+		var started: int = Time.get_ticks_msec()
+		while pid > 0 and OS.is_process_running(pid) and Time.get_ticks_msec() - started < STARTUP_TIMEOUT_MSEC:
+			await wait_process_frames(30)
+			if FileAccess.file_exists(log_path) and FileAccess.get_file_as_string(log_path).contains("escuchando"):
+				return {"pid": pid, "port": port}
+		# A short-lived server may have listened and finished between two looks at its log.
+		if pid > 0 and FileAccess.file_exists(log_path) 				and FileAccess.get_file_as_string(log_path).contains("escuchando"):
+			return {"pid": pid, "port": port}
+		if pid > 0 and OS.is_process_running(pid):
+			OS.kill(pid)
+	return {"pid": -1, "port": -1}
+
+
+func test_a_server_stops_by_itself_after_the_ticks_it_was_given() -> void:
+	var report: String = NetHarness.build_path("test_harness_ticks.json")
+	DirAccess.remove_absolute(report)
+	var server: Dictionary = await _start_listening_server(PackedStringArray([
+		"--quit-after-ticks=%d" % TICKS_GIVEN, "--report=%s" % report]), "test_harness_ticks")
+	var pid: int = server["pid"]
+	if not assert_true(pid > 0, "the server is launched and listens"):
+		return
+	var started: int = Time.get_ticks_msec()
+	while OS.is_process_running(pid) and Time.get_ticks_msec() - started < PROCESS_TIMEOUT_MSEC:
+		await wait_process_frames(30)
+	assert_false(OS.is_process_running(pid), "it stops on its own")
+	assert_eq(int(NetHarness.read_report(report).get("ticks", 0)), TICKS_GIVEN, "after exactly the ticks it was given")
+	DirAccess.remove_absolute(report)
+
+
 func test_server_and_bot_processes_play_together_and_write_their_reports() -> void:
 	var server_report: String = NetHarness.build_path("test_harness_server.json")
 	var bot_report: String = NetHarness.build_path("test_harness_bot.json")
 	DirAccess.remove_absolute(server_report)
 	DirAccess.remove_absolute(bot_report)
-	var port: int = NetHarness.free_udp_port()
-	var server_pid: int = NetHarness.launch_process(PackedStringArray([
-		"--server", "--zone=test_world", "--port=%d" % port, "--quit-after-ticks=600",
-		"--report=%s" % server_report,
+	var stop_file: String = NetHarness.build_path("test_harness_server.stop")
+	DirAccess.remove_absolute(stop_file)
+	# The server does not count a fixed number of ticks from its own start: on a loaded machine the bot can
+	# connect late and the server would shut down under it. It stays up until the test, once the bot has
+	# finished, asks it to stop through the stop file (--quit-after-ticks is only a far-away safety net).
+	var server_info: Dictionary = await _start_listening_server(PackedStringArray([
+		"--quit-after-ticks=%d" % SAFETY_NET_TICKS, "--stop-file=%s" % stop_file, "--report=%s" % server_report,
 	]), "test_harness_server")
-	_pids.append(server_pid)
-	assert_true(server_pid > 0, "the server is launched")
-	# The server takes a while to load the zone and open the port: the bot retries until it connects.
+	var server_pid: int = server_info["pid"]
+	var port: int = server_info["port"]
 	var bot_pid: int = -1
-	var started: int = Time.get_ticks_msec()
-	while bot_pid < 0 and Time.get_ticks_msec() - started < PROCESS_TIMEOUT_MSEC:
-		await wait_process_frames(30)
-		var server_log: String = NetHarness.build_path("test_harness_server.log")
-		if FileAccess.file_exists(server_log) \
-				and FileAccess.get_file_as_string(server_log).contains("escuchando"):
-			bot_pid = NetHarness.launch_process(PackedStringArray([
-				"--bot", "--connect=127.0.0.1:%d" % port, "--realm=solmarch", "--bot-seed=4",
-				"--name=%s" % NameRules.bot_name(4), "--quit-after-ticks=300", "--report=%s" % bot_report,
-			]), "test_harness_bot")
+	if server_pid > 0:
+		bot_pid = NetHarness.launch_process(PackedStringArray([
+			"--bot", "--connect=127.0.0.1:%d" % port, "--realm=solmarch", "--bot-seed=4",
+			"--name=%s" % NameRules.bot_name(4), "--quit-after-ticks=300", "--report=%s" % bot_report,
+		]), "test_harness_bot")
 	_pids.append(bot_pid)
 	assert_true(bot_pid > 0, "the server gets to listen and the bot is launched")
-	while (OS.is_process_running(server_pid) or OS.is_process_running(bot_pid)) \
-			and Time.get_ticks_msec() - started < PROCESS_TIMEOUT_MSEC:
+	var started: int = Time.get_ticks_msec()
+	while OS.is_process_running(bot_pid) and Time.get_ticks_msec() - started < PROCESS_TIMEOUT_MSEC:
 		await wait_process_frames(30)
 	assert_false(OS.is_process_running(bot_pid), "the bot finishes on its own")
-	assert_false(OS.is_process_running(server_pid), "and the server too")
+	# Give the server time to see the bot leave, then ask it to stop.
+	await wait_process_frames(60)
+	var stop := FileAccess.open(stop_file, FileAccess.WRITE)
+	if stop != null:
+		stop.store_string("stop")
+		stop.close()
+	var stop_started: int = Time.get_ticks_msec()
+	while OS.is_process_running(server_pid) and Time.get_ticks_msec() - stop_started < PROCESS_TIMEOUT_MSEC:
+		await wait_process_frames(30)
+	assert_false(OS.is_process_running(server_pid), "and the server stops when asked")
+	DirAccess.remove_absolute(stop_file)
 
 	var server: Dictionary = NetHarness.read_report(server_report)
 	assert_eq(server.get("zone"), "test_world")
-	assert_eq(int(server.get("ticks", 0)), 600)
+	assert_true(int(server.get("ticks", 0)) > 300, "the server simulated the whole session of the bot")
 	var players: Dictionary = server.get("players", {})
 	assert_eq(int(players.get("joined_total", 0)), 1, "a player entered")
 	assert_eq(int(players.get("left_total", 0)), 1, "and left")

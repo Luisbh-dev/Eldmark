@@ -15,10 +15,18 @@ extends TestCase
 
 const BootScript = preload("res://scripts/boot.gd")
 ## Maximum time to wait for the process to finish (each test lasts under 30 s).
-const MAX_WAIT_SECONDS: float = 25.0
+const MAX_WAIT_SECONDS: float = 90.0
+## Far-away cap of ticks for the servers that are stopped by their stop file.
+const SAFETY_NET_TICKS: int = 10000
 const LOCK_FILE_NAME: String = "test_server_main_lock.json"
 
 var _pids: Array[int] = []
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func after_each() -> void:
@@ -305,26 +313,37 @@ func _launch_swarm(user_args: PackedStringArray, log_path: String) -> int:
 
 
 func test_max_realm_diff_rejects_people_and_makes_the_fake_fillers_leave() -> void:
-	var port: int = _find_free_port()
 	var log_path: String = _build_path("test_server_main_l.log")
 	var swarm_log: String = _build_path("test_server_main_l_swarm.log")
 	var report_path: String = _build_path("test_server_main_l.json")
+	var stop_file: String = _build_path("test_server_main_l.stop")
 	DirAccess.remove_absolute(report_path)
+	DirAccess.remove_absolute(stop_file)
 	# Test zone (three realms): six filler fake players, two per realm; up to a lead of 1 human. The server
 	# is full of filler only (--max-players=6, GUE-43): the human gets in anyway and a fake player sets aside its slot, which it
 	# gives up when the human enters the world.
-	var pid: int = _launch(PackedStringArray([
-		"--port=%d" % port, "--zone=test_world", "--quit-after-ticks=840", "--fake-players=6",
-		"--max-players=6", "--max-realm-diff=1", "--report=%s" % report_path,
-	]), log_path)
-	if not assert_true(pid > 0, "the server process launches"):
-		return
+	# The port is probed free and opened seconds later by the process: if another suite takes it in between, the
+	# server dies on start and is launched again on another port.
+	var pid: int = -1
+	var port: int = -1
 	var started: bool = false
-	for _i: int in 200:
-		if FileAccess.get_file_as_string(log_path).contains("escuchando en el puerto"):
-			started = true
+	for _attempt: int in 5:
+		port = _find_free_port()
+		pid = _launch(PackedStringArray([
+			"--port=%d" % port, "--zone=test_world", "--quit-after-ticks=%d" % SAFETY_NET_TICKS, "--fake-players=6",
+			"--max-players=6", "--max-realm-diff=1", "--report=%s" % report_path, "--stop-file=%s" % stop_file,
+		]), log_path)
+		if not assert_true(pid > 0, "the server process launches"):
+			return
+		for _i: int in 900:
+			if FileAccess.get_file_as_string(log_path).contains("escuchando en el puerto"):
+				started = true
+				break
+			if not OS.is_process_running(pid):
+				break
+			await tree.create_timer(0.1).timeout
+		if started:
 			break
-		await tree.create_timer(0.1).timeout
 	if not assert_true(started, "the server listens"):
 		return
 	# Three Vardheim humans: the first gets in (1 against 0) and the other two are rejected (2 against 0).
@@ -333,7 +352,16 @@ func test_max_realm_diff_rejects_people_and_makes_the_fake_fillers_leave() -> vo
 		"--quit-after-ticks=500",
 	]), swarm_log)
 	assert_true(swarm_pid > 0, "the swarm launches")
-	assert_true(await _wait_for_exit(pid), "the server shuts down on its own")
+	# The server does not count a fixed number of ticks from its own start: on a loaded machine the swarm connects
+	# and leaves late, and the server would have shut down before seeing it leave. It stays up until the swarm
+	# has finished and the fake player has come back, and only then is it asked to stop.
+	assert_true(await _wait_for_exit(swarm_pid), "the swarm finishes on its own")
+	assert_true(await _wait_for_log(log_path, "Alta de Bot-07", pid), "a fake player joins again when the human leaves")
+	var stop := FileAccess.open(stop_file, FileAccess.WRITE)
+	if stop != null:
+		stop.store_string("stop")
+		stop.close()
+	assert_true(await _wait_for_exit(pid), "the server shuts down when asked")
 	assert_eq(OS.get_process_exit_code(pid), 0, "exit code 0")
 	var report: Dictionary = _read_report(report_path)
 	var rejects: Dictionary = report.get("rejects", {})

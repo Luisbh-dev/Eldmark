@@ -206,6 +206,78 @@ class GoTestMessages(unittest.TestCase):
 		self.assertEqual(base, L.code_view(self.PATH, changed))
 
 
+class GdTestLabels(unittest.TestCase):
+	"""TEC-52: labels that name a case in GDScript tests, extracted only when they cannot change behaviour."""
+
+	HELPER = (
+		'extends TestCase\n'
+		'func test_a() -> void:\n'
+		'\t_check(1, "sin escudo")\n'
+		'\t_check(2, "con escudo %d" % 3)\n'
+		'\t_inner("anidado")\n'
+		'func _check(v: int, label: String) -> void:\n'
+		'\tassert_eq(v, v, "%s: igual" % label)\n'
+		'\t_inner(label)\n'
+		'func _inner(what: String) -> void:\n'
+		'\tassert_true(true, "caso " + what)\n'
+	)
+
+	def labels(self, src: str, path: str = "tests/t.gd") -> list[str]:
+		return [s.text for s in segs(path, src) if s.kind == "label"]
+
+	def test_helper_parameter_and_nested_helper(self):
+		self.assertEqual(self.labels(self.HELPER), ["sin escudo", "con escudo %d", "anidado"])
+
+	def test_only_in_tests(self):
+		self.assertEqual(self.labels(self.HELPER, "scripts/t.gd"), [])
+
+	def test_a_label_that_is_compared_or_hashed_is_left_alone(self):
+		src = (
+			'func test_a():\n\t_check("normal")\n\t_other("mal")\n\t_third("tampoco")\n'
+			'func _check(label: String):\n\tassert_true(true, label)\n'
+			'func _other(label: String):\n\tif label == "mal":\n\t\tpass\n\tassert_true(true, label)\n'
+			'func _third(what: String):\n\tvar h: int = what.hash()\n\tassert_true(h > 0, "x")\n'
+		)
+		self.assertEqual(self.labels(src), ["normal"])
+
+	def test_a_helper_that_passes_its_label_to_logic_is_left_alone(self):
+		src = (
+			'func test_a():\n\t_outer("caso")\n'
+			'func _outer(label: String):\n\t_logic(label)\n'
+			'func _logic(what: String):\n\tmatch what:\n\t\t"a":\n\t\t\tpass\n'
+		)
+		self.assertEqual(self.labels(src), [])
+
+	def test_local_variable_named_label(self):
+		src = (
+			'func test_a():\n\tfor c in cases:\n\t\tvar label: String = "yaw %s, hombro %d" % c\n'
+			'\t\tassert_true(true, "%s: ok" % label)\n'
+			'\tvar what := "uno"\n\tassert_true(true, what)\n'
+			'func test_b():\n\tvar label: String = "dos"\n\tif label == "dos":\n\t\tpass\n'
+		)
+		self.assertEqual(self.labels(src), ["yaw %s, hombro %d", "uno"])
+
+	def test_translation_keeps_the_code(self):
+		out = apply("tests/t.gd", self.HELPER, en)
+		self.assertIn('_check(1, "EN sin escudo")', out)
+		self.assertIn('_check(2, "EN con escudo %d" % 3)', out)
+		self.assertIn('_inner("EN anidado")', out)
+
+	def test_label_rules(self):
+		s = [x for x in segs("tests/t.gd", self.HELPER) if x.kind == "label"][1]
+		self.assertIsNotNone(L.validate(s, ["con escudo %s"]))
+		self.assertIsNotNone(L.validate(s, ['con " escudo %d']))
+		self.assertIsNotNone(L.validate(s, ["con escudo %d", "otra linea"]))
+		self.assertIsNone(L.validate(s, ["with shield %d"]))
+
+	def test_changing_the_logic_is_still_caught(self):
+		a = L.code_view("tests/t.gd", self.HELPER)
+		b = L.code_view("tests/t.gd", self.HELPER.replace("v, v", "v, 0"))
+		self.assertNotEqual(a, b)
+		c = L.code_view("tests/t.gd", self.HELPER.replace("sin escudo", "without shield"))
+		self.assertEqual(a, c)
+
+
 class Rename(unittest.TestCase):
 	def rw(self, text: str, rel: str = "docs/x.md") -> str:
 		return R.rewrite(rel, text)[0]

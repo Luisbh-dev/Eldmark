@@ -76,6 +76,9 @@ const FOV: StringName = &"fov"
 const DEFAULT_SHOULDER: StringName = &"default_shoulder"
 ## Interface language: [code]auto[/code], [code]en[/code] or [code]es[/code] ([L10n]). Not restorable.
 const LANGUAGE: StringName = &"language"
+## Light effects (C14): when off, the decorative lights and glows (the level-up flash) are hidden and not created. Game
+## information such as the capture ring is not in the group [constant LevelUpBurst.GROUP] and stays visible.
+const LIGHT_EFFECTS: StringName = &"light_effects"
 const DAMAGE_NUMBERS: StringName = &"damage_numbers"
 const NAMEPLATES: StringName = &"nameplates"
 ## Game hints (UI-42): tips that appear only once per player ([HintToasts]).
@@ -269,6 +272,7 @@ static func _build_schema() -> Array[Dictionary]:
 					L10n.mark("MSAA 2x", &"antialiasing"), L10n.mark("MSAA 4x", &"antialiasing")])
 	antialiasing["item_ctx"] = &"antialiasing"
 	schema.append(antialiasing)
+	schema.append(_bool(TAB_GRAPHICS, LIGHT_EFFECTS, L10n.mark("Light effects"), true))
 	for bus: StringName in AudioBuses.ALL:
 		var spec: Dictionary = _range(TAB_AUDIO, volume_id(bus), AudioBuses.volume_label(bus),
 				AudioBuses.default_volume(bus), 0.0, 1.0, 0.05, "percent")
@@ -558,6 +562,8 @@ func apply_value(id: StringName, tree: SceneTree) -> void:
 			var profile: Dictionary = antialiasing_for(int(value))
 			tree.root.msaa_3d = profile["msaa"]
 			tree.root.screen_space_aa = profile["screen_space"]
+		LIGHT_EFFECTS:
+			apply_light_effects(tree, bool(value))
 		LANGUAGE:
 			# Deferred to the end of the frame: the usual caller is the language selector itself.
 			L10n.set_language(String(value))
@@ -698,6 +704,18 @@ static func apply_sun_splits(sun: DirectionalLight3D, splits: int) -> void:
 
 ## Turns the shadows of [param light] on or off, respecting whether the scene had them: it never turns
 ## them on if the scene had them off.
+## Turns the light effects on or off (C14): hides the nodes of the group [constant LevelUpBurst.GROUP] that already exist and
+## stops [LevelUpBurst] from creating new ones. Returns how many nodes it touched.
+static func apply_light_effects(tree: SceneTree, on: bool) -> int:
+	LevelUpBurst.enabled = on
+	var touched: int = 0
+	for node: Node in tree.get_nodes_in_group(LevelUpBurst.GROUP):
+		if node is Node3D:
+			(node as Node3D).visible = on
+			touched += 1
+	return touched
+
+
 static func apply_light_shadow(light: Light3D, enabled: bool) -> void:
 	if not light.has_meta(LIGHT_SHADOW_META):
 		light.set_meta(LIGHT_SHADOW_META, light.shadow_enabled)
