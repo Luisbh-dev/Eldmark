@@ -252,3 +252,29 @@ func _ally_spawn(net_id: int, feet: Vector3) -> NetMessages.EntitySpawn:
 	state.grounded = true
 	spawn.state = state
 	return spawn
+
+
+func test_the_own_row_shows_the_six_cmb_46_effects_with_their_stacks_borders_and_text() -> void:
+	var h: HudRig = _make_hud()
+	var row: StatusIcons = h.hud.get_status_row()
+	h.client.fake_estimated_tick = 100
+	var names: Array[StringName] = [&"fortified", &"vulnerable", &"weakened", &"wounded", &"lifesteal", &"unstoppable"]
+	var stacks: Array[int] = [1, 3, 2, 1, 3, 1]
+	for index: int in names.size():
+		h.client._deliver_combat_event(_status(OWN_ID, 100, names[index], stacks[index], 460), true)
+	h.hud._process(0.016)
+	assert_eq(row.get_shown_count(), 6, "the row has room for the six")
+	var helpful: Array[StringName] = [&"fortified", &"lifesteal", &"unstoppable"]
+	for index: int in 6:
+		var icon: StatusIcons.StatusIcon = row.get_icon(index)
+		var status: StatusTicks = CombatCatalog.status(icon.status_id)
+		assert_eq(icon.harmful, not helpful.has(status.name), "%s border" % status.name)
+		assert_not_null(icon.icon, "%s has an icon" % status.name)
+		assert_true(icon.tooltip_text.begins_with(StatusText.title(status.name)), "tooltip of %s: %s" % [
+				status.name, icon.tooltip_text])
+		assert_true(icon.tooltip_text.contains(StatusText.description(status.name)))
+	var vulnerable: StatusIcons.StatusIcon = null
+	for index: int in 6:
+		if row.get_icon(index).status_id == CombatCatalog.status_id(&"vulnerable"):
+			vulnerable = row.get_icon(index)
+	assert_eq(vulnerable.get_stacks_text(), "3", "stacks of vulnerable")

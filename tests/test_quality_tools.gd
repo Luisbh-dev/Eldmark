@@ -85,14 +85,14 @@ func test_every_npc_weapon_has_a_complete_set_of_strips() -> void:
 
 
 func test_every_weapon_in_data_combat_with_the_npc_prefix_has_a_profile() -> void:
-	var dir: DirAccess = DirAccess.open("res://data/combat")
+	var dir: DirAccess = DirAccess.open("res://data/combat/npc")
 	if not assert_not_null(dir):
 		return
 	var profiles: Array[String] = AnimActions.npc_profiles()
 	for file: String in dir.get_files():
 		if not file.begins_with("npc_") or file.begins_with("npc_shape_") or not file.ends_with(".tres"):
 			continue
-		var resource: Resource = load("res://data/combat/" + file)
+		var resource: Resource = load("res://data/combat/npc/" + file)
 		if resource is WeaponDefinition:
 			var short: String = String((resource as WeaponDefinition).id).trim_prefix("npc_")
 			assert_true(profiles.has(short), "weapon %s has NPC strips (a catalog NPC uses it)" % file)

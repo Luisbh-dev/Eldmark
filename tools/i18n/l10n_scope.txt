@@ -50,3 +50,5 @@ data/npcs/fauna/*.tres
 data/npcs/bandits/*.tres
 data/npcs/forsworn/*.tres
 data/npcs/hollow/hollow_*.tres
+# CMB-46: the titles and tooltips of the new status effects.
+scripts/client/l10n/status_text.gd

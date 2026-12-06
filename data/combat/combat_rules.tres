@@ -2,10 +2,16 @@
 
 [ext_resource type="Script" path="res://scripts/shared/combat/combat_rules.gd" id="1_rules"]
 [ext_resource type="Script" path="res://scripts/shared/combat/ability_definition.gd" id="2_ability"]
-[ext_resource type="Resource" path="res://data/combat/potion_health.tres" id="3_potion_health"]
-[ext_resource type="Resource" path="res://data/combat/potion_stamina.tres" id="4_potion_stamina"]
-[ext_resource type="Resource" path="res://data/combat/squire.tres" id="5_squire"]
-
+[ext_resource type="Resource" path="res://data/combat/shared/consumables/potion_health.tres" id="3_potion_health"]
+[ext_resource type="Resource" path="res://data/combat/shared/consumables/potion_stamina.tres" id="4_potion_stamina"]
+[ext_resource type="Resource" path="res://data/combat/templates/squire.tres" id="5_squire"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/fortified.tres" id="s_fortified"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/wounded.tres" id="s_wounded"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/lifesteal.tres" id="s_lifesteal"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/unstoppable.tres" id="s_unstoppable"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/vulnerable.tres" id="s_vulnerable"]
+[ext_resource type="Resource" path="res://data/combat/shared/status/weakened.tres" id="s_weakened"]
+[ext_resource type="Script" path="res://scripts/shared/combat/status_effect_definition.gd" id="s_script"]
 [resource]
 script = ExtResource("1_rules")
 stamina_max = 1000
@@ -24,6 +30,7 @@ downed_turn_rate = 3.0
 revive_s = 3.0
 execute_s = 1.0
 consumables = Array[ExtResource("2_ability")]([ExtResource("3_potion_health"), ExtResource("4_potion_stamina")])
+statuses = Array[ExtResource("s_script")]([ExtResource("s_fortified"), ExtResource("s_wounded"), ExtResource("s_lifesteal"), ExtResource("s_unstoppable"), ExtResource("s_vulnerable"), ExtResource("s_weakened")])
 consumable_cooldown_s = 20.0
 aim_pivot_height = 1.6
 aim_shoulder_offset = 0.6
@@ -48,6 +55,10 @@ structure_slash_multiplier = 0.35
 structure_pierce_multiplier = 0.2
 structure_blunt_multiplier = 1.0
 structure_elemental_multiplier = 0.6
+structure_frost_multiplier = 0.3
+structure_radiant_multiplier = 0.2
+armor_reference = 393
+armor_reference_elemental = 347
 downed_health = 400
 downed_s = 20.0
 revived_health = 300

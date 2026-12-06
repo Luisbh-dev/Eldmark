@@ -75,10 +75,10 @@ def _tres_value(path, key):
 def sync_notes(levels):
     """How to line up the swings with the hit's active window (data/combat): the sound must start at
     `inicio_s` after the action starts (for the heavy attack, after release) so that its peak falls at the center of the
-    active window. The values come from data/combat/sword_*.tres, so they follow the data."""
+    active window. The values come from data/combat/sword_shield/sword_*.tres, so they follow the data."""
     out = {"regla": "inicio_s = preparacion_s + ventana_activa_s / 2 - pico_s; el pico del barrido (pico_s) es fijo "
                     "dentro de cada familia y está en 'sonidos'"}
-    combat = ROOT / "data" / "combat"
+    combat = ROOT / "data" / "combat" / "sword_shield"
     for family, files in (("sword_swing_light", ("sword_light_1", "sword_light_2", "sword_light_3")),
                           ("sword_swing_heavy", ("sword_heavy",))):
         peaks = [v["pico_s"] for k, v in levels.items() if k.split("/")[1].startswith(family)]
@@ -90,7 +90,7 @@ def sync_notes(levels):
             wind = _tres_value(combat / (f + ".tres"), "windup_s")
             act = _tres_value(combat / (f + ".tres"), "active_s")
             if wind is None or act is None:
-                continue
+                raise SystemExit("synth_sfx: %s has no windup_s or active_s" % (combat / (f + ".tres")))
             rows[f] = dict(preparacion_s=wind, ventana_activa_s=act, inicio_s=round(wind + act / 2 - pico, 3))
         out[family] = dict(pico_s=round(pico, 3), ataques=rows)
     return out

@@ -48,6 +48,30 @@ func test_balance_tool_script_loads_and_can_be_instantiated() -> void:
 
 # --- Process ----------------------------------------------------------------------------------
 
+func test_the_weapons_pass_validates_every_weapon_and_matches_the_data() -> void:
+	var log_name: String = "test_combat_balance_weapons"
+	var out_path: String = NetHarness.build_path("%s.json" % log_name)
+	DirAccess.remove_absolute(out_path)
+	var pid: int = NetHarness.launch_script(TOOL_PATH, PackedStringArray([
+		"--weapons=all", "--seconds=2", "--out=%s" % out_path]), log_name)
+	if not assert_true(pid > 0, "the process launches"):
+		return
+	_pids.append(pid)
+	var deadline: int = Time.get_ticks_msec() + int(MAX_WAIT_SECONDS * 1000.0)
+	while OS.is_process_running(pid) and Time.get_ticks_msec() < deadline:
+		await tree.create_timer(0.1).timeout
+	if not assert_false(OS.is_process_running(pid), "the pass finishes on its own"):
+		return
+	assert_eq(OS.get_process_exit_code(pid), 0, "exit code 0: every weapon passes and the measurements match")
+	var result: Dictionary = NetHarness.read_report(out_path)
+	if not assert_false(result.is_empty(), "it leaves its JSON"):
+		return
+	assert_eq((result.get("failures", ["x"]) as Array).size(), 0, "no failures")
+	assert_eq((result.get("compared", []) as Array).size(), 4, "sword and bow, light and heavy")
+	assert_true(String(result.get("report", "")).contains("sword_shield [shield]"), "the report names the band")
+
+
+
 func test_a_minimal_balance_run_matches_the_catalog_and_ends_without_errors() -> void:
 	var log_name: String = "test_combat_balance"
 	var out_path: String = NetHarness.build_path("%s.json" % log_name)

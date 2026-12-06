@@ -9,7 +9,21 @@ extends Resource
 ## the server) and change the speed that client and server simulate. The rest is applied by the server.
 
 ## Kind of effect.
-enum Kind { DAMAGE_OVER_TIME, HEAL_OVER_TIME, SLOW, ROOT, DAMAGE_UP, MITIGATION_DOWN }
+enum Kind {
+	DAMAGE_OVER_TIME, HEAL_OVER_TIME, SLOW, ROOT, DAMAGE_UP, MITIGATION_DOWN,
+	## CMB-46 (server only): [member magnitude] per stack as a fraction. Less damage taken.
+	FORTIFY,
+	## More damage taken.
+	VULNERABLE,
+	## Less damage dealt.
+	WEAKEN,
+	## Less healing received.
+	HEALING_DOWN,
+	## Heals the carrier for a fraction of the damage it deals.
+	LIFESTEAL,
+	## Immune to stagger and knockback (no magnitude).
+	UNSTOPPABLE,
+}
 ## What happens when applying an effect that is already present: renew the duration, add a stack (up to
 ## [member max_stacks]) or keep the strongest.
 enum Stacking { REFRESH, STACK, STRONGEST }
@@ -32,5 +46,6 @@ enum Stacking { REFRESH, STACK, STRONGEST }
 @export var pulse_amount: int = 0
 ## Server only: damage type of the pulses ([enum DamageFormula.DamageType]).
 @export var damage_type: int = 0
-## Server only: fraction of DAMAGE_UP (+) or MITIGATION_DOWN (−).
+## Server only: fraction of DAMAGE_UP (+) or MITIGATION_DOWN (−) and, per stack and always positive, of
+## FORTIFY, VULNERABLE, WEAKEN, HEALING_DOWN and LIFESTEAL (0 < x <= 1; UNSTOPPABLE has none).
 @export var magnitude: float = 0.0

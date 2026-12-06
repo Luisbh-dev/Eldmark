@@ -42,13 +42,15 @@ const _HASH_FORMAT: int = 2
 const _MAX_STAMINA: int = 0xFFFF
 const _MAX_BUFFER_TICKS: int = 15
 const _MAX_CHARGE_TICKS: int = 255
-const _MAX_DAMAGE_TYPE: int = 3
+const _MAX_DAMAGE_TYPE: int = DamageFormula.MAX_DAMAGE_TYPE
 ## 8-bit IDs (effects and templates).
 const _MAX_U8_IDS: int = 255
 ## 16-bit IDs (weapons and projectiles).
 const _MAX_U16_IDS: int = 0xFFFF
 ## Maximum abilities per weapon and hits in the light combo.
 const _MAX_ABILITIES: int = 3
+## Maximum entries in a weapon's ability pool (its index travels in 4 bits).
+const _MAX_POOL: int = 15
 const _MAX_LIGHT_COMBO: int = 3
 ## Maximum projectiles in a shot.
 const _MAX_PROJECTILE_COUNT: int = 5
@@ -108,6 +110,11 @@ static func template(id: int) -> EquipmentTemplate:
 	return tables().template(id)
 
 
+## The role bands of docs/weapons.md, section 3.1 (null if the data has none).
+static func bands() -> WeaponBalanceBands:
+	return tables().bands
+
+
 ## The general combat rules.
 static func rules() -> CombatRules:
 	return tables().rules
@@ -121,6 +128,18 @@ static func attack_id(name: StringName) -> int:
 ## ID of the weapon named [param name], or 0 if it does not exist.
 static func weapon_id(name: StringName) -> int:
 	return tables().weapon_ids.get(name, 0)
+
+
+## IDs of the abilities in the pool of weapon [param weapon_id], in pool order (empty if it has none).
+static func ability_pool(weapon_id: int) -> PackedInt32Array:
+	var weapon_ticks: WeaponTicks = tables().weapon(weapon_id)
+	return weapon_ticks.ability_pool_ids if weapon_ticks != null else PackedInt32Array()
+
+
+## Pool indices of the default bar of weapon [param weapon_id] (empty if it has none).
+static func default_picks(weapon_id: int) -> PackedInt32Array:
+	var weapon_ticks: WeaponTicks = tables().weapon(weapon_id)
+	return weapon_ticks.default_picks if weapon_ticks != null else PackedInt32Array()
 
 
 ## ID of the ability (or consumable) named [param name], or 0 if it does not exist.
@@ -183,21 +202,16 @@ static func seconds_to_ticks(seconds: float) -> int:
 	return roundi(seconds * TICK_RATE)
 
 
-## Reads all the [code].tres[/code] files in [param dir_path] (without entering subfolders) and builds the
-## tables. A resource that cannot be loaded counts as an error.
+## Reads all the [code].tres[/code] files in [param dir_path] and its subfolders (CMB-43: the weapons
+## live in one folder per family) and builds the tables. A resource that cannot be loaded counts as an error.
 static func build_from_directory(dir_path: String) -> CombatTables:
 	var load_errors := PackedStringArray()
 	var resources: Array[Resource] = []
-	var files: PackedStringArray = DirAccess.get_files_at(dir_path)
-	files.sort()
 	var seen: Dictionary[String, bool] = {}
-	for file_name: String in files:
-		# In exported projects the resources appear as .tres.remap.
-		var plain: String = file_name.trim_suffix(".remap")
-		if not (plain.ends_with(".tres") or plain.ends_with(".res")) or seen.has(plain):
+	for path: String in _list_resources(dir_path):
+		if seen.has(path):
 			continue
-		seen[plain] = true
-		var path: String = dir_path.path_join(plain)
+		seen[path] = true
 		var resource: Resource = ResourceLoader.load(path)
 		if resource == null:
 			load_errors.append("no se pudo cargar %s" % path)
@@ -209,6 +223,23 @@ static func build_from_directory(dir_path: String) -> CombatTables:
 		all_errors.append_array(result.errors)
 		result.errors = all_errors
 	return result
+
+
+# Paths of every .tres/.res under [param dir_path], subfolders included, in sorted order (folder by
+# folder). In exported projects the resources appear as .tres.remap.
+static func _list_resources(dir_path: String) -> PackedStringArray:
+	var found := PackedStringArray()
+	var files: PackedStringArray = DirAccess.get_files_at(dir_path)
+	files.sort()
+	for file_name: String in files:
+		var plain: String = file_name.trim_suffix(".remap")
+		if (plain.ends_with(".tres") or plain.ends_with(".res")) and not found.has(dir_path.path_join(plain)):
+			found.append(dir_path.path_join(plain))
+	var folders: PackedStringArray = DirAccess.get_directories_at(dir_path)
+	folders.sort()
+	for folder: String in folders:
+		found.append_array(_list_resources(dir_path.path_join(folder)))
+	return found
 
 
 ## Builds the tables from already loaded resources: the [CombatRules], the
@@ -241,6 +272,11 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 			_add_unique(projectile_defs, resource)
 		elif resource is EquipmentTemplate:
 			_add_unique(template_defs, resource)
+		elif resource is WeaponBalanceBands:
+			if tables_out.bands != null and tables_out.bands != resource:
+				errors.append("hay más de un recurso WeaponBalanceBands y solo puede haber uno")
+			else:
+				tables_out.bands = resource as WeaponBalanceBands
 
 	# Rules.
 	if rules_list.is_empty():
@@ -279,15 +315,23 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		for ability_def: AbilityDefinition in weapon_def.abilities:
 			if ability_def != null:
 				_add_unique(ability_defs, ability_def)
+		for pool_def: AbilityDefinition in weapon_def.ability_pool:
+			if pool_def != null:
+				_add_unique(ability_defs, pool_def)
+	for status_def: StatusEffectDefinition in rules_value.statuses:
+		_add_if_set(status_defs, status_def)
 	for ability_res: Resource in ability_defs:
 		var ability_def: AbilityDefinition = ability_res as AbilityDefinition
 		_add_if_set(projectile_defs, ability_def.projectile)
 		_add_if_set(status_defs, ability_def.target_status)
 		_add_if_set(status_defs, ability_def.self_status)
+		_add_applications(status_defs, ability_def.target_statuses)
+		_add_applications(status_defs, ability_def.self_statuses)
 	for attack_res: Resource in attack_defs:
 		var attack_def: AttackDefinition = attack_res as AttackDefinition
 		_add_if_set(projectile_defs, attack_def.projectile)
 		_add_if_set(status_defs, attack_def.on_hit_status)
+		_add_applications(status_defs, attack_def.on_hit_statuses)
 
 	# IDs: 1..n in alphabetical order in each space; a repeated id is an error and the duplicate is
 	# discarded.
@@ -365,6 +409,13 @@ static func build_from_resources(resources: Array[Resource]) -> CombatTables:
 		tables_out.default_template_id = tables_out.template_ids.get(
 				rules_value.default_template.id, 0)
 
+	if tables_out.bands != null:
+		for weapon_ticks: WeaponTicks in tables_out.weapons:
+			if weapon_ticks.balance_band != &"" \
+					and tables_out.bands.band(weapon_ticks.balance_band) == null:
+				errors.append("arma %s: la banda %s no existe en WeaponBalanceBands" % [
+					weapon_ticks.name, weapon_ticks.balance_band,
+				])
 	tables_out.errors = errors
 	tables_out.prediction_hash = _compute_hash(tables_out)
 	return tables_out
@@ -395,8 +446,11 @@ static func _validate_rules(rules_value: CombatRules, errors: PackedStringArray)
 		errors.append("health_max debe ser positivo")
 	if rules_value.structure_slash_multiplier < 0.0 or rules_value.structure_pierce_multiplier < 0.0 \
 			or rules_value.structure_blunt_multiplier < 0.0 \
-			or rules_value.structure_elemental_multiplier < 0.0:
+			or rules_value.structure_elemental_multiplier < 0.0 \
+					or rules_value.structure_frost_multiplier < 0.0 or rules_value.structure_radiant_multiplier < 0.0:
 		errors.append("los multiplicadores contra estructuras no pueden ser negativos")
+	if rules_value.armor_reference < 0 or rules_value.armor_reference_elemental < 0:
+		errors.append("la armadura de referencia no puede ser negativa")
 	# Phase 4 (docs/abilities.md, section 2.1).
 	if seconds_to_ticks(rules_value.swap_s) < 1:
 		errors.append("swap_s debe durar al menos un tick")
@@ -437,6 +491,33 @@ static func _validate_rules(rules_value: CombatRules, errors: PackedStringArray)
 static func _add_unique(list: Array[Resource], item: Resource) -> void:
 	if not list.has(item):
 		list.append(item)
+
+
+# The conversion of a list of [StatusApplication] (a null one or one with no status is an error).
+static func _application_ticks(applications: Array[StatusApplication], status_by_def: Dictionary[Resource, int],
+		label: String, errors: PackedStringArray) -> Array[StatusApplicationTicks]:
+	var converted: Array[StatusApplicationTicks] = []
+	for application: StatusApplication in applications:
+		if application == null or application.status == null:
+			errors.append("%s: una aplicación de efecto no tiene efecto" % label)
+			continue
+		if application.magnitude < 0.0 or application.magnitude > 1.0 or application.duration_s < 0.0 \
+				or application.stacks < 1 or application.stacks > 10:
+			errors.append("%s: aplicación de %s fuera de rango (magnitud 0-1, duración >= 0, 1-10 acumulaciones)"
+					% [label, application.status.id])
+		var ticks := StatusApplicationTicks.new()
+		ticks.status_id = _id_of(status_by_def, application.status)
+		ticks.magnitude = application.magnitude
+		ticks.duration_ticks = seconds_to_ticks(application.duration_s)
+		ticks.stacks = clampi(application.stacks, 1, 10)
+		converted.append(ticks)
+	return converted
+
+
+static func _add_applications(list: Array[Resource], applications: Array[StatusApplication]) -> void:
+	for application: StatusApplication in applications:
+		if application != null:
+			_add_if_set(list, application.status)
 
 
 static func _add_if_set(list: Array[Resource], item: Resource) -> void:
@@ -537,6 +618,8 @@ static func _convert_attack(definition: AttackDefinition, id: int,
 	ticks.charge_damage_scale = definition.charge_damage_scale
 	ticks.stun_ticks = seconds_to_ticks(definition.stun_s)
 	ticks.on_hit_status_id = _id_of(status_by_def, definition.on_hit_status)
+	ticks.on_hit_status_applications = definition.on_hit_status_applications
+	ticks.on_hit_statuses = _application_ticks(definition.on_hit_statuses, status_by_def, label, errors)
 
 	if definition.windup_s < 0.0 or definition.active_s < 0.0 or definition.recovery_s < 0.0:
 		errors.append("%s: las duraciones no pueden ser negativas" % label)
@@ -569,6 +652,8 @@ static func _convert_attack(definition: AttackDefinition, id: int,
 			errors.append("%s: velocidad del proyectil fuera de rango (0-%.2f m/s)" % [
 				label, _MAX_PROJECTILE_SPEED,
 			])
+	if definition.on_hit_status_applications < 1 or definition.on_hit_status_applications > 10:
+		errors.append("%s: on_hit_status_applications debe estar entre 1 y 10" % label)
 	if definition.heavy:
 		if ticks.charge_min_ticks < 1 or ticks.charge_max_ticks < ticks.charge_min_ticks \
 				or ticks.charge_max_ticks > _MAX_CHARGE_TICKS:
@@ -597,6 +682,7 @@ static func _convert_weapon(definition: WeaponDefinition, id: int,
 	ticks.block_mitigation = definition.block_mitigation
 	ticks.block_stamina_per_damage = definition.block_stamina_per_damage
 	ticks.can_block = definition.can_block
+	_convert_weapon_v2(definition, ticks, ability_by_def, label, errors)
 
 	if definition.light_combo.size() < 1 or definition.light_combo.size() > _MAX_LIGHT_COMBO:
 		errors.append("%s: el combo ligero debe tener de 1 a %d golpes (tiene %d)" % [
@@ -760,6 +846,8 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	ticks.projectile_spread_deg = definition.projectile_spread_deg
 	ticks.projectile_speed_mps = definition.projectile_speed_mps
 	ticks.self_status_id = _id_of(status_by_def, definition.self_status)
+	ticks.self_status_applications = definition.self_status_applications
+	ticks.self_statuses = _application_ticks(definition.self_statuses, status_by_def, label, errors)
 	ticks.self_heal = definition.self_heal
 	ticks.interrupt_on_damage = definition.interrupt_on_damage
 	ticks.wall_half_extents = definition.wall_half_extents
@@ -794,6 +882,8 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 	hit.stun_ticks = seconds_to_ticks(definition.stun_s)
 	hit.knockback_speed = definition.knockback_speed
 	hit.on_hit_status_id = _id_of(status_by_def, definition.target_status)
+	hit.on_hit_status_applications = definition.target_status_applications
+	hit.on_hit_statuses = _application_ticks(definition.target_statuses, status_by_def, label, errors)
 	ticks.hit = hit
 
 	# Validation (docs/abilities.md, section 2.2).
@@ -802,6 +892,9 @@ static func _convert_ability(definition: AbilityDefinition, id: int, owner: Vect
 		errors.append("%s: las duraciones no pueden ser negativas" % label)
 	if ticks.active_ticks < 1:
 		errors.append("%s: el activo debe durar al menos un tick (el del compromiso)" % label)
+	if definition.target_status_applications < 1 or definition.target_status_applications > 10 \
+			or definition.self_status_applications < 1 or definition.self_status_applications > 10:
+		errors.append("%s: las aplicaciones de efecto deben estar entre 1 y 10" % label)
 	if ticks.channel and ticks.recovery_ticks != 0:
 		errors.append("%s: una canalización no lleva recuperación" % label)
 	if ticks.is_consumable():
@@ -890,6 +983,11 @@ static func _convert_status(definition: StatusEffectDefinition, id: int,
 		errors.append("%s: SLOW lleva move_speed_scale > 0" % label)
 	if definition.pulse_amount < 0:
 		errors.append("%s: pulse_amount negativo" % label)
+	if _is_fraction_kind(definition.kind) and (definition.magnitude <= 0.0 or definition.magnitude > 1.0):
+		errors.append("%s: magnitude debe estar en (0, 1]" % label)
+	if (definition.kind == StatusEffectDefinition.Kind.UNSTOPPABLE or _is_fraction_kind(definition.kind)) \
+			and definition.pulse_amount != 0:
+		errors.append("%s: este tipo de efecto no lleva pulsos" % label)
 	if ticks.has_pulses():
 		if ticks.pulse_ticks < 1:
 			errors.append("%s: los pulsos deben separarse al menos un tick" % label)
@@ -899,6 +997,13 @@ static func _convert_status(definition: StatusEffectDefinition, id: int,
 	if definition.damage_type < 0 or definition.damage_type > _MAX_DAMAGE_TYPE:
 		errors.append("%s: damage_type fuera de rango (0-%d)" % [label, _MAX_DAMAGE_TYPE])
 	return ticks
+
+
+# The CMB-46 kinds whose magnitude is a positive fraction per stack.
+static func _is_fraction_kind(kind: int) -> bool:
+	return kind == StatusEffectDefinition.Kind.FORTIFY or kind == StatusEffectDefinition.Kind.VULNERABLE \
+			or kind == StatusEffectDefinition.Kind.WEAKEN or kind == StatusEffectDefinition.Kind.HEALING_DOWN \
+			or kind == StatusEffectDefinition.Kind.LIFESTEAL
 
 
 static func _convert_projectile(definition: ProjectileDefinition, id: int,
@@ -960,6 +1065,46 @@ static func _to_f32(value: float) -> float:
 	return _f32_scratch.decode_float(0)
 
 
+# Catalog v2 fields (CMB-43): copied as they are and checked.
+static func _convert_weapon_v2(definition: WeaponDefinition, ticks: WeaponTicks,
+		ability_by_def: Dictionary[Resource, int], label: String, errors: PackedStringArray) -> void:
+	ticks.uses_mana = definition.uses_mana
+	ticks.roles = definition.roles
+	ticks.tags = definition.tags
+	ticks.balance_band = definition.balance_band
+	ticks.primary_attribute = definition.primary_attribute
+	ticks.secondary_attribute = definition.secondary_attribute
+	ticks.secondary_weight = definition.secondary_weight
+	ticks.block_magic_mitigation = definition.block_magic_mitigation
+	ticks.backstab_multiplier = definition.backstab_multiplier
+	for attribute: int in [definition.primary_attribute, definition.secondary_attribute]:
+		if attribute < WeaponDefinition.Attribute.NONE or attribute > WeaponDefinition.Attribute.FOC:
+			errors.append("%s: atributo %d no válido (CON nunca es atributo de arma)" % [label, attribute])
+	if definition.secondary_weight < 0.0 or definition.secondary_weight > 1.0:
+		errors.append("%s: secondary_weight fuera de rango (0-1)" % label)
+	if definition.block_magic_mitigation < 0.0 or definition.block_magic_mitigation > 1.0:
+		errors.append("%s: block_magic_mitigation fuera de rango (0-1)" % label)
+	if definition.backstab_multiplier < 1.0:
+		errors.append("%s: backstab_multiplier no puede ser menor que 1" % label)
+	if definition.ability_pool.size() > _MAX_POOL:
+		errors.append("%s: la reserva de habilidades tiene %d y caben %d" % [
+			label, definition.ability_pool.size(), _MAX_POOL,
+		])
+	for ability_def: AbilityDefinition in definition.ability_pool:
+		if ability_def == null or not ability_by_def.has(ability_def):
+			errors.append("%s: una habilidad de la reserva no está en el catálogo" % label)
+			ticks.ability_pool_ids.append(0)
+		else:
+			ticks.ability_pool_ids.append(ability_by_def[ability_def])
+	ticks.default_picks = definition.default_picks
+	if not definition.default_picks.is_empty() \
+			and definition.default_picks.size() != _MAX_ABILITIES:
+		errors.append("%s: default_picks debe tener %d índices o ninguno" % [label, _MAX_ABILITIES])
+	for pick: int in definition.default_picks:
+		if pick < 0 or pick >= definition.ability_pool.size():
+			errors.append("%s: default_picks apunta fuera de la reserva (%d)" % [label, pick])
+
+
 # --- Fingerprint ------------------------------------------------------------------------------
 
 # SHA-256 of everything that changes the client and server simulation, in a fixed order: the first 4
@@ -999,7 +1144,7 @@ static func _compute_hash(tables_in: CombatTables) -> int:
 	var weapons_part: Array = []
 	for weapon_ticks: WeaponTicks in tables_in.weapons:
 		var dodge_ticks: DodgeTicks = weapon_ticks.dodge
-		weapons_part.append([
+		var weapon_entry: Array = [
 			weapon_ticks.id, String(weapon_ticks.name), weapon_ticks.light_ids,
 			weapon_ticks.heavy_id, weapon_ticks.block_move_scale, weapon_ticks.block_turn_rate,
 			[
@@ -1008,7 +1153,15 @@ static func _compute_hash(tables_in: CombatTables) -> int:
 				dodge_ticks.cancel_to_attack_from_ticks, dodge_ticks.speeds,
 			],
 			weapon_ticks.ability_ids, weapon_ticks.can_block,
-		])
+		]
+		# Catalog v2 predicted fields (CMB-43) enter only on the weapons that use them, so the
+		# fingerprint of a weapon that sets none stays what it was.
+		if weapon_ticks.uses_mana or not weapon_ticks.ability_pool_ids.is_empty() \
+				or not weapon_ticks.default_picks.is_empty():
+			weapon_entry.append([
+				weapon_ticks.uses_mana, weapon_ticks.ability_pool_ids, weapon_ticks.default_picks,
+			])
+		weapons_part.append(weapon_entry)
 	parts.append(weapons_part)
 	var abilities_part: Array = []
 	for ability_ticks: AbilityTicks in tables_in.abilities:

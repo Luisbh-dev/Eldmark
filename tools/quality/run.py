@@ -64,7 +64,8 @@ TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "mensajes", "progreso"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "mensajes",
+                 "progreso", "estados"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
@@ -415,6 +416,10 @@ def area_interfaz(ctx):
         area_nivel_video(ctx)
     if "desbloqueos" in ctx.steps:
         area_desbloqueos(ctx)
+    if "estados" in ctx.steps:
+        # CMB-46: the new status effects on the HUD row (only with --steps estados).
+        with server(ctx, "estados", bots=[]):
+            driver(ctx, "sc_estados.gd", "estados", name="Cronista")
     if ctx.want("titulo"):
         driver(ctx, "sc_front.gd", "front", realm=None, name=None, connect=False, extra=["--front"], timeout=300)
     if ctx.want("galeria"):

@@ -151,7 +151,7 @@ curve, cancels, block, predicted fields of `CombatRules`). It goes into
 `NetProtocol.compute_sim_hash`. Damage, mitigation, crits, controls, health and respawn do not
 go in.
 
-Initial values for sword and shield (`data/combat/sword_shield.tres`, tuned in CMB-29):
+Initial values for sword and shield (`data/combat/sword_shield/sword_shield.tres`, tuned in CMB-29):
 
 | Attack | Windup | Active | Recov. | Combo window | To dodge from | Stamina | Damage | Advance | Move | Control |
 |---|---|---|---|---|---|---|---|---|---|---|

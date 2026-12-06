@@ -18,6 +18,23 @@ var ability_ids: PackedInt32Array = PackedInt32Array([0, 0, 0])
 ## false: BLOCK does nothing.
 var can_block: bool = true
 
+## Catalog v2 predicted fields (CMB-43). They enter the fingerprint only when a weapon sets one.
+var uses_mana: bool = false
+## IDs of the abilities of [member WeaponDefinition.ability_pool], in pool order.
+var ability_pool_ids: PackedInt32Array = PackedInt32Array()
+## Pool indices of the default bar.
+var default_picks: PackedInt32Array = PackedInt32Array()
+
+## Catalog v2, tools and server only.
+var roles: int = 0
+var tags: int = 0
+var balance_band: StringName = &""
+var primary_attribute: int = -1
+var secondary_attribute: int = -1
+var secondary_weight: float = 0.5
+var block_magic_mitigation: float = 0.3
+var backstab_multiplier: float = 1.5
+
 # Server only (not part of the prediction fingerprint).
 var block_angle_deg: float = 120.0
 var block_mitigation: float = 1.0

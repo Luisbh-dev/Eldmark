@@ -364,6 +364,14 @@ func apply_status(combatant: Combatant, status_id: int, tick: int, duration_tick
 	return status.apply(combatant, status_id, 0, tick, duration_ticks)
 
 
+## Cleanses [param combatant] at tick [param tick] (see [method StatusSystem.cleanse]): removes the harmful effects
+## (or the movement ones or the beneficial ones, [enum StatusSystem.CleanseKind]), at most [param max_count] if above 0.
+## Returns how many it removed.
+func cleanse_status(combatant: Combatant, tick: int, which: int = StatusSystem.CleanseKind.HARMFUL,
+		max_count: int = 0) -> int:
+	return status.cleanse(combatant, tick, which, max_count)
+
+
 ## Sets the catalog weapon [param weapon_id] in slot 1 of [param combatant] (command 5
 ## [code]set_weapon[/code], docs/abilities.md, section 3.5): [method ActionMachine.set_loadout] with the one in
 ## slot 2 it had (none if it is the same) and its charges; on a living one, NONE first. With
@@ -636,12 +644,14 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		stamina_per_damage = rules.ability_block_stamina_per_damage if hit.wide_block or weapon == null \
 				else weapon.block_stamina_per_damage
 	var scale: float = (hit.projectile.damage_scale if hit.projectile != null \
-			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim)
+			else status.damage_scale(attacker)) * npc_damage_scale(attacker, victim) \
+			* status.damage_taken_scale(victim)
 	var result: DamageFormula.Result = DamageFormula.compute(attack.base_damage,
 			_charge_of(hit), attack.charge_min_ticks, attack.charge_max_ticks,
 			attack.charge_damage_scale, hit.critical, blocked, mitigation, stamina_per_damage,
-			victim_character.combat.stamina, 0, rules.crit_multiplier,
-			scale, status.mitigation_penalty(victim))
+			victim_character.combat.stamina, victim.armor_for(attack.damage_type, rules),
+			rules.crit_multiplier, scale, status.mitigation_penalty(victim),
+			rules.armor_ref_for(attack.damage_type), victim.resistance_for(attack.damage_type))
 	var applied: int = victim.take_damage(result.damage, s)
 	victim.ledger.record(s, attacker.get_id(), applied)
 	victim.note_enemy_hit(attacker.get_id(), attack.id, s)
@@ -685,6 +695,7 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 	_emit(NetMessages.EntityEvent.hit(victim.get_id(), s, attacker.get_id(), amount,
 			attack.damage_type, flags, attack.id), _ids([victim.get_id(), attacker.get_id()]))
 	_log_hit(s, hit, _impact_result(hit, blocked, flags), amount)
+	status.steal_life(attacker, applied, s)
 	if downs:
 		downed.down(victim, attacker.get_id(), attack.id, s)
 		_log_hit(s, hit, "downed", 0)
@@ -696,7 +707,9 @@ func _apply_impact(hit: CombatResolver.Hit, s: int) -> void:
 		commit_state(victim_character)
 	# The hit's effect on the target, only on an impact.
 	if hit.outcome == CombatResolver.Outcome.IMPACT and attack.on_hit_status_id != 0:
-		status.apply(victim, attack.on_hit_status_id, attacker.get_id(), s)
+		status.apply(victim, attack.on_hit_status_id, attacker.get_id(), s, 0, attack.on_hit_status_applications)
+	if hit.outcome == CombatResolver.Outcome.IMPACT and not attack.on_hit_statuses.is_empty():
+		status.apply_all(victim, attack.on_hit_statuses, attacker.get_id(), s)
 
 
 ## Multiplier of an NPC's blows (MUN-50, docs/npcs.md D5): the output scale of its level and rank
@@ -766,6 +779,9 @@ func _apply_hit_controls(hit: CombatResolver.Hit, s: int) -> bool:
 		return false
 	if victim.is_dead() or victim.frozen.hyper_armor:
 		return false
+	# UNSTOPPABLE shrugs off stagger and knockback (not a stun) without spending the chain.
+	if attack.stun_ticks <= 0 and status.is_unstoppable(victim):
+		return false
 	if not victim.try_control(s):
 		return false
 	var combat: CombatState = victim.get_character().combat
@@ -833,7 +849,9 @@ func _process_commits(s: int, list: Array[Combatant], space: PhysicsDirectSpaceS
 		if ability.projectile_id != 0:
 			_fire(combatant, ability.hit.id, s, space)
 		if ability.self_status_id != 0:
-			status.apply(combatant, ability.self_status_id, combatant.get_id(), s)
+			status.apply(combatant, ability.self_status_id, combatant.get_id(), s, 0, ability.self_status_applications)
+		if not ability.self_statuses.is_empty():
+			status.apply_all(combatant, ability.self_statuses, combatant.get_id(), s)
 		if ability.self_heal > 0:
 			if status.heal(combatant, combatant.get_id(), ability.self_heal,
 					CombatSource.make(CombatSource.Kind.ABILITY, ability.id), s) > 0:
@@ -860,7 +878,10 @@ func _apply_pulse(target: Combatant, author_id: int, effect: StatusTicks, amount
 	var author: Combatant = _combatants.get(author_id) if author_id > 0 else null
 	var rules: CombatRules = CombatCatalog.rules()
 	var result: DamageFormula.Result = DamageFormula.compute(amount, 0, 0, 0, 1.0, false, false, 0.0,
-			0.0, 0, 0, rules.crit_multiplier, status.damage_scale(author) * npc_damage_scale(author, target), 0.0)
+			0.0, 0, target.armor_for(effect.damage_type, rules), rules.crit_multiplier,
+			status.damage_scale(author) * npc_damage_scale(author, target) * status.damage_taken_scale(target), 0.0,
+			rules.armor_ref_for(effect.damage_type),
+			target.resistance_for(effect.damage_type))
 	var applied: int = target.take_damage(result.damage, s)
 	var source: int = CombatSource.make(CombatSource.Kind.STATUS, effect.id)
 	var attacker_id: int = author.get_id() if author != null else 0

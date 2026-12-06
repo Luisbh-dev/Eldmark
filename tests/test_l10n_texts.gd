@@ -84,3 +84,27 @@ func test_a_valid_address_has_no_error() -> void:
 		var parsed: Dictionary = ClientConfig.parse_address(text)
 		assert_eq(parsed["code"], &"", text)
 		assert_eq(NameRuleText.address_error(parsed), "", text)
+
+
+func test_the_new_status_effects_read_in_both_languages() -> void:
+	var english: Dictionary[StringName, String] = {
+		&"fortified": "Fortified", &"vulnerable": "Vulnerable", &"weakened": "Weakened",
+		&"wounded": "Grievous wounds", &"lifesteal": "Lifesteal", &"unstoppable": "Unstoppable",
+	}
+	var spanish: Dictionary[StringName, String] = {
+		&"fortified": "Fortalecido", &"vulnerable": "Vulnerable", &"weakened": "Debilitado",
+		&"wounded": "Heridas graves", &"lifesteal": "Robo de vida", &"unstoppable": "Imparable",
+	}
+	for status_name: StringName in english:
+		assert_eq(StatusText.title(status_name), english[status_name], "%s in English" % status_name)
+		assert_false(StatusText.description(status_name).is_empty())
+	assert_eq(StatusText.title(&"bleed"), "", "the older effects are not here")
+	with_locale("es")
+	for status_name: StringName in spanish:
+		assert_eq(StatusText.title(status_name), spanish[status_name], "%s in Spanish" % status_name)
+		assert_ne_text(StatusText.description(status_name), status_name)
+	assert_eq(CombatText.status_title(CombatCatalog.status_id(&"unstoppable")), "Imparable", "the HUD reads it from here")
+
+
+func assert_ne_text(actual: String, status_name: StringName) -> void:
+	assert_false(actual == String(StatusText.DESCRIPTIONS[status_name]), "%s description is translated" % status_name)

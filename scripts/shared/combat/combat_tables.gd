@@ -14,6 +14,8 @@ var revive_ticks: int = 0
 var execute_ticks: int = 0
 var consumable_cooldown_ticks: int = 0
 var downed_ticks: int = 0
+## The role bands of docs/weapons.md, section 3.1 (null if the data has none).
+var bands: WeaponBalanceBands = null
 ## Attacks by ID: ID [code]n[/code] is at index [code]n - 1[/code].
 var attacks: Array[AttackTicks] = []
 ## Weapons by ID (index [code]id - 1[/code]).
