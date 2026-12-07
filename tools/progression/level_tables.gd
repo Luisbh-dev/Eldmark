@@ -16,7 +16,7 @@ const OUT_DIR: String = "res://data/progression"
 ## Fixed-point scale of the [code]minutes[/code] column (4 decimals).
 const MINUTES_SCALE: int = 10000
 ## Attribute points per level written to the curve (PRG-17).
-const ATTRIBUTE_POINTS_PER_LEVEL: int = 1
+const ATTRIBUTE_POINTS_PER_LEVEL: int = 2
 
 const LEVELS_CSV: String = "levels.csv"
 const LEVEL_CURVE_TRES: String = "level_curve.tres"

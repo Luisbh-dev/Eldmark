@@ -110,7 +110,7 @@ func test_level_curve_section() -> void:
 	assert_eq(curve["level_cap"], 60, "cap 60")
 	assert_eq(Array(curve["xp_to_next"]), Array(LevelCurve.shared().xp_to_next), "the curve's table")
 	assert_eq(curve["xp_to_next"].size(), 59, "59 values")
-	assert_eq(curve["attribute_points_per_level"], 1, "one point per level")
+	assert_eq(curve["attribute_points_per_level"], 2, "two points per level")
 
 
 ## Currency caps, reason ranges and operation types from §5.1 and §5.3.

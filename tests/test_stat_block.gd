@@ -69,6 +69,36 @@ func test_mitigation_relative_to_the_reference() -> void:
 	assert_eq(block.physical_taken_milli(), 1393, "no armor")
 
 
+## The weapon decides the attributes (PRG-17): those of its WeaponDefinition, or the table of the phase 5 templates.
+func test_the_weapon_decides_the_attributes() -> void:
+	assert_eq(StatBlock.weapon_attributes(&"sword_shield"), Vector2i(StatBlock.STR, StatBlock.DEX),
+			"sword and shield: STR/DEX")
+	assert_eq(StatBlock.weapon_attributes(&"bow"), Vector2i(StatBlock.DEX, StatBlock.STR), "bow: DEX/STR")
+	assert_eq(StatBlock.weapon_attributes(&"squire"), Vector2i(StatBlock.STR, StatBlock.DEX), "the squire template")
+	assert_eq(StatBlock.weapon_attributes(&"marksman"), Vector2i(StatBlock.DEX, StatBlock.STR),
+			"the marksman template")
+	assert_eq(StatBlock.weapon_attributes(&"unknown"), Vector2i(StatBlock.STR, StatBlock.DEX),
+			"an unknown one: the default")
+	assert_near(StatBlock.weapon_secondary_weight(&"sword_shield"), 0.5, 0.0001, "weight 0.5")
+	assert_near(StatBlock.reference_for(&"bow").secondary_weight, 0.5, 0.0001, "the reference carries it")
+
+
+## The distribution of the spent points changes damage and health through the sheet (the criterion of PRG-17).
+func test_the_distribution_changes_damage_and_health() -> void:
+	var block: StatBlock = StatBlock.reference_for(&"sword_shield")
+	block.set_spent(PackedInt32Array([118, 0, 0, 0, 0]))
+	assert_eq(block.spent(), PackedInt32Array([118, 0, 0, 0, 0]), "the points spent")
+	assert_eq(block.damage_factor_milli(), 1113, "everything in the primary: 1.113")
+	assert_eq(block.max_health(), 901 + 3 * 5, "and CON at its base")
+	block.set_spent(PackedInt32Array([0, 0, 0, 0, 118]))
+	assert_eq(block.damage_factor_milli(), 763, "everything in CON: the factor of 5/5")
+	assert_eq(block.max_health(), 901 + 3 * 123, "and the health of 123 CON")
+	block.set_spent(PackedInt32Array([70, 20, 0, 0, 28]))
+	assert_eq(block.damage_factor_milli(), 1000, "the reference split: factor 1.0")
+	assert_eq(block.max_health(), 1000, "and health 1000")
+	assert_true(AttributeRules.is_valid(block.spent(), 60), "which is a split the server accepts")
+
+
 func test_normalized_zone_uses_level_60_and_143_points() -> void:
 	var block := StatBlock.new()
 	block.level = 10

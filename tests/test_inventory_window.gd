@@ -407,7 +407,8 @@ func test_the_character_window_shows_slots_sheet_and_figure() -> void:
 	assert_eq(_character.get_xp_label().text, "25 / %d XP" % curve.xp_for_next(3))
 	assert_near(_character.get_xp_bar().value, 25.0 / float(curve.xp_for_next(3)), 0.0001)
 	assert_eq(_character.get_realm_points_label().text, "Puntos de reino: 120")
-	assert_eq(_character.get_attribute_label().text, "Puntos de atributo: 2")
+	assert_eq(_character.get_attribute_label().text,
+			"Puntos de atributo: %d" % ((3 - 1) * curve.attribute_points_per_level))
 	assert_eq(_character.get_health_label().text, "Vida máxima: %d" % CombatCatalog.rules().health_max)
 	_progress.on_progress(ProgressMessages.ProgressUpdate.make(curve, curve.level_cap, curve.total_to(curve.level_cap),
 			0, ProgressMessages.XpSource.STATE, 120, 0))

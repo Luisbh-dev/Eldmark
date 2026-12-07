@@ -41,7 +41,7 @@ const STAMINA: int = 1000
 const FACTOR_REFERENCE_MILLI: int = 1350
 
 ## Primary and secondary attribute of each weapon family (docs/advancement.md §5), by weapon id.
-## The weapons that exist today; PRG-17 moves this to [code]WeaponDefinition[/code].
+## The weapons that exist today; [method weapon_attributes] reads the [WeaponDefinition] first and falls back to this.
 const WEAPON_ATTRIBUTES: Dictionary[StringName, Vector2i] = {
 	&"squire": Vector2i(STR, DEX),
 	&"marksman": Vector2i(DEX, STR),
@@ -54,6 +54,8 @@ var attributes: PackedInt32Array = PackedInt32Array([5, 5, 5, 5, 5])
 ## Primary and secondary attribute index of the active weapon.
 var primary: int = STR
 var secondary: int = DEX
+## Weight of the secondary attribute in the damage factor (0.002 against the 0.004 of the primary).
+var secondary_weight: float = 0.5
 ## Physical and elemental armor of the equipment.
 var armor: int = 0
 var armor_elemental: int = 0
@@ -67,7 +69,7 @@ var normalized: bool = false
 ## health 1000, damage factor 1.0 and the reference armor of the [CombatRules] (the medium set of item level 52,
 ## which is also the one the damage formula takes as reference, so the sheet cannot disagree with it).
 static func reference_for(weapon_id: StringName) -> StatBlock:
-	var pair: Vector2i = WEAPON_ATTRIBUTES.get(weapon_id, Vector2i(STR, DEX))
+	var pair: Vector2i = weapon_attributes(weapon_id)
 	var block := StatBlock.new()
 	block.level = REFERENCE_LEVEL
 	block.attributes = PackedInt32Array([BASE_ATTRIBUTE, BASE_ATTRIBUTE, BASE_ATTRIBUTE, BASE_ATTRIBUTE,
@@ -76,10 +78,36 @@ static func reference_for(weapon_id: StringName) -> StatBlock:
 	block.attributes[pair.y] = REFERENCE_SECONDARY
 	block.primary = pair.x
 	block.secondary = pair.y
+	block.secondary_weight = weapon_secondary_weight(weapon_id)
 	var rules: CombatRules = CombatCatalog.rules()
 	block.armor = rules.armor_reference
 	block.armor_elemental = rules.armor_reference_elemental
 	return block
+
+
+## Primary and secondary attribute of [param weapon]: those of its [WeaponDefinition] (a weapon id) or, for the
+## templates that predate them ([code]&"squire"[/code], [code]&"marksman"[/code]), [constant WEAPON_ATTRIBUTES].
+static func weapon_attributes(weapon: StringName) -> Vector2i:
+	var ticks: WeaponTicks = CombatCatalog.weapon(CombatCatalog.weapon_id(weapon))
+	if ticks != null and ticks.primary_attribute >= 0 and ticks.secondary_attribute >= 0:
+		return Vector2i(ticks.primary_attribute, ticks.secondary_attribute)
+	return WEAPON_ATTRIBUTES.get(weapon, Vector2i(STR, DEX))
+
+
+## Weight of the secondary attribute of [param weapon] in the damage factor (0.5 when it is not in the catalog).
+static func weapon_secondary_weight(weapon: StringName) -> float:
+	var ticks: WeaponTicks = CombatCatalog.weapon(CombatCatalog.weapon_id(weapon))
+	return ticks.secondary_weight if ticks != null else 0.5
+
+
+## Sets the totals from the points spent (PRG-17): [constant BASE_ATTRIBUTE] plus each value of [param spent].
+func set_spent(spent: PackedInt32Array) -> void:
+	attributes = AttributeRules.totals_of(spent)
+
+
+## The points spent in each attribute (the totals minus the base).
+func spent() -> PackedInt32Array:
+	return AttributeRules.spent_of(attributes)
 
 
 ## The stat sheet of a player of level [param lvl] in a zone that is or is not normalized. Attributes are
@@ -147,10 +175,12 @@ func max_stamina() -> int:
 	return STAMINA
 
 
-## Weapon damage (or healing) factor in thousandths: 1000 is the reference (1.0).
+## Weapon damage (or healing) factor in thousandths: 1000 is the reference (1.0). The primary attribute weighs 0.004
+## and the secondary 0.004 · [member secondary_weight] (0.002 with the 0.5 of the weapons of today).
 func damage_factor_milli() -> int:
 	var attrs: PackedInt32Array = effective_attributes()
-	var numerator: int = (1000 + 4 * attrs[primary] + 2 * attrs[secondary]) * 1000
+	var secondary_part: int = roundi(4.0 * secondary_weight * float(attrs[secondary]))
+	var numerator: int = (1000 + 4 * attrs[primary] + secondary_part) * 1000
 	return (2 * numerator + FACTOR_REFERENCE_MILLI) / (2 * FACTOR_REFERENCE_MILLI)
 
 

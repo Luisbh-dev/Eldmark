@@ -523,7 +523,8 @@ func test_the_client_progress_keeps_the_last_server_values() -> void:
 	assert_eq(progress.get_xp_in_level(), 10)
 	assert_eq(progress.get_xp_to_next(), curve.xp_for_next(8))
 	assert_near(progress.get_xp_fraction(), 10.0 / float(curve.xp_for_next(8)), 0.0001)
-	assert_eq([progress.get_realm_points(), progress.get_attribute_points()], [44, 7])
+	assert_eq([progress.get_realm_points(), progress.get_attribute_points()],
+			[44, (8 - 1) * curve.attribute_points_per_level])
 	progress.set_spawn_level(3)
 	assert_eq(progress.get_level(), 8, "with a PROGRESS_UPDATE the SPAWN no longer counts")
 	progress.on_level_up(9)

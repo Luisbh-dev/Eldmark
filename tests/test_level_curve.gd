@@ -15,7 +15,7 @@ func test_resource_is_text_and_valid() -> void:
 	assert_eq(curve.resource_path, LevelCurve.PATH, "shared() loads the repository's resource")
 	assert_eq(curve.get_errors(), PackedStringArray(), "the curve has no errors")
 	assert_eq(curve.level_cap, 60, "cap 60 (advancement.md §1)")
-	assert_eq(curve.attribute_points_per_level, 1, "one attribute point per level")
+	assert_eq(curve.attribute_points_per_level, 2, "two attribute points per level (advancement.md §5)")
 
 
 func test_59_increasing_values() -> void:
@@ -99,10 +99,10 @@ func test_non_positive_gain_applies_nothing() -> void:
 func test_attribute_points() -> void:
 	var curve: LevelCurve = _curve()
 	assert_eq(ProgressionRules.attribute_points(curve, 1, 0), 0, "level 1, none")
-	assert_eq(ProgressionRules.attribute_points(curve, 10, 0), 9, "level 10, 9")
-	assert_eq(ProgressionRules.attribute_points(curve, 10, 4), 5, "minus the spent ones")
+	assert_eq(ProgressionRules.attribute_points(curve, 10, 0), 18, "level 10, two per level")
+	assert_eq(ProgressionRules.attribute_points(curve, 10, 4), 14, "minus the spent ones")
 	assert_eq(ProgressionRules.attribute_points(curve, 10, 20), 0, "never less than 0")
-	assert_eq(ProgressionRules.attribute_points(curve, 99, 0), 59, "above the cap, those of the cap")
+	assert_eq(ProgressionRules.attribute_points(curve, 99, 0), 118, "above the cap, those of the cap")
 	assert_eq(ProgressionRules.XP_PER_MERIT, 10, "10 XP per merit (§6.2)")
 
 

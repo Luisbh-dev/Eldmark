@@ -403,7 +403,8 @@ func test_progress_update_layout_and_ranges() -> void:
 			ProgressMessages.XpSource.CAPTURE, 420)
 	assert_eq(update.xp_in_level, 12345 - curve.total_to(6), "the XP since the start of the level")
 	assert_eq(update.xp_to_next, curve.xp_for_next(6), "what the next one requires")
-	assert_eq(update.attribute_points, 5, "one point per level gained")
+	var points: int = (6 - 1) * curve.attribute_points_per_level
+	assert_eq(update.attribute_points, points, "the points per level gained")
 	var bytes: PackedByteArray = update.encode()
 	assert_eq(bytes.size(), 25, "25 B")
 	assert_eq([bytes[0], bytes[1]], [0x55, 6], "type and level")
@@ -412,11 +413,11 @@ func test_progress_update_layout_and_ranges() -> void:
 	assert_eq(bytes.decode_u32(10), 300, "u32 gained at 10")
 	assert_eq(bytes[14], 3, "u8 source at 14")
 	assert_eq(bytes.decode_u64(15), 420, "u64 realm_points at 15")
-	assert_eq(bytes.decode_u16(23), 5, "u16 attribute_points at 23")
+	assert_eq(bytes.decode_u16(23), points, "u16 attribute_points at 23")
 	var back: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.decode(bytes)
 	if assert_not_null(back, "decode"):
 		assert_eq([back.level, back.xp_in_level, back.xp_to_next, back.gained, back.source, back.realm_points,
-				back.attribute_points], [6, update.xp_in_level, update.xp_to_next, 300, 3, 420, 5], "fields")
+				back.attribute_points], [6, update.xp_in_level, update.xp_to_next, 300, 3, 420, points], "fields")
 	# At the cap: 0 XP in the level and 0 to the next.
 	var capped: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, curve.level_cap,
 			curve.total_to(curve.level_cap), 0, ProgressMessages.XpSource.STATE, 0)

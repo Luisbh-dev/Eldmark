@@ -94,7 +94,7 @@
 		}
 	],
 	"level_curve": {
-		"attribute_points_per_level": 1,
+		"attribute_points_per_level": 2,
 		"level_cap": 60,
 		"xp_to_next": [
 			800,
