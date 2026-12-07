@@ -173,9 +173,10 @@ func _reward_npc_death(victim: NetEntity, s: int) -> void:
 	var definition: NpcDefinition = _npc_definition_of(victim)
 	if definition == null:
 		return
-	# The XP of a scaling NPC comes from its level and rank (NpcStats); one that does not scale keeps its literal reward.
+	# The XP and the gold of a scaling NPC come from its level, rank and variant (NpcStats); one that does not scale
+	# keeps its literal rewards.
 	var level: int = victim.npc_level if victim.npc_level > 0 else NpcStats.level_for(definition)
-	if NpcStats.xp_reward(definition, level) <= 0 and definition.gold_reward <= 0:
+	if NpcStats.xp_reward(definition, level) <= 0 and NpcStats.gold_reward(definition, level) <= 0:
 		return
 	var fortress_id: StringName = _z._fortresses.fortress_of_defender(victim.net_id) if _z._fortresses != null else &""
 	if not fortress_id.is_empty() and _z._fortresses.is_forced(fortress_id):

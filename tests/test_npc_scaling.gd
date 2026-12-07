@@ -99,6 +99,32 @@ func test_xp_by_rank_and_level() -> void:
 	assert_eq(NpcStats.xp_reward(minion, 10), 17, "a quarter of a normal")
 
 
+## Gold of a kill (docs/items.md section 8.2): G(L) = max(1, round(0.5 + 0.035 · L^1.3)), times the rank and the
+## variant's factor; a definition that does not scale keeps its literal reward.
+func test_gold_by_rank_level_and_variant() -> void:
+	var curve: Dictionary = {1: 1, 10: 1, 15: 2, 20: 2, 30: 3, 40: 5, 50: 6, 60: 8}
+	for level: int in curve:
+		assert_eq(NpcStats.base_gold(level), curve[level], "G(%d)" % level)
+	assert_eq(NpcStats.base_gold(0), 1, "below the range: level 1")
+	assert_eq(NpcStats.base_gold(120), 8, "above the range: level 60")
+	assert_eq(NpcStats.gold_reward(_variant(NpcDefinition.Rank.NORMAL), 30), 3, "a normal at 30")
+	assert_eq(NpcStats.gold_reward(_variant(NpcDefinition.Rank.ELITE), 30), 9, "an elite: 3 x G(L)")
+	assert_eq(NpcStats.gold_reward(_variant(NpcDefinition.Rank.NAMED), 30), 30, "a named one: 10 x G(L)")
+	assert_eq(NpcStats.gold_reward(_variant(NpcDefinition.Rank.BOSS), 30), 75, "a boss: 25 x G(L)")
+	var half: NpcDefinition = _variant(NpcDefinition.Rank.NORMAL)
+	half.gold_factor = 0.5
+	assert_eq(NpcStats.gold_reward(half, 40), 3, "the variant's factor: round(5 x 0.5)")
+	var none: NpcDefinition = _variant(NpcDefinition.Rank.NORMAL)
+	none.gold_factor = 0.0
+	assert_eq(NpcStats.gold_reward(none, 40), 0, "a variant that pays nothing")
+	var fixed: NpcDefinition = _variant(NpcDefinition.Rank.BOSS)
+	fixed.scales_with_level = false
+	fixed.gold_reward = 50
+	assert_eq(NpcStats.gold_reward(fixed, 1), 50, "one that does not scale keeps its literal gold")
+	# The wolf of Hondal: normal rank, factor 0.5 and levels 1-6, so 1 gold per kill.
+	assert_eq(NpcStats.gold_reward(NpcCatalog.get_definition(&"wolf"), 3), 1, "a wolf")
+
+
 func test_the_spawn_level_stays_inside_the_range() -> void:
 	var wolf: NpcDefinition = NpcCatalog.get_definition(&"wolf")
 	assert_eq(NpcStats.level_for(wolf, 0), wolf.level_min, "no camp: the bottom of the range")

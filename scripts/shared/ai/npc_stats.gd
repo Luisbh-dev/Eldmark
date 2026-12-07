@@ -1,7 +1,7 @@
 class_name NpcStats
 extends RefCounted
-## Figures of an NPC by level (docs/npcs.md section 1.2; MUN-49): health proportional to O(L), damage to D(L), XP by
-## rank. Pure functions over an [NpcDefinition] and the [NpcScalingRules]; the server, the tools and the tests share
+## Figures of an NPC by level (docs/npcs.md section 1.2; MUN-49): health proportional to O(L), damage to D(L), XP and
+## gold by rank. Pure functions over an [NpcDefinition] and the [NpcScalingRules]; the server, the tools and the tests share
 ## them. In a normalized zone ([param normalized] true) the reference applies (O = D = 1), and a definition with
 ## [member NpcDefinition.scales_with_level] false keeps its literal figures.
 
@@ -59,6 +59,22 @@ static func xp_reward(definition: NpcDefinition, level: int, rules: NpcScalingRu
 		return definition.xp_reward
 	var table: NpcScalingRules = rules if rules != null else NpcScalingRules.default_rules()
 	return roundi(float(table.base_xp_at(level)) * table.rank_xp[definition.rank] * definition.xp_factor)
+
+
+## Gold of a normal NPC of [param level] (docs/items.md section 8.2): G(L) = max(1, round(0.5 + 0.035 · L^1.3)),
+## that is 1 at levels 1-10, 2 at 15-20, 3 at 30, 5 at 40, 6 at 50 and 8 at 60.
+static func base_gold(level: int) -> int:
+	var clamped: int = clampi(level, 1, NpcScalingRules.LEVEL_CAP)
+	return maxi(1, roundi(0.5 + 0.035 * pow(float(clamped), 1.3)))
+
+
+## Gold each contributor receives for killing it at [param level] (docs/items.md section 8.2): G(L) times the rank
+## and the variant's factor. A definition that does not scale gives its literal [member NpcDefinition.gold_reward].
+static func gold_reward(definition: NpcDefinition, level: int, rules: NpcScalingRules = null) -> int:
+	if not definition.scales_with_level:
+		return definition.gold_reward
+	var table: NpcScalingRules = rules if rules != null else NpcScalingRules.default_rules()
+	return roundi(float(base_gold(level)) * table.rank_gold[definition.rank] * definition.gold_factor)
 
 
 ## Theoretical time to kill in seconds for a player "at their level" using the reference bot DPS: the health over

@@ -92,7 +92,8 @@ extends Resource
 ## XP each contributor receives when it dies: whoever did at least 10 % of the damage of the last 900 ticks
 ## (docs/progression.md §6.2, PRG-13). 0 = none. It is paid by the server ([code]ProgressService.on_npc_killed[/code]).
 @export_range(0, 100000) var xp_reward: int = 0
-## Gold each contributor receives when it dies (reason NPC_KILL, docs/progression.md §5.3). 0 = none.
+## Gold each contributor receives when it dies (reason NPC_KILL, docs/progression.md §5.3) when the definition does
+## not scale; 0 = none. One that scales pays [method NpcStats.gold_reward] (G(L) by rank and factor, docs/items.md §8.2).
 @export_range(0, 100000) var gold_reward: int = 0
 
 ## Ranks of docs/npcs.md section 1.3. The order is the index into the rank tables of [NpcScalingRules].
