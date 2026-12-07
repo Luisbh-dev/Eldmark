@@ -202,6 +202,7 @@ func bind_net(client: NetClient, world: Node) -> void:
 		_setup_feedback()
 		_nameplates.setup(_client.get_remote_world(), _camera_rig, _client.get_config().realm)
 		_nameplates.set_client(_client)
+		_nameplates.set_progress(_client.get_progress())
 		_action_bar.bind(_character, _client.get_controller())
 		_downed_notice.set_own_id(_client.get_net_id())
 		if not _client.combat_event.is_connected(_on_combat_event):
@@ -669,6 +670,7 @@ func _setup_inventory() -> void:
 	var inventory: ClientInventory = _client.get_inventory()
 	_inventory_window.bind(inventory, _client.get_progress(), _split_dialog, _destroy_dialog)
 	_character_window.bind(inventory, _client.get_progress(), _inventory_window)
+	_character_window.bind_client(_client)
 	var config: ClientConfig = _client.get_config()
 	_character_window.set_identity(config.display_name if config != null else "",
 			config.realm if config != null else NetProtocol.Realm.NONE, _client.get_own_appearance())

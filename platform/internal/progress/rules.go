@@ -120,6 +120,10 @@ type Combat struct {
 	HealthMax int `json:"health_max"`
 }
 
+// MaxLevelCap is the highest level cap the platform accepts (advancement.md §1, PRG-46): a curve for 61 levels is
+// rejected, like the level_cap column of character_progress (migration 0011).
+const MaxLevelCap = 60
+
 // Item categories (ItemDefinition.Category, progression.md §2.1).
 const (
 	CategoryWeapon     = 1
@@ -189,10 +193,10 @@ type Rules struct {
 type opKinds struct{ player, gameplay, starterKit, gm, reversal, migration int }
 
 // kindReasonNames are the reasons of each operation type that S2 admits (progression.md §13.3,
-// the zone's EconomyOp.KIND_REASONS): PLAYER 64; GAMEPLAY 2–6 and 65; STARTER_KIT 1; GM 7 and 66; REVERSAL 128.
+// the zone's EconomyOp.KIND_REASONS): PLAYER 64; GAMEPLAY 2–6, 8 and 65; STARTER_KIT 1; GM 7 and 66; REVERSAL 128.
 var kindReasonNames = map[string][]string{
 	"player":      {"player_destroy"},
-	"gameplay":    {"camp_refill", "pvp_kill", "pvp_assist", "objective", "npc_kill", "consume"},
+	"gameplay":    {"camp_refill", "pvp_kill", "pvp_assist", "objective", "npc_kill", "loot", "consume"},
 	"starter_kit": {"starter_kit"},
 	"gm":          {"gm_grant", "gm_remove"},
 	"reversal":    {"reversal"},
@@ -345,8 +349,8 @@ func (r *Rules) check() error {
 		}
 	}
 	c := r.LevelCurve
-	if c.LevelCap < 2 || len(c.XPToNext) != c.LevelCap-1 {
-		fail("level_curve: %d valores para el tope %d", len(c.XPToNext), c.LevelCap)
+	if c.LevelCap < 2 || c.LevelCap > MaxLevelCap || len(c.XPToNext) != c.LevelCap-1 {
+		fail("level_curve: %d valores para el tope %d (2-%d)", len(c.XPToNext), c.LevelCap, MaxLevelCap)
 	}
 	for i, xp := range c.XPToNext {
 		if xp <= 0 {

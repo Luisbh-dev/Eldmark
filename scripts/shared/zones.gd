@@ -1,6 +1,7 @@
 class_name Zones
 extends RefCounted
-## Registry of the world's zones: identifier -> scene, and spawn point selection.
+## Registry of the zones that can run: identifier -> scene (read from the world data through
+## [ZoneCatalog]), PvP mode, capacity and spawn point selection.
 ##
 ## Shared: used by the client (to load the zone chosen with [code]--zone=[/code]) and, in phase 2,
 ## by each zone's dedicated server. It does not depend on anything in [code]scripts/client/[/code].
@@ -11,29 +12,9 @@ extends RefCounted
 
 ## Zone loaded if no other is given.
 const DEFAULT_ZONE: StringName = &"vado_gris"
-## Zone identifier -> path of its scene.
-const SCENES: Dictionary[StringName, String] = {
-	&"vado_gris": "res://scenes/world/zones/vado_gris/vado_gris.tscn",
-	&"test_world": "res://scenes/world/test_world.tscn",
-}
-
 ## PvP mode of a zone (docs/combat.md, section 5): in a [code]SAFE[/code] zone enemy realms do
 ## not damage each other; in an [code]RVR[/code] (realm versus realm) zone they do.
 enum PvpMode { SAFE, RVR }
-
-## PvP mode of each registered zone. A zone not listed here is [code]SAFE[/code].
-const PVP_MODES: Dictionary[StringName, int] = {
-	&"vado_gris": PvpMode.RVR,
-	&"test_world": PvpMode.RVR,
-}
-
-## Default capacity of each zone's server (players, fake ones too), if [code]--max-players[/code]
-## is not passed: in Vado Gris, the war zone, the per-battle player limit measured with the phase 4
-## kit (docs/networking.md, section 14; docs/abilities.md, section 11). A zone not listed here uses the
-## [code]ServerConfig[/code] one (64).
-const MAX_PLAYERS: Dictionary[StringName, int] = {
-	&"vado_gris": 40,
-}
 
 ## Playable realms (see docs/world.md): those of [RealmCatalog].
 const REALMS: Array[StringName] = RealmCatalog.REALM_IDS
@@ -81,33 +62,39 @@ const PATROL_GROUP: StringName = &"patrol_points"
 const PATROL_ROUTE_META: StringName = &"route"
 
 
-## true if [param zone_id] is a registered zone.
+## true if [param zone_id] is a registered zone: one of the world data
+## ([ZoneCatalog]) with a gameplay scene to run. The world lists more zones than can run today.
 static func has_zone(zone_id: StringName) -> bool:
-	return SCENES.has(zone_id)
+	return ZoneCatalog.has_scene(zone_id)
+
+
+## true if [param zone_id] is a normalized zone ([member ZoneDefinition.normalized] in the world data):
+## effective level 60 and the reference attributes (docs/advancement.md I22). False if the zone is unknown.
+static func is_normalized(zone_id: StringName) -> bool:
+	return ZoneCatalog.is_normalized(zone_id)
 
 
 ## Scene path of [param zone_id], or an empty string if the zone does not exist.
 static func get_scene_path(zone_id: StringName) -> String:
-	return SCENES.get(zone_id, "")
+	return ZoneCatalog.scene_path(zone_id)
 
 
 ## PvP mode of [param zone_id] (a value of [enum PvpMode]). Vado Gris and the test world are RVR;
 ## an unknown zone is [code]SAFE[/code], the safe option.
 static func get_pvp_mode(zone_id: StringName) -> int:
-	return PVP_MODES.get(zone_id, PvpMode.SAFE)
+	return ZoneCatalog.pvp_mode(zone_id)
 
 
-## Default capacity of [param zone_id] ([constant MAX_PLAYERS]), or 0 if it has none of its own.
+## Default capacity of [param zone_id] ([member ZoneDefinition.max_players_per_channel]: 40 in the
+## Vado Gris, the per-battle limit measured with the phase 4 kit, see docs/networking.md section 14),
+## or 0 if it has none of its own (the [code]ServerConfig[/code] one, 64, applies).
 static func get_max_players(zone_id: StringName) -> int:
-	return MAX_PLAYERS.get(zone_id, 0)
+	return ZoneCatalog.max_players(zone_id)
 
 
-## Identifiers of all registered zones, sorted.
+## Identifiers of all registered zones ([method has_zone]), sorted.
 static func get_zone_ids() -> Array[StringName]:
-	var ids: Array[StringName] = []
-	ids.assign(SCENES.keys())
-	ids.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
-	return ids
+	return ZoneCatalog.scene_zone_ids()
 
 
 ## true if [param realm] is one of the realms in [constant REALMS].

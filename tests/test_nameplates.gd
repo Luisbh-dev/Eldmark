@@ -396,3 +396,131 @@ func test_plates_are_released_when_the_remotes_leave() -> void:
 	_frame()
 	assert_false(plate.visible, "the plate returns to the pool")
 	assert_eq(_plates.get_visible_count(), 0)
+
+
+# --- NPC plates (UI-73) -------------------------------------------------------------------------
+
+## A hostile NPC of definition [param definition_id] at [param feet], with [param level] and [param rank] on the wire.
+func _spawn_npc(net_id: int, definition_id: StringName, level: int, rank: int, feet: Vector3) -> void:
+	var spawn := NetMessages.EntitySpawn.new()
+	spawn.net_id = net_id
+	spawn.kind = NetProtocol.EntityKind.NPC
+	spawn.spawn_tick = 1
+	spawn.realm = NetProtocol.Realm.NONE
+	spawn.display_name = String(NpcCatalog.get_definition(definition_id).display_name)
+	spawn.npc_def_id = NpcCatalog.number_of(definition_id)
+	spawn.npc_level = level
+	spawn.npc_rank = rank
+	var state := PlayerState.new()
+	state.position = feet
+	state.grounded = true
+	spawn.state = state
+	_remote_world.on_spawn(spawn)
+	_set_health(net_id, feet, 255)
+
+
+func _own_progress(level: int) -> ClientProgress:
+	var progress := ClientProgress.new()
+	progress.set_spawn_level(level)
+	_plates.set_progress(progress)
+	return progress
+
+
+func test_the_difficulty_class_follows_the_level_difference_table() -> void:
+	var expected: Dictionary = {
+		-20: Nameplate.Con.GRAY, -8: Nameplate.Con.GRAY, -7: Nameplate.Con.GREEN, -3: Nameplate.Con.GREEN,
+		-2: Nameplate.Con.WHITE, 0: Nameplate.Con.WHITE, 2: Nameplate.Con.WHITE, 3: Nameplate.Con.ORANGE,
+		4: Nameplate.Con.ORANGE, 5: Nameplate.Con.RED, 7: Nameplate.Con.RED, 8: Nameplate.Con.SKULL,
+		30: Nameplate.Con.SKULL,
+	}
+	for difference: int in expected:
+		assert_eq(Nameplate.con_of(difference), expected[difference], "difference %d" % difference)
+
+
+func test_an_npc_with_a_level_shows_name_and_colored_level_without_being_aimed_at() -> void:
+	_own_progress(10)
+	_spawn_npc(300, &"wolf", 15, NpcDefinition.Rank.NORMAL, Vector3(6.0, 0.0, -12.0))
+	_frame()
+	var plate: Nameplate = _plates.get_plate_for(300)
+	if not assert_not_null(plate, "a creature with a level has a plate from afar"):
+		return
+	assert_true(plate.is_name_shown())
+	assert_false(plate.is_bar_shown(), "no bar until aimed at or hit")
+	assert_eq(plate.get_level(), 15)
+	assert_eq(plate.get_level_text(), "Lv 15")
+	assert_eq(plate.get_con(), Nameplate.Con.RED, "+5 levels")
+	assert_eq(plate.get_level_color(), Nameplate.CON_COLORS[Nameplate.Con.RED])
+	assert_eq(plate.get_name_text(), "Wolf")
+
+
+func test_the_level_color_follows_the_player_level() -> void:
+	var progress: ClientProgress = _own_progress(10)
+	_spawn_npc(301, &"wolf", 10, NpcDefinition.Rank.NORMAL, Vector3(5.0, 0.0, -10.0))
+	_frame()
+	assert_eq(_plates.get_plate_for(301).get_con(), Nameplate.Con.WHITE, "same level")
+	progress.set_spawn_level(25)
+	_frame()
+	assert_eq(_plates.get_plate_for(301).get_con(), Nameplate.Con.GRAY, "15 levels below the player")
+	progress.set_spawn_level(1)
+	_frame()
+	assert_eq(_plates.get_plate_for(301).get_con(), Nameplate.Con.SKULL, "9 levels above the player")
+
+
+func test_a_far_npc_has_no_plate_and_an_npc_without_level_keeps_the_old_rules() -> void:
+	_own_progress(10)
+	_spawn_npc(302, &"wolf", 10, NpcDefinition.Rank.NORMAL, Vector3(0.0, 0.0, -60.0))
+	_spawn_npc(303, &"hollow", 0, NpcDefinition.Rank.NORMAL, Vector3(4.0, 0.0, -10.0))
+	_frame()
+	assert_null(_plates.get_plate_for(302), "beyond the NPC range")
+	assert_null(_plates.get_plate_for(303), "a Vado Gris NPC (no level) still shows nothing until aimed at")
+
+
+func test_rank_frames_and_subtitles() -> void:
+	_own_progress(10)
+	_spawn_npc(310, &"wolf_alpha", 10, NpcDefinition.Rank.ELITE, _on_the_aim_ray(12.0))
+	_spawn_npc(311, &"wolf", 10, NpcDefinition.Rank.NORMAL, Vector3(-8.0, 0.0, -14.0))
+	_spawn_npc(312, &"hjalmar_forsworn", 12, NpcDefinition.Rank.BOSS, Vector3(9.0, 0.0, -16.0))
+	_frame()
+	var elite: Nameplate = _plates.get_plate_for(310)
+	var normal: Nameplate = _plates.get_plate_for(311)
+	var boss: Nameplate = _plates.get_plate_for(312)
+	if not (assert_not_null(elite) and assert_not_null(normal) and assert_not_null(boss)):
+		return
+	assert_eq(elite.get_rank(), NpcDefinition.Rank.ELITE)
+	assert_eq(Nameplate.frame_color(NpcDefinition.Rank.ELITE), Nameplate.FRAME_ELITE)
+	assert_eq(Nameplate.frame_color(NpcDefinition.Rank.NORMAL), Nameplate.FRAME_NORMAL)
+	assert_eq(Nameplate.frame_color(NpcDefinition.Rank.BOSS), Nameplate.FRAME_BOSS)
+	assert_eq(elite.get_subtitle(), "Pack Alpha", "the title of the definition")
+	assert_eq(normal.get_subtitle(), "", "a normal has no line under the name")
+	assert_true(boss.get_bar_size().x > normal.get_bar_size().x, "the boss bar is wider")
+	assert_true(elite.get_content_rect().size.y > normal.get_content_rect().size.y, "the subtitle takes room")
+
+
+func test_npc_names_and_subtitles_are_translated() -> void:
+	_own_progress(10)
+	_spawn_npc(320, &"wolf_alpha", 10, NpcDefinition.Rank.ELITE, Vector3(3.0, 0.0, -10.0))
+	_frame()
+	var plate: Nameplate = _plates.get_plate_for(320)
+	assert_eq(plate.get_name_text(), "Wolf Alpha")
+	assert_eq(plate.get_level_text(), "Lv 10")
+	with_locale("es")
+	_frame()
+	assert_eq(plate.get_name_text(), "Lobo alfa", "context npc")
+	assert_eq(plate.get_subtitle(), "Alfa de la manada", "context npc_title")
+	assert_eq(plate.get_level_text(), "Nv 10", "context nameplate")
+	assert_eq(NpcText.rank_label(NpcDefinition.Rank.WORLD_BOSS), "Jefe del mundo", "context npc_rank")
+	with_locale("en")
+	assert_eq(NpcText.rank_label(NpcDefinition.Rank.WORLD_BOSS), "World Boss")
+
+
+func test_every_scaling_definition_is_translated_to_spanish() -> void:
+	with_locale("es")
+	for id: StringName in NpcCatalog.ids():
+		var definition: NpcDefinition = NpcCatalog.get_definition(id)
+		if not definition.scales_with_level:
+			continue
+		var number: int = NpcCatalog.number_of(id)
+		assert_true(NpcText.name_of(number, "x") != definition.display_name, "%s has a Spanish name" % id)
+		if not definition.title.is_empty():
+			assert_true(NpcText.title_of(number) != definition.title, "%s has a Spanish title" % id)
+	with_locale("en")

@@ -45,6 +45,16 @@ const GROUP: StringName = Zones.NPC_SPAWNER_GROUP
 ## Patrol route: route id ([code]route[/code] metadata of the markers in the
 ## [constant Zones.PATROL_GROUP] group); empty = the NPC stays at its post.
 @export var patrol_route: StringName = &""
+## Level of the camp (MUN-50): a scaling definition spawns at this level plus its offset, inside its range. 0 = the bottom of
+## the definition's range.
+@export_range(0, 60) var level: int = 0
+## Stable identity of a named NPC (quests and services); empty = none. It travels hashed as the tag of its SPAWN.
+@export var npc_tag: StringName = &""
+
+
+## The tag of the SPAWN: a 32-bit hash of [member npc_tag] (0 if empty).
+func get_tag_hash() -> int:
+	return 0 if npc_tag.is_empty() else (hash(String(npc_tag)) & 0xFFFFFFFF)
 
 
 ## Respawn seconds converted to physics ticks (0 = no respawn of its own).

@@ -99,8 +99,9 @@ signal local_spawned(character: PlayerCharacter)
 ## The connection ended (server shutdown, kick, cut, connection failure or
 ## [method leave]). [param text] is in Spanish.
 signal disconnected(text: String)
-## Server NOTICE: [param code] is a [enum NetProtocol.NoticeCode].
-signal notice_received(code: int, text: String)
+## Server NOTICE: [param code] is a [enum NetProtocol.NoticeCode] and [param block] the message
+## ([method ServerMessageText.render] turns it into text, [method ServerMessages.describe] into a log line).
+signal notice_received(code: int, block: NetMessages.MessageBlock)
 ## An ENTITY_EVENT ready to be shown. If [param is_own], the local player is involved (attacker,
 ## victim, killer or assistant) and it is delivered on arrival; if not, when the render tick reaches
 ## [code]event.tick[/code].
@@ -131,6 +132,17 @@ signal progress_updated(update: ProgressMessages.ProgressUpdate)
 ## [constant NetProtocol.DespawnReason.IMPACT] (it hit something at [param tick]) or
 ## [constant NetProtocol.DespawnReason.EXPIRED].
 signal projectile_despawned(projectile_id: int, tick: int, reason: int)
+## The server's answer to an INTERACT_REQUEST (MUN-16): the object's key, an [enum InteractionRules.Result] and, on a
+## STARTED, the length of the channel in ticks.
+signal interact_result(key: int, code: int, channel_ticks: int)
+## The shared state of a door or lever changed (OBJECT_STATE with [constant Interactable.STATE_FIELD_ID]): the object's
+## 1-based index in the zone's [InteractableRegistry] and its new state.
+signal interactable_state(index: int, state: int)
+## The server shows a dialogue node (DIALOGUE_SHOW, MUN-18): the session, the dialogue's key, the node index, the mask of the
+## options offered and the 1-based index of the speaking NPC in the zone's [InteractableRegistry].
+signal dialogue_shown(session: int, key: int, node: int, mask: int, npc_index: int)
+## The server ended a dialogue (DIALOGUE_CLOSE): the player walked away, died or the conversation finished.
+signal dialogue_closed(session: int)
 
 enum State {
 	## Without [method start].
@@ -494,6 +506,37 @@ func send_unstuck() -> bool:
 	if _state != State.IN_WORLD:
 		return false
 	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, NetMessages.UnstuckRequest.new().encode()) == OK
+
+
+## Names the world object the player means (INTERACT_REQUEST, MUN-16): [param key] is its [member Interactable.key] and
+## [param verb] 0 for its primary action, 1 for the secondary one. The server answers with [signal interact_result].
+## Returns false if there is no session in the world or it could not be sent.
+func send_interact(key: int, verb: int = 0) -> bool:
+	if _state != State.IN_WORLD:
+		return false
+	var request := NetMessages.InteractRequest.new()
+	request.key = key
+	request.verb = verb
+	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, request.encode()) == OK
+
+
+## Chooses option [param option] of the dialogue [param session] (DIALOGUE_CHOOSE, MUN-18). The server validates it.
+func send_dialogue_choose(session: int, option: int) -> bool:
+	if _state != State.IN_WORLD:
+		return false
+	var message := NetMessages.DialogueChoose.new()
+	message.session = session
+	message.option = option
+	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, message.encode()) == OK
+
+
+## Tells the server the player closed the dialogue [param session] (DIALOGUE_CLOSE).
+func send_dialogue_close(session: int) -> bool:
+	if _state != State.IN_WORLD:
+		return false
+	var message := NetMessages.DialogueClose.new()
+	message.session = session
+	return _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, message.encode()) == OK
 
 
 ## Sends a DEBUG_COMMAND ([constant NetProtocol.DEBUG_TELEPORT]...). The server only accepts it
@@ -1479,11 +1522,11 @@ func _on_auth_received(peer_id: int, bytes: PackedByteArray) -> void:
 			return
 		_rejected = true
 		_reject_result = reject.result
-		_reject_text = reject.text
+		_reject_text = ServerMessageText.render(reject.block) if reject.block != null else reject.text
 		_state = State.CLOSED
 		_transport.close()
 		set_physics_process(false)
-		rejected.emit(reject.result, reject.text)
+		rejected.emit(reject.result, _reject_text)
 		return
 	var welcome: NetMessages.Welcome = NetMessages.Welcome.decode(bytes) if kind == 0 else null
 	if welcome == null:
@@ -1588,11 +1631,33 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 			if notice == null:
 				_malformed_packets += 1
 			else:
-				_last_notice_text = notice.text
-				_last_notice_code = notice.code
-				notice_received.emit(notice.code, notice.text)
+				# A CHAT notice is a system chat line, not the reason of a disconnection.
+				if notice.code != NetProtocol.NoticeCode.CHAT:
+					_last_notice_text = ServerMessageText.render(notice.block)
+					_last_notice_code = notice.code
+				else:
+					_chat_received += 1
+				notice_received.emit(notice.code, notice.block)
 		NetProtocol.MSG_OBJECT_STATE:
 			_on_object_state(bytes)
+		NetProtocol.MSG_INTERACT_RESULT:
+			var interact: NetMessages.InteractResult = NetMessages.InteractResult.decode(bytes)
+			if interact == null:
+				_malformed_packets += 1
+			else:
+				interact_result.emit(interact.key, interact.code, interact.channel_ticks)
+		NetProtocol.MSG_DIALOGUE_SHOW:
+			var shown: NetMessages.DialogueShow = NetMessages.DialogueShow.decode(bytes)
+			if shown == null:
+				_malformed_packets += 1
+			else:
+				dialogue_shown.emit(shown.session, shown.key, shown.node, shown.mask, shown.npc)
+		NetProtocol.MSG_DIALOGUE_CLOSE:
+			var closed_dialogue: NetMessages.DialogueClose = NetMessages.DialogueClose.decode(bytes)
+			if closed_dialogue == null:
+				_malformed_packets += 1
+			else:
+				dialogue_closed.emit(closed_dialogue.session)
 		NetProtocol.MSG_SCOREBOARD:
 			_on_scoreboard(bytes)
 		NetProtocol.MSG_PARTY_ROSTER:
@@ -1695,6 +1760,11 @@ func _on_object_state(bytes: PackedByteArray) -> void:
 		_malformed_packets += 1
 		return
 	_object_states_received += 1
+	# The state of a door or lever carries its own field; the net_id is its index, not a structure's.
+	var door_field: NetMessages.ObjectField = object_state.get_field(Interactable.STATE_FIELD_ID)
+	if door_field != null:
+		interactable_state.emit(object_state.net_id, door_field.value)
+		return
 	var gate_bit_before: int = _own_gate_bit_at_prediction(object_state.net_id)
 	_fortress_view.on_object_state(object_state)
 	_note_gate_change(object_state, gate_bit_before)

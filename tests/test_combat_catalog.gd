@@ -27,7 +27,7 @@ func test_data_directory_loads_without_errors() -> void:
 	assert_eq(tables.attacks.size(), 14, "14 attacks in total")
 	assert_eq(tables.weapons.size(), 6, "6 weapons in total")
 	assert_eq(tables.abilities.size(), 8, "6 abilities (3 for sword and shield, 3 for bow) and 2 potions")
-	assert_eq(tables.statuses.size(), 4, "4 effects: bleed, potion_regen, rooted and slowed")
+	assert_eq(tables.statuses.size(), 10, "10 effects: bleed, potion_regen, rooted and slowed plus the six of CMB-46 (rules.statuses)")
 	assert_eq(tables.projectiles.size(), 1, "one projectile: the arrow")
 	assert_eq(tables.templates.size(), 2, "2 templates: squire and shooter")
 	assert_not_null(tables.rules, "there are rules")
@@ -976,7 +976,7 @@ func _break_attack(attack: AttackDefinition, what: String) -> void:
 		"damage":
 			attack.base_damage = -1
 		"type":
-			attack.damage_type = 4
+			attack.damage_type = 6
 		"knockback":
 			attack.knockback_speed = 400.0
 		"speed":

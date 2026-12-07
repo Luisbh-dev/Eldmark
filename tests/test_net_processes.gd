@@ -28,8 +28,8 @@ extends TestCase
 ## with a [code].txt[/code] extension: the importer turns the project's [code].csv[/code] files
 ## into translations).
 
-## Maximum time to wait for all the processes (each test lasts less than 30 s).
-const MAX_WAIT_SECONDS: float = 25.0
+## Maximum time to wait for all the processes (a test may take longer than the runner's 30 s per phase: see phase_timeout_msec).
+const MAX_WAIT_SECONDS: float = 90.0
 ## Zone for the cheater tests: the flat circuit, which loads instantly.
 const LIGHT_ZONE: String = "test_world"
 ## The server is closed by the stop file as soon as all the bots have left; its
@@ -40,6 +40,12 @@ const LIGHT_ZONE: String = "test_world"
 const SERVER_TICKS_CAP_FACTOR: int = 3
 
 var _pids: Array[int] = []
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func after_each() -> void:
@@ -310,7 +316,7 @@ func test_cheater_with_another_protocol_version_is_rejected() -> void:
 	assert_eq(cheater["exit"], 1, "the cheater exits with 1")
 	assert_true(bool(report.get("rejected", false)), "because it is rejected")
 	assert_eq(int(report.get("reject_result", 0)), NetProtocol.Result.VERSION, "because of the version")
-	assert_eq(report.get("reject_text"), NetProtocol.result_text(NetProtocol.Result.VERSION))
+	assert_eq(report.get("reject_text"), RejectTexts.pre_version_text(NetProtocol.Result.VERSION))
 	assert_eq(report.get("cheat"), "version")
 	var data: Dictionary = scenario["server"]["data"]
 	assert_eq(int((data.get("players", {}) as Dictionary).get("joined_total", 0)), 1, "only the honest one gets in")

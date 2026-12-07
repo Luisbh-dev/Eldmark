@@ -27,6 +27,10 @@ Main options:
   --mp4                 video: additionally converts the AVI to MP4 with ffmpeg if available
   --before              captura: without the capture presentation (the "before" of a comparison)
   --sin-capsulas        mundo: the review cameras without the scale capsules
+  --zone <id>           mundo: the capture bench of one zone (MUN-60) instead of the Vado Gris scenarios. Steps (--steps):
+                        build (only if its scenes do not exist), plan, cameras (one capture per review camera with draw calls
+                        and primitives, metrics.json) and report (plan with names, contact sheet and index.md). The output
+                        goes to build/zones/<id>/ unless --out is given. Needs a window for the cameras, not for the rest.
   --clean-raw           deletes the loose frames in raw/ when done (keeps the meta.json files the index uses)
   --godot <path>        Godot executable (or GODOT in the environment; otherwise the winget one or `godot` on the PATH)
 """
@@ -54,17 +58,21 @@ import make_index  # noqa: E402  (no necesita Pillow; compose_strips y crops sí
 # Share (%) of the client's inputs the server may substitute during the video before it is marked as not valid.
 SUBSTITUTED_LIMIT_PCT = 5.0
 
-AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura")
+AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video", "captura", "interaccion", "placas", "bestiario")
 # What "todo" runs: the six original areas. Lanes with their own heavy scenario (captura) are asked for by name.
 TODO_AREAS = ("animacion", "mapa", "interfaz", "mundo", "combate", "video")
 STEPS = {
     "animacion": ("jugador", "pnj"),
     "mapa": ("mapa",),
-    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "progreso"),
+    "interfaz": ("hud", "marcador", "reino", "sesion", "sesion_caida", "sesion_carga", "titulo", "galeria", "chat", "mensajes",
+                 "progreso", "estados"),
     "mundo": ("vardheim", "solmarch", "camaras", "demo"),
     "combate": ("refriegas", "refriegas_b", "bot", "bloqueo", "pnj"),
     "video": ("video",),
     "captura": ("capturas", "video"),
+    "interaccion": ("capturas",),
+    "placas": ("placas",),
+    "bestiario": ("bestiario",),
 }
 DRIVER = "res://tools/quality/online_driver.gd"
 SCENARIO = "res://tools/quality/%s"
@@ -359,6 +367,12 @@ def area_progreso(ctx):
             release(helper)
 
 
+def area_desbloqueos(ctx):
+    """PRG-47: the level-up notice with the unlocks (levels 3 and 10) and the character window at level 25. Only with --steps desbloqueos."""
+    with server(ctx, "desbloqueos", bots=[]):
+        driver(ctx, "sc_desbloqueos.gd", "desbloqueos", name="Cronista")
+
+
 def area_nivel_video(ctx):
     """UI-71: a short video with sound (Movie Maker mixes the audio itself) of the own level up. Only with --steps nivel_video."""
     video = ctx.out / "video"
@@ -393,10 +407,19 @@ def area_interfaz(ctx):
             if ctx.want("reino"):
                 # Without --realm: the client shows the realm selection screen.
                 driver(ctx, "sc_realm.gd", "realm", realm=None, name="Elector")
+    if ctx.want("mensajes"):
+        with server(ctx, "mensajes"):
+            driver(ctx, "sc_mensajes.gd", "mensajes", name="Mensajero")
     if "progreso" in ctx.steps:
         area_progreso(ctx)
     if "nivel_video" in ctx.steps:
         area_nivel_video(ctx)
+    if "desbloqueos" in ctx.steps:
+        area_desbloqueos(ctx)
+    if "estados" in ctx.steps:
+        # CMB-46: the new status effects on the HUD row (only with --steps estados).
+        with server(ctx, "estados", bots=[]):
+            driver(ctx, "sc_estados.gd", "estados", name="Cronista")
     if ctx.want("titulo"):
         driver(ctx, "sc_front.gd", "front", realm=None, name=None, connect=False, extra=["--front"], timeout=300)
     if ctx.want("galeria"):
@@ -412,7 +435,43 @@ def area_interfaz(ctx):
         print("[banco] recortes de la interfaz: %d" % len(made))
 
 
+def area_zona(ctx):
+    """MUN-60: one command captures a zone from its review cameras: build if needed, plan view, cameras and report."""
+    import zone_bench
+    zone = ctx.args.zone
+    out = ctx.out
+    built = (ROOT / "build" / "zones" / zone / "generated" / ("%s_gameplay.tscn" % zone)).exists()
+    definition = ROOT / "data" / "zones" / ("%s.tres" % zone)
+    registered = definition.exists() and re.search(r'^gameplay_scene = "[^"]+"', definition.read_text(encoding="utf-8"), re.M)
+    wants = lambda step: not ctx.steps or step in ctx.steps
+    # A zone with a gameplay scene in its definition is built by its own generator; the others are built here if needed.
+    if "build" in ctx.steps or (not ctx.steps and not built and not registered):
+        run_godot(ctx, "zona_%s_build" % zone, ["--headless", "--path", ROOT, "-s", "res://tools/zones/build_zone.gd", "--",
+                                                "--zone=%s" % zone], timeout=1800)
+    if wants("plan"):
+        run_godot(ctx, "zona_%s_plan" % zone, ["--headless", "--path", ROOT, "-s", "res://tools/zones/build_zone.gd", "--",
+                                               "--zone=%s" % zone, "--steps=plan"], timeout=900)
+        # The plan view of a zone built by its layout goes to build/zones/<id>/plan; copy it where the bench is.
+        source = ROOT / "build" / "zones" / zone / "plan"
+        if source.exists() and source.resolve() != (out / "plan").resolve():
+            shutil.copytree(source, out / "plan", dirs_exist_ok=True)
+    if wants("cameras"):
+        cams = out / "cameras"
+        cams.mkdir(parents=True, exist_ok=True)
+        args = ["--path", ROOT, "--resolution", ctx.res, "-s", "res://tools/render/render_screenshot_points.gd", "--",
+                "--zone=%s" % zone, "--out=%s" % ctx.posix(cams)]
+        if ctx.args.sin_capsulas:
+            args.append("--no-capsules")
+        run_godot(ctx, "zona_%s_camaras" % zone, args, timeout=1800)
+    if wants("report"):
+        zone_bench.annotate_plan(out / "plan")
+        zone_bench.contact_sheet(out / "cameras")
+        print("[banco] %s" % zone_bench.write_index(out, zone))
+
+
 def area_mundo(ctx):
+    if ctx.args.zone:
+        return area_zona(ctx)
     online = [s for s in ("vardheim", "solmarch") if ctx.want(s)]
     if online:
         # No NPCs or dummies: none block the scene.
@@ -561,9 +620,36 @@ def area_captura(ctx):
             _FAILED.append("captura_video")
 
 
+def area_interaccion(ctx):
+    """UI-27 and MUN-16: the Press E prompt, the notice board window and the supply chest at the camp (sc_interaccion.gd)."""
+    with server(ctx, "interaccion", extra=("--no-dummies",)):
+        driver(ctx, "sc_interaccion.gd", "interaccion", realm="vardheim", name="Lector", timeout=600)
+
+
+# UI-73: a camp of standing NPCs of mixed level and rank seen with their nameplates (sc_placas_pnj.gd).
+PLACAS_CAMP = ("deer:1,wolf:4,wolf:9,boar:10,bandit_swordsman:13,wolf_alpha:16,old_fang:12,bandit_lieutenant:14,"
+               "bandit_brute:20,hjalmar_forsworn:25")
+
+
+def area_placas(ctx):
+    """UI-73: the nameplates of a camp of NPCs of mixed levels and ranks, at the player's level (sc_placas_pnj.gd)."""
+    if ctx.want("placas"):
+        extra = ("--no-npcs", "--no-dummies", "--demo-camp=" + PLACAS_CAMP, "--demo-camp-at=-44,-30,0")
+        with server(ctx, "placas", extra=extra):
+            driver(ctx, "sc_placas_pnj.gd", "placas", realm="vardheim", name="Testigo", timeout=300)
+
+
+def area_bestiario(ctx):
+    """ART-77: the bestiary gallery, every T1 variant with its body, plate and name in both languages (sc_bestiario.gd)."""
+    if ctx.want("bestiario"):
+        driver(ctx, "sc_bestiario.gd", "bestiario", realm=None, name=None, connect=False,
+               extra=["--scene=res://scenes/tests/bestiary_gallery.tscn"], timeout=300)
+
+
 AREA_FUNCS = {
     "animacion": area_animacion, "mapa": area_mapa, "interfaz": area_interfaz, "mundo": area_mundo,
-    "combate": area_combate, "video": area_video, "captura": area_captura,
+    "combate": area_combate, "video": area_video, "captura": area_captura, "interaccion": area_interaccion,
+    "placas": area_placas, "bestiario": area_bestiario,
 }
 
 
@@ -634,6 +720,7 @@ def build_parser():
     parser.add_argument("--crf", type=int, default=26, help="x264 quality of --mp4 (higher is smaller; 26 keeps a minute under 50 MB)")
     parser.add_argument("--before", action="store_true", help="captura: the clients run without the capture presentation (ART-17)")
     parser.add_argument("--sin-capsulas", action="store_true")
+    parser.add_argument("--zone", default="", help="mundo: capture bench of a zone (MUN-60)")
     parser.add_argument("--clean-raw", action="store_true")
     parser.add_argument("--godot", default=None)
     return parser
@@ -650,6 +737,8 @@ def main(argv):
     if args.area == "indice":
         make_index.build(args.out)
         return 0
+    if args.area == "mundo" and args.zone and args.out == str(ROOT / "build" / "calidad"):
+        args.out = str(ROOT / "build" / "zones" / args.zone)
     ctx = Ctx(args)
     ctx.bots = lambda default: default if args.bots is None else args.bots
     if not (ROOT / "override.cfg").exists():
@@ -660,8 +749,9 @@ def main(argv):
             print("\n[banco] === %s ===" % area)
             start = time.monotonic()
             AREA_FUNCS[area](ctx)
-            record_run(ctx, area, time.monotonic() - start)
-            make_index.build(str(ctx.out))
+            if not (area == "mundo" and args.zone):
+                record_run(ctx, area, time.monotonic() - start)
+                make_index.build(str(ctx.out))
     except KeyboardInterrupt:
         print("\n[banco] interrumpido")
         return 130
@@ -675,7 +765,7 @@ def main(argv):
     if _FAILED:
         print("\n[banco] pasos que fallaron: %s" % ", ".join(_FAILED))
         return 1
-    print("\n[banco] listo: %s" % (ctx.out / "indice.md"))
+    print("\n[banco] listo: %s" % (ctx.out / ("index.md" if args.zone and args.area == "mundo" else "indice.md")))
     return 0
 
 

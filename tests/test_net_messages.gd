@@ -433,8 +433,8 @@ func test_entity_record_interpolate() -> void:
 # --- NetProtocol ------------------------------------------------------------------------------
 
 func test_protocol_constants_and_helpers() -> void:
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 7,
-			"version (4 the fort, 5 chat and parties, 6 abilities, 7 phase 5)")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 8,
+			"version (4 the fort, 5 chat and parties, 6 abilities, 7 phase 5, 8 server messages)")
 	assert_eq(NetTransport.AUTH_TIMEOUT_SECONDS, 10.0, "auth_timeout of 10 s since protocol 7")
 	assert_eq(NetProtocol.MAGIC, 0x4D444C45, "magic")
 	assert_eq(PackedByteArray([0x45, 0x4C, 0x44, 0x4D]).decode_u32(0), NetProtocol.MAGIC,
@@ -1571,11 +1571,15 @@ func test_entity_despawn_and_notice() -> void:
 	notice.text = "Has sido expulsado: demasiados avisos ñ"
 	var notice_bytes: PackedByteArray = notice.encode()
 	var text_bytes: PackedByteArray = notice.text.to_utf8_buffer()
-	assert_eq(notice_bytes.size(), 3 + text_bytes.size(), "NOTICE: 3 B + text")
+	# Protocol 8: type, code, then the block (u16 id, u8 count, per parameter u8 kind + value).
+	assert_eq(notice_bytes.size(), 2 + 3 + 1 + 2 + text_bytes.size(), "NOTICE: 2 B + block (3 B + 1 B kind + u16 len + text)")
 	assert_eq(notice_bytes.decode_u8(0), 0x30, "u8 type at 0")
 	assert_eq(notice_bytes.decode_u8(1), 1, "u8 code at 1")
-	assert_eq(notice_bytes.decode_u8(2), text_bytes.size(), "u8 len at 2")
-	assert_eq(notice_bytes.slice(3), text_bytes, "text at 3")
+	assert_eq(notice_bytes.decode_u16(2), ServerMessages.LEGACY_TEXT, "u16 message_id at 2")
+	assert_eq(notice_bytes.decode_u8(4), 1, "u8 param_count at 4")
+	assert_eq(notice_bytes.decode_u8(5), ServerMessages.Param.TEXT, "u8 kind at 5")
+	assert_eq(notice_bytes.decode_u16(6), text_bytes.size(), "u16 text_len at 6")
+	assert_eq(notice_bytes.slice(8), text_bytes, "text at 8")
 	var notice_back: NetMessages.Notice = NetMessages.Notice.decode(notice_bytes)
 	if assert_not_null(notice_back, "decode of the NOTICE"):
 		assert_eq(notice_back.code, NetProtocol.NoticeCode.KICK, "code")
@@ -1583,8 +1587,14 @@ func test_entity_despawn_and_notice() -> void:
 	notice.text = "x".repeat(300)
 	var long_back: NetMessages.Notice = NetMessages.Notice.decode(notice.encode())
 	if assert_not_null(long_back, "decode of a long NOTICE"):
-		assert_eq(long_back.text.length(), 200, "the text is truncated to 200 B")
-	assert_eq(NetMessages.Notice.new().encode().size(), 3, "NOTICE without text: 3 B")
+		assert_eq(long_back.text.length(), 300, "300 characters fit: a TEXT parameter takes up to 768 B")
+	notice.text = "x".repeat(900)
+	var cut_back: NetMessages.Notice = NetMessages.Notice.decode(notice.encode())
+	if assert_not_null(cut_back, "decode of an overlong NOTICE"):
+		assert_eq(cut_back.text.length(), ChatText.MAX_BYTES, "the text is truncated to 768 B")
+	assert_eq(NetMessages.Notice.new().encode().size(), 8, "NOTICE without text: 2 B + 3 B + 3 B")
+	notice.code = NetProtocol.NoticeCode.CHAT
+	assert_eq(NetMessages.Notice.decode(notice.encode()).code, NetProtocol.NoticeCode.CHAT, "the CHAT code")
 
 
 func test_entity_event_hit_layout_and_roundtrip() -> void:
@@ -1793,7 +1803,7 @@ func test_new_message_channels_and_debug_command_ids() -> void:
 	assert_eq(NetProtocol.DEBUG_APPLY_STATUS, 14, "apply_status")
 	assert_eq(NetProtocol.DEBUG_DOWN, 15, "down")
 	assert_eq(NetProtocol.DEBUG_REFILL, 16, "refill")
-	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 20, "sixteen commands and the four of progression (v7)")
+	assert_eq(NetProtocol.DEBUG_COMMAND_IDS.size(), 21, "sixteen commands, the four of progression (v7) and notice_test (v8)")
 	assert_eq(NetProtocol.DEBUG_COMMAND_IDS[&"set_weapon"], 5, "table: set_weapon")
 	var seen: Dictionary = {}
 	for command_name: StringName in NetProtocol.DEBUG_COMMAND_IDS:
@@ -1828,10 +1838,11 @@ func test_malformed_messages_return_null() -> void:
 				fail("%s truncated to %d of %d B should be null" % [label, length, bytes.size()])
 				break
 		# With extra bytes.
+		# (REJECT is the exception: its v8 decoder ignores what it cannot read after the prefix.)
 		for extra: int in [1, 2, 20]:
 			var longer: PackedByteArray = bytes.duplicate()
 			longer.resize(bytes.size() + extra)
-			if decoder.call(longer) != null:
+			if decoder.call(longer) != null and label != "REJECT":
 				fail("%s with %d B extra should be null" % [label, extra])
 		# Unknown type (or wrong magic).
 		var wrong: PackedByteArray = bytes.duplicate()
@@ -1839,7 +1850,8 @@ func test_malformed_messages_return_null() -> void:
 		assert_null(decoder.call(wrong), "%s with byte 0 changed" % label)
 		# A message is only decoded by its own decoder.
 		for other: Array in samples:
-			if other[2] != decoder and decoder.call(other[1]) != null:
+			if other[2] != decoder and decoder.call(other[1]) != null \
+				and not (label == "REJECT" and other[0] == "HELLO"):
 				fail("%s decoded bytes of %s" % [label, other[0]])
 	# One decoder per message type (ENTITY_EVENT has four examples, one per event).
 	var sample_decoders: Array[Callable] = []
@@ -1893,7 +1905,7 @@ func test_malformed_lengths_and_counters_return_null() -> void:
 	accepted.encode_u8(4, 0)
 	assert_null(NetMessages.Reject.decode(accepted), "a REJECT with result 0")
 	var bad_text: PackedByteArray = reject_bytes.duplicate()
-	bad_text.encode_u8(5, reject_bytes.decode_u8(5) - 1)
+	bad_text.encode_u8(5, reject_bytes.decode_u8(5) + 1)
 	assert_null(NetMessages.Reject.decode(bad_text), "text_len that does not add up")
 
 	# Texts that are not valid UTF-8 or contain a null byte.
@@ -1902,26 +1914,22 @@ func test_malformed_lengths_and_counters_return_null() -> void:
 			PackedByteArray([0x41, 0x00]),
 			PackedByteArray([0xED, 0xA0, 0x80]), PackedByteArray([0xC0, 0x80]),
 			PackedByteArray([0xF5, 0x80, 0x80, 0x80])]:
-		var notice_bytes := PackedByteArray([NetProtocol.MSG_NOTICE, 0, invalid.size()])
-		notice_bytes.append_array(invalid)
-		assert_null(NetMessages.Notice.decode(notice_bytes), "NOTICE with %s" % invalid)
+		assert_null(NetMessages.Notice.decode(_raw_notice_text(0, invalid)), "NOTICE with %s" % invalid)
 		var named: PackedByteArray = hello_bytes.slice(0, 20)
 		named.append(invalid.size())
 		named.append_array(invalid)
 		named.append_array(PackedByteArray([0, 0]))
 		assert_null(NetMessages.Hello.decode(named), "HELLO with the name %s" % invalid)
-	var valid_text := PackedByteArray([NetProtocol.MSG_NOTICE, 0, 7, 0x61, 0xC3, 0xB1,
-			0xE2, 0x82, 0xAC, 0x7A])
+	var valid_text: PackedByteArray = _raw_notice_text(0, PackedByteArray([0x61, 0xC3, 0xB1,
+			0xE2, 0x82, 0xAC, 0x7A]))
 	var valid_notice: NetMessages.Notice = NetMessages.Notice.decode(valid_text)
 	if assert_not_null(valid_notice, "NOTICE with 1, 2 and 3 byte UTF-8"):
 		assert_eq(valid_notice.text, "añ€z", "text")
-	var long_notice := PackedByteArray([NetProtocol.MSG_NOTICE, 0, 201])
-	long_notice.resize(3 + 201)
-	long_notice.fill(0x61)
-	long_notice.encode_u8(0, NetProtocol.MSG_NOTICE)
-	long_notice.encode_u8(1, 0)
-	long_notice.encode_u8(2, 201)
-	assert_null(NetMessages.Notice.decode(long_notice), "NOTICE of more than 200 B")
+	var long_text := PackedByteArray()
+	long_text.resize(ChatText.MAX_BYTES + 1)
+	long_text.fill(0x61)
+	assert_null(NetMessages.Notice.decode(_raw_notice_text(0, long_text)), "NOTICE of more than 768 B of text")
+	assert_null(NetMessages.Notice.decode(_raw_notice_text(4, PackedByteArray([0x61]))), "NOTICE with code 4")
 
 	# SNAPSHOT: sections that do not add up.
 	var with_state: PackedByteArray = _sample_snapshot(true, 3).encode()
@@ -2120,6 +2128,15 @@ func _sample_welcome() -> NetMessages.Welcome:
 	welcome.zone_id = "vado_gris"
 	welcome.realm_counts = PackedInt32Array([4, 0, 300])
 	return welcome
+
+
+# A NOTICE with code [param code] carrying a legacy.text block whose text bytes are [param text_bytes] (even invalid ones).
+func _raw_notice_text(code: int, text_bytes: PackedByteArray) -> PackedByteArray:
+	var bytes := PackedByteArray([NetProtocol.MSG_NOTICE, code, 0, 0, 1, ServerMessages.Param.TEXT, 0, 0])
+	bytes.encode_u16(2, ServerMessages.LEGACY_TEXT)
+	bytes.encode_u16(6, text_bytes.size())
+	bytes.append_array(text_bytes)
+	return bytes
 
 
 func _sample_reject() -> NetMessages.Reject:

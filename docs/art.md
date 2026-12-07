@@ -423,6 +423,14 @@ The first piece of final art made in-house (ART-06), and the template for the fo
 - **In the game.** `scripts/client/sword_model.gd` (`SwordModel`) loads and distributes the LODs with the visibility ranges; `WeaponProps` hangs the model from the hand (`SWORD_GRIP_ROTATION_DEG` and `SWORD_GRIP_OFFSET` are the grip) and keeps the box if the GLB fails to load. `AppearanceApplier.apply_bytes` sets the sword of the player's realm (`HumanoidVisual.set_realm` and `WeaponProps.set_sword_variant`), on remote players too.
 - **Swing trail.** `scripts/client/sword_trail.gd` (`SwordTrail`) is a ribbon hanging from the sword node between `TrailBase` and `TrailTip`, additively blended and with no lighting or shadow, tinted per realm and fading out in 0.13 s, with its outer edge extended 0.62 m beyond the tip to draw the real reach of the swing (about 2.2 m from the axis, decision 8) without touching the combat data. It is triggered by `CombatAnimationLayer.is_swing_active()`, which is the same check as `swing_active_changed` on the local player (`ActionMachine.is_attack_active`) and the active phase of the action byte on remote players; the animator signals it with `swing_active_changed` and `HumanoidVisual` carries it to the sword. `scenes/tests/sword_preview.tscn` takes the model's photos with the Vado Gris light and `tools/render/sword_hero_shots.gd` captures the hero at rest, striking and blocking.
 
+### 4.10 Own pieces of Vardheim (ART-22)
+
+- **How to regenerate them.** `blender --background --factory-startup --python tools/blender/build_vardheim_pieces.py` (Blender 5.2) and then `godot --headless --path . --import`. It writes one glb per piece to `assets/models/environment/custom/vardheim/` and the six painted textures (512 px, 1024 for the runestone and the pillar shaft) to `textures/`. `--only longhouse,runestone,...` rebuilds some.
+- **Pieces.** `longhouse` (about 16 x 8 x 5.7 m; the roof comes down to 0.9 m and the door is in the -X gable), `runestone` (3.4 m, the face toward +Z carries knotwork and five lines of runes), `palisade_section` (4 m module, inner side with the walkway toward -Z), `palisade_gate` (11 m with the wings, two leaves `GateLeafL`/`GateLeafR` whose origin is the hinge) and `granvik_pillar` (8.4 m with the `Brazier` node 4 m in front of it; the coals use an emissive material and the game adds the light and the fire).
+- **Nodes.** `<Piece>_LOD0` and `_LOD1`, and `<Piece>-colonly` (Godot imports it as a `StaticBody3D` named without the suffix, so the longhouse collision body is called `Longhouse`). `scripts/world/piece_lod.gd` (`PieceLod`) sets the visibility ranges: LOD0 up to 50-70 m with a fade, LOD1 beyond. It lives in `scripts/world/` and not in `scripts/client/` because zone scenes instance these pieces and the server loads them for the collisions (`test_architecture` forbids `scripts/client/` in a zone scene; `test_vardheim_pieces` checks the dependencies of each piece).
+- **Materials.** The glb carries no images: `vard_*` materials are mapped by `_subresources` of each `.import` to `materials/*.tres`. Keep that mapping if the editor recreates an `.import`. The realm shader can replace them by name.
+- **Check.** `scenes/tests/vardheim_gallery.tscn` puts the five pieces next to a Village MegaKit sample and a 1.8 m figure; `tools/quality/sc_vardheim.gd` takes five angles and a low shot of each piece with the Vado Gris light.
+
 ---
 
 ## 5. What I do NOT recommend and why
@@ -498,7 +506,7 @@ Every weapon is modeled by a Blender script with the conventions of [4.9](#49-cu
 the hilt pieces, so that the realm reads from the game camera. The first ones are the hatchet and the life staff (ART-66); the rest
 of the catalog (fire staff, crossbow, frost gauntlet, war hammer, greatsword, spear) follows ART-67 in the order the weapons arrive.
 
-`WeaponVisualDefinition` (ART-65, `data/weapons/visuals/<weapon>.tres`, client only) gathers per weapon: the model per realm, the
+`WeaponVisualDefinition` (ART-65, `data/visual/weapons/<weapon>.tres`, client only) gathers per weapon: the model per realm, the
 grip offset and rotation in the hand, the left-hand marker for two-handed weapons, the stance (idle pose and sheathing), the trail
 markers and the LOD ranges. `WeaponProps` reads it instead of constants per weapon. The server never loads it.
 
@@ -514,7 +522,7 @@ markers and the LOD ranges. `WeaponProps` reads it instead of constants per weap
   look right, the pose tool above covers the weapon. Mixamo stays a last resort ([5](#5-what-i-do-not-recommend-and-why)).
 - VFX of magic, area decals and warnings: ART-71; ability icons and specialization emblems: ART-72; ultimate VFX: ART-85.
 
-### 6.4 Quadruped rigs (pending P4)
+### 6.4 Quadruped rigs (provisional P4: own rigs)
 
 - **Two own skeletons** made in Blender by script: a **small** one (wolf, boar, deer) and a **large** one (bear), CC BY 4.0, with the
   clips rest, walk, run, bite, leap or charge, hurt, die and howl. They are the part of the bestiary art with no free package (ART-78).
@@ -524,8 +532,49 @@ markers and the LOD ranges. `WeaponProps` reads it instead of constants per weap
   which is not compatible with a public repository. This corrects the note of [2](#2-recommended-download-list), item 6: it must not
   be imported, and anything of it that was imported is removed. The Hollow use the human skeleton instead (plan B of [4.8](#48-risks-and-gaps)).
 - Spiders, scorpions and fliers are out of the launch (no free skeletons). The wandering embers are a simple mesh with particles.
-- This is **pending the user's decision P4**: own rigs, with the animation strips approved before the second one is made, or a CC0 animal
-  pack even if it clashes with the style. The recommendation is our own.
+- **Provisional decision P4** (the user has not answered; the recommendation is followed): own rigs, the wolf first, and the user approves its
+  animation strips (`Eldmark-capturas/.../arte/lobo/`) before the boar or the deer is made. The alternative was a CC0 animal pack even if it
+  clashes with the style. The wolf is made (below); the boar, the deer and the large skeleton are not.
+
+#### How to regenerate the wolf (ART-78)
+
+- `blender --background --factory-startup --python tools/blender/build_wolf.py` (Blender 5.2, from the repo root) writes
+  `assets/models/creatures/wolf/wolf.glb` (mesh, 24-bone skeleton, weights and the clips) and the three fur textures; then
+  `godot --headless --path . --import`. The script is the source: no mesh, rig or animation comes from a pack. No BOM, tabs.
+- **Clips** (30 fps, keys on the frames 0..N; a loop of N frames lasts N / 30 s and its last key repeats the first pose): `Idle_Loop` 2.0 s,
+  `Walk_Loop` 1.2, `Trot_Loop` 0.8, `Run_Loop` 0.667, `Bite` 0.93, `Leap` 1.10, `Hit` 0.57, `Death` 1.77, `Howl` 2.17. Godot's importer loops the `_Loop`
+  ones. No clip moves the animal across the ground; `Leap` only lifts `root` in an arc (the 6 m are the simulation's).
+- **Contact instants at speed 1.0** (what `docs/npcs.md` 3.3 calls preparation): the jaws of `Bite` close at **0.45 s**; `Leap` crouches until
+  0.38 s, takes off and lands, closing the jaws, at **0.70 s**. No playback speed is needed; the recovery after the contact is the rest of the clip.
+- **In Godot:** `scenes/creatures/wolf_visual.tscn` is the glTF turned to face -Z plus `scripts/client/creature_visual.gd` (`CreatureVisual`:
+  `play_clip`, `seek_clip`, `variant` gray / frost / ash, which sets the surface material from `materials/wolf_<variant>.tres`). `wolf.glb.import`
+  maps the `WolfFur` material to `wolf_gray.tres`, so the bare glb is not white. The model is 0.52 x 1.19 x 2.64 m (988 vertices, 1,856 triangles,
+  a 0.5 MB glb) and fits the horizontal hit capsule of `docs/npcs.md` 8.1.
+- **Wolf v2** (after the director's review of the first strips): (1) head: muzzle about 38 % shorter, taller and wider (wedge profile with a marked
+  stop), wider skull, cheek ruff swept back, shorter ears that are wider at the base; amber eyes, articulated jaw and hidden fangs kept; (2) a thick
+  mane that joins head and shoulders, a deep chest (the lowest part of the body, down to the elbows), a tucked-up belly and withers (1.04 m) higher than
+  the hips (0.88 m); (3) legs: the body color on thighs and shoulders, light only on the inner face, the belly and from the wrist or hock down, with a
+  smooth ramp (the legs use their own UV ramp in the texture, see the docstring of `build_wolf.py`), thicker legs that flare out of the torso with no
+  plates; (4) a bushy tail that hangs low at rest, with a dark tip; (5) `Death` ends lying on its side with the legs stretched out sideways, nothing
+  under the floor (`test_death_lies_on_its_side_with_the_legs_out`); (6) no foot sliding: the legs of Walk, Trot and Run are placed by a numeric IK so
+  that the planted foot does not move relative to the ground at the **design speed** of the gait. The numbers (stance travel 0.40 m = speed x duty x
+  cycle length):
+
+  | Gait | Design speed | Stride | Duty (foot on the ground) | Cycle |
+  |---|---|---|---|---|
+  | Walk | **0.48 m/s** | 0.58 m | 0.70 | 1.2 s |
+  | Trot | **1.15 m/s** | 0.92 m | 0.44 | 0.8 s |
+  | Run | **2.00 m/s** | 1.33 m | 0.30 | 0.667 s |
+
+  They live in `GAITS` of `build_wolf.py` and in `CreatureVisual.DESIGN_SPEED`. `CreatureVisual.play_locomotion(speed)` picks the gait whose design
+  speed is closest in ratio and sets the playback scale to real speed / design speed (limits 0.5 to 2.5), so a wolf that moves at 6 m/s plays Run at
+  2.5x. `test_planted_feet_do_not_slide_at_the_design_speed` checks on the glb that each planted toe moves less than 3 cm during its stance at that speed.
+  The leg reach limits the stride (the front leg is 0.63 m long), hence the low design speeds and the playback scale.
+- **Strips and videos for the approval:** `godot --path . --resolution 960x540 --fixed-fps 30 -s res://tools/quality/sc_lobo.gd -- --out=build/lobo_frames
+  [--variant=frost] [--only=Run,Leap]` (needs a window; a 1.8 m figure stands beside the animal for scale) and then
+  `python tools/quality/compose_creature.py --frames build/lobo_frames --out <folder>` for the strip, the GIF and the MP4 of each clip, plus
+  `--variants <gray_dir> <frost_dir> <ash_dir>` for the sheet of the three recolors and `--compare <before_frames> <after_frames>` for
+  `antes_despues.png` (the same cameras, Idle and Run). The strips of v2 are in `Eldmark-capturas/.../arte/lobo_v2/`.
 
 ## 7. Phases 6-8: world art
 

@@ -397,7 +397,7 @@ godot --headless --path . -s res://tools/materials/build_realm_materials.gd  # r
 godot --headless --path . -s res://tools/assets/apply_nature_materials.gd    # custom bark and leaves on the tree glTFs
 godot --headless --path . --import
 godot --headless --path . -s res://tools/props/build_vado_gris_props.gd      # scenes/world/props/ (fort, gate, NPC markers)
-godot --headless --path . -s res://tools/terrain/generate_vado_gris.gd       # terrain + vado_gris.tscn
+godot --headless --path . -s res://tools/terrain/generate_vado_gris.gd       # terrain + vado_gris.tscn (profile of the zone kit, tools/zones/build_zone.gd)
 godot --headless --path . -s res://tools/bake_navmesh.gd                     # vado_gris_navmesh.tres (2 s)
 godot --headless --path . -s res://tools/bake_zone_map.gd                    # assets/maps/vado_gris.png and vado_gris_map.tres
 godot --headless --path . --import                                           # imports the new PNG
@@ -406,7 +406,8 @@ godot --headless --path . --import                                           # i
 Checks:
 
 ```
-godot --headless --path . -s res://tests/run_tests.gd                         # includes test_vado_gris_zone.gd
+godot --headless --path . -s res://tools/zones/print_layer_hash.gd            # gameplay-layer hash; must equal tools/zones/expected/vado_gris.sha256
+godot --headless --path . -s res://tests/run_tests.gd                         # includes test_vado_gris_zone.gd and test_zone_kit.gd
 godot --headless --path . --fixed-fps 60 -s res://tools/terrain/verify_vado_gris_routes.gd
 godot --path . -s res://tools/render/render_screenshot_points.gd -- --out=<path>/build/vado_gris
 ```

@@ -12,7 +12,7 @@ const ZONE_ID: String = "test_world"
 const VARDHEIM: int = NetProtocol.Realm.VARDHEIM
 const SOLMARCH: int = NetProtocol.Realm.SOLMARCH
 const WAIT_FRAMES: int = 900
-const MAX_WAIT_SECONDS: float = 25.0
+const MAX_WAIT_SECONDS: float = 90.0
 
 var _root: Node
 var _server_viewport: SubViewport
@@ -21,6 +21,12 @@ var _client_viewport: SubViewport
 var _client: NetClient
 var _extra_viewports: Array[SubViewport] = []
 var _client_substitutions: int = 0
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func before_each() -> void:

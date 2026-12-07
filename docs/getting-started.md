@@ -28,7 +28,7 @@ Contents:
 
 - Godot 4.7 (standard build, GDScript). CI uses 4.7.2-stable.
 - Git. Models, textures, audio, terrain region files and native binaries are normal files in the repository (see `.gitattributes`); Git LFS is not used.
-- For the platform service: Go 1.26 (1.26.11, `GOTOOLCHAIN=local`) and PostgreSQL 16 binaries.
+- For the platform service: Go 1.26 (1.26.11, `GOTOOLCHAIN=local`; not 1.27 yet, see docs/platform.md section 2.2) and PostgreSQL 16 binaries.
 - For the capture bench: Python 3 with Pillow, and a machine with a window and a GPU.
 
 ```bash
@@ -370,7 +370,7 @@ godot --headless --path . -s res://tests/run_tests.gd -- --shard=2/4
 
 How it works: `tests/run_tests.gd` discovers `res://tests/test_*.gd` (each extends `TestCase`), runs every method starting with `test_` (they may use `await`) with optional `before_each()` and `after_each()`, prints PASS or FAIL per test and a summary, and exits with 0 if everything passes or 1 if anything fails. A test also fails if a script or engine error is logged while it runs (unless it calls `allow_logged_errors()`, which tolerates engine errors only). It never hangs: every phase has a timeout and there is a global timer. `--shard=K/N` runs only part K (1 to N) of the test files, distributed round-robin in alphabetical order. Before each test the runner forces the interface language to English (`L10n.force("en")`, whatever the machine or its `settings.cfg` says), turns on strict mode (a lookup with no Spanish entry in `locale/es.po` fails the test) and points `ClientSettings` to an empty temporary file; a test that checks the Spanish on purpose calls `with_locale("es")`. The tests that start client processes pass `--locale=en`.
 
-There are 232 test files and 3,158 test methods, plus about 300 Go tests under `platform/`. Many of them start servers and clients inside a single process (each in its own `SubViewport` with its own physics world) or launch real Godot processes, so the whole suite takes several minutes on a four-core machine. Two suites can run at once on the same machine: each process picks its own port slot and writes its reports to its own `build/<pid>/` folder. Some tests also need Python with Pillow or the Go toolchain and skip themselves when it is missing.
+There are 256 test files and 3,460 test methods, plus about 300 Go tests under `platform/`. Many of them start servers and clients inside a single process (each in its own `SubViewport` with its own physics world) or launch real Godot processes, so the whole suite takes several minutes on a four-core machine. Two suites can run at once on the same machine: each process picks its own port slot and writes its reports to its own `build/<pid>/` folder. Some tests also need Python with Pillow or the Go toolchain and skip themselves when it is missing.
 
 `tests/test_architecture.gd`, part of the suite, enforces the dependency rules between `scripts/shared`, `scripts/server` and `scripts/client` ([architecture.md](architecture.md#dependency-rules)).
 
@@ -405,6 +405,7 @@ python tools/quality/run.py mundo                            # 66 player-height 
 python tools/quality/run.py combate                          # skirmishes, hit on block and isolated remotes
 python tools/quality/run.py video --seconds 60               # a minute of combat with --write-movie
 python tools/quality/run.py todo --port 24721                # the six areas in a row
+python tools/quality/run.py mundo --zone=test_valley          # one zone from its review cameras (MUN-60): build/zones/<id>/index.md; steps scatter, nav and validate (MUN-45) write validate.json and validate_layers.png
 python tools/quality/run.py indice --out build/calidad       # only regenerate the index
 python tools/quality/run.py listar                           # areas and steps
 ```
@@ -417,6 +418,7 @@ Each command starts what it needs (the sandbox, or a Vado Gris server on `--port
 | `mapa` (map) | a server with 2 x 6 siege bots and `sc_mapa.gd` | `mapa/minimapa_*`, `brujula_*`, `mapa_m_*` and the baked Vado Gris image |
 | `interfaz` (interface) | the same server with `sc_interfaz.gd` and `sc_extras.gd`; without a server `sc_front.gd` (title, selection and creation with fake data), `sc_gallery.gd` and `chat_preview.tscn`. The `progreso` step (only with `--steps progreso`) starts a server with siege bots of the player's realm and a second headless client, the party mate (`sc_progreso_ayudante.gd`), and runs `sc_progreso.gd`: the XP bar, the gains of a Hollow kill and of a real capture, the own and an ally's level up, the battle report and the mate 240 m away | `interfaz/*.png` and the `recorte_*.png` crops of `crops.py`; `progreso/*.png` |
 | `mundo` (world) | a server with no NPCs or bots (`--no-npcs --no-dummies`), `sc_mundo.gd` as Vardheim and as Solmarch, `tools/render/render_screenshot_points.gd` and the sandbox demo | `mundo/jugador_{vardheim,solmarch}/` (33 views each), `mundo/camaras_revision/` (with `metricas.txt`) and `mundo/demo_sandbox/` |
+| `mundo --zone=<id>` | `tools/zones/build_zone.gd` if the zone has no scene (`--steps build`), its plan view, and `tools/render/render_screenshot_points.gd --zone=<id>` over its review cameras (`ZoneReviewCameras`: two per point of interest, one per pass, corners, overhead and the road every 300 m) | `build/zones/<id>/{plan,cameras}/`, `cameras/metrics.json` (draw calls and primitives per view), `validate.json` and `index.md` with the plan with names, the contact sheet and the budget table. Steps: `build`, `plan`, `cameras`, `report` |
 | `combate` (combat) | `sc_combate.gd` with 2 x 6 bots; then a server with no NPCs and **a single** combat bot, and another with the Vado Gris NPCs and no bots | `combate/pelea_*` and `bloqueo_recibiendo_*`, and the remote strips in `animacion/remoto/` and `animacion/remoto_lado/` |
 | `video` | a server with the fort NPCs and a combat bot, and `sc_video.gd` with `--write-movie` | `video/combate.avi` (and `.mp4` with `--mp4` if ffmpeg is present) and `video/video.json` |
 

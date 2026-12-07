@@ -326,6 +326,17 @@ func camp_refill() -> InventoryOps.Outcome:
 	return outcome
 
 
+## Puts [param count] of [param def_id] into the bag as LOOT (a world object's content, a camp chest: MUN-16), in the
+## aggregate like every gameplay gain. Nothing changes if it does not fit ([constant InventoryOps.Result.NO_ROOM]).
+func grant_loot(def_id: StringName, count: int) -> InventoryOps.Outcome:
+	var outcome: InventoryOps.Outcome = InventoryOps.add_items(record.inventory, def_id, count, EconomyReason.LOOT,
+			_server_context())
+	if outcome.is_ok():
+		_aggregate(outcome.events)
+		revision += 1
+	return outcome
+
+
 ## Unclosed aggregate entries and events (tests and metrics).
 func pending_aggregate_count() -> int:
 	return _pending_ledger.size() + _pending_items.size()

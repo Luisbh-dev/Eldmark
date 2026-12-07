@@ -51,6 +51,32 @@ const _KIND_DOT: int = StatusEffectDefinition.Kind.DAMAGE_OVER_TIME
 const _KIND_HOT: int = StatusEffectDefinition.Kind.HEAL_OVER_TIME
 const _KIND_DAMAGE_UP: int = StatusEffectDefinition.Kind.DAMAGE_UP
 const _KIND_MITIGATION_DOWN: int = StatusEffectDefinition.Kind.MITIGATION_DOWN
+const _KIND_FORTIFY: int = StatusEffectDefinition.Kind.FORTIFY
+const _KIND_VULNERABLE: int = StatusEffectDefinition.Kind.VULNERABLE
+const _KIND_WEAKEN: int = StatusEffectDefinition.Kind.WEAKEN
+const _KIND_HEALING_DOWN: int = StatusEffectDefinition.Kind.HEALING_DOWN
+const _KIND_LIFESTEAL: int = StatusEffectDefinition.Kind.LIFESTEAL
+const _KIND_UNSTOPPABLE: int = StatusEffectDefinition.Kind.UNSTOPPABLE
+
+## Caps of the summed magnitudes of the CMB-46 kinds (provisional: docs/weapons.md, section 3.7 lists them; they are
+## not part of the passive caps of docs/advancement.md, section 7.3): the most damage taken that
+## FORTIFY removes, the most that VULNERABLE adds, the most damage dealt that WEAKEN removes, the most healing that
+## HEALING_DOWN removes and the most that LIFESTEAL returns. Several sources add up to these and no further.
+const MAX_FORTIFY: float = 0.6
+const MAX_VULNERABLE: float = 0.5
+const MAX_WEAKEN: float = 0.6
+const MAX_HEALING_DOWN: float = 1.0
+const MAX_LIFESTEAL: float = 0.5
+
+## Which effects [method cleanse] removes.
+enum CleanseKind {
+	## Every harmful one ([method StatusTicks.is_harmful]).
+	HARMFUL,
+	## Only slows and roots.
+	MOVEMENT,
+	## Every beneficial one (a dispel against an enemy).
+	BENEFICIAL,
+}
 
 # First tick at which something may happen to any effect (the lowest effects_due; being lower than it should be only
 # costs one extra walk, which recomputes it).
@@ -74,6 +100,8 @@ class ActiveEffect:
 	## Tick at which it ends (exclusive).
 	var until_tick: int = 0
 	var stacks: int = 1
+	## Magnitude of this effect (the status's own unless an application set another one).
+	var magnitude: float = 0.0
 	## Its data (they do not change while it lives).
 	var status: StatusTicks = null
 
@@ -98,9 +126,15 @@ class _Pulse:
 
 
 ## Applies the catalog effect [param status_id] to [param target] at tick [param s], set by [param source_id] (0 = no
-## author), for [param duration_ticks] ticks (0 = those of the data). Does nothing on a dead target, a knocked down one
-## (docs/abilities.md, section 4.3) or with an effect that does not exist. Returns whether it was applied.
-func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_ticks: int = 0) -> bool:
+## author), for [param duration_ticks] ticks (0 = those of the data) and [param applications] times at once (a hit that
+## applies it several times: a STACK effect adds that many stacks, up to its maximum; the others take it as one and
+## the result is a single STATUS event). Does nothing on a dead target, a knocked down one
+## (docs/abilities.md, section 4.3) or with an effect that does not exist. [param magnitude] above 0 replaces the
+## status's own for this application; a second application keeps the higher of the two (and the later end) in a
+## STRONGEST effect, takes the new one in a REFRESH effect and the higher in a STACK one. Returns whether it was
+## applied.
+func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_ticks: int = 0,
+		applications: int = 1, magnitude: float = 0.0) -> bool:
 	var status: StatusTicks = CombatCatalog.status(status_id)
 	if status == null or target == null or not target.is_alive():
 		return false
@@ -108,6 +142,7 @@ func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_t
 	if duration <= 0:
 		return false
 	var until: int = s + duration
+	var strength: float = absf(magnitude) if magnitude > 0.0 else absf(status.magnitude)
 	var effect: ActiveEffect = find(target, status_id)
 	if effect == null:
 		if target.effects.size() >= MAX_EFFECTS:
@@ -118,20 +153,26 @@ func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_t
 		effect.anchor_tick = s
 		effect.until_tick = until
 		effect.stacks = 1
+		effect.magnitude = strength
+		if status.stacking == StatusEffectDefinition.Stacking.STACK:
+			effect.stacks = clampi(applications, 1, maxi(status.max_stacks, 1))
 		effect.status = status
 		_insert_sorted(target, effect)
 	else:
 		match status.stacking:
 			StatusEffectDefinition.Stacking.STACK:
-				effect.stacks = mini(effect.stacks + 1, maxi(status.max_stacks, 1))
+				effect.stacks = mini(effect.stacks + maxi(applications, 1), maxi(status.max_stacks, 1))
 				effect.source_id = source_id
+				effect.magnitude = maxf(effect.magnitude, strength)
 			StatusEffectDefinition.Stacking.STRONGEST:
-				# The same effect is always equally strong (its data does not change): the latest end, and with it its author (the one
-				# that sustains it; otherwise, the first one's removal would take away what another renewed: phase 4 review).
+				# The strongest magnitude and the latest end, and with the end its author (the one that sustains it;
+				# otherwise, the first one's removal would take away what another renewed: phase 4 review).
 				if until > effect.until_tick:
 					effect.source_id = source_id
+				effect.magnitude = maxf(effect.magnitude, strength)
 			_:
 				effect.source_id = source_id
+				effect.magnitude = strength
 		# The end never goes back (it only could with command 14's duration): so the movement slot, which also keeps the
 		# latest, ends on the same tick as the effect.
 		effect.until_tick = maxi(effect.until_tick, until)
@@ -145,6 +186,17 @@ func apply(target: Combatant, status_id: int, source_id: int, s: int, duration_t
 	stats[&"status_applied"] += 1
 	_emit_status(target, s, effect, NetMessages.EntityEvent.StatusOp.APPLIED)
 	return true
+
+
+## Applies each [StatusApplicationTicks] of [param applications] to [param target] (see [method apply]); returns how
+## many were applied.
+func apply_all(target: Combatant, applications: Array[StatusApplicationTicks], source_id: int, s: int) -> int:
+	var applied: int = 0
+	for application: StatusApplicationTicks in applications:
+		if apply(target, application.status_id, source_id, s, application.duration_ticks, application.stacks,
+				application.magnitude):
+			applied += 1
+	return applied
 
 
 ## Step 6 of tick [param s] (docs/abilities.md, section 4.1) over [param list] (by net_id): pulses and expiries.
@@ -202,6 +254,9 @@ func step(s: int, list: Array[Combatant]) -> void:
 func heal(target: Combatant, healer_id: int, amount: int, source: int, s: int) -> int:
 	if target == null or not target.is_alive():
 		return 0
+	var scale: float = healing_scale(target)
+	if scale < 1.0:
+		amount = roundi(float(amount) * scale)
 	var healed: int = target.restore_health(amount)
 	if healed <= 0:
 		return 0
@@ -256,7 +311,93 @@ func find(target: Combatant, status_id: int) -> ActiveEffect:
 func damage_scale(attacker: Combatant) -> float:
 	if attacker == null or attacker.effects.is_empty():
 		return 1.0
-	return 1.0 + _sum_magnitude(attacker, _KIND_DAMAGE_UP)
+	var weaken: float = minf(_sum_magnitude(attacker, _KIND_WEAKEN), MAX_WEAKEN)
+	return (1.0 + _sum_magnitude(attacker, _KIND_DAMAGE_UP)) * (1.0 - weaken)
+
+
+## Multiplier on the damage [param victim] takes: [code](1 + Σ VULNERABLE) × (1 − Σ FORTIFY), each sum capped
+## ([constant MAX_VULNERABLE], [constant MAX_FORTIFY]). 1 with none.
+func damage_taken_scale(victim: Combatant) -> float:
+	if victim == null or victim.effects.is_empty():
+		return 1.0
+	var vulnerable: float = minf(_sum_magnitude(victim, _KIND_VULNERABLE), MAX_VULNERABLE)
+	var fortify: float = minf(_sum_magnitude(victim, _KIND_FORTIFY), MAX_FORTIFY)
+	return (1.0 + vulnerable) * (1.0 - fortify)
+
+
+## Multiplier on the healing [param target] receives: [code]1 − Σ HEALING_DOWN[/code] (at least 0).
+func healing_scale(target: Combatant) -> float:
+	if target == null or target.effects.is_empty():
+		return 1.0
+	return 1.0 - minf(_sum_magnitude(target, _KIND_HEALING_DOWN), MAX_HEALING_DOWN)
+
+
+## Fraction of the damage it deals that [param attacker] heals: [code]Σ LIFESTEAL[/code] (at most
+## [constant MAX_LIFESTEAL]).
+func lifesteal_fraction(attacker: Combatant) -> float:
+	if attacker == null or attacker.effects.is_empty():
+		return 0.0
+	return minf(_sum_magnitude(attacker, _KIND_LIFESTEAL), MAX_LIFESTEAL)
+
+
+## true if [param target] carries UNSTOPPABLE: staggers and knockbacks do not move it.
+func is_unstoppable(target: Combatant) -> bool:
+	if target == null or target.effects.is_empty():
+		return false
+	for effect: ActiveEffect in target.effects:
+		if effect.status != null and effect.status.kind == _KIND_UNSTOPPABLE:
+			return true
+	return false
+
+
+## Heals [param attacker] for its LIFESTEAL fraction of [param damage_dealt] (rounded, at least 1 if anything
+## is stolen) at tick [param s], with the first lifesteal effect it carries as the source. Returns what was healed.
+func steal_life(attacker: Combatant, damage_dealt: int, s: int) -> int:
+	var fraction: float = lifesteal_fraction(attacker)
+	if fraction <= 0.0 or damage_dealt <= 0:
+		return 0
+	var source_status: int = 0
+	for effect: ActiveEffect in attacker.effects:
+		if effect.status != null and effect.status.kind == _KIND_LIFESTEAL:
+			source_status = effect.status_id
+			break
+	var amount: int = maxi(roundi(float(damage_dealt) * fraction), 1)
+	return heal(attacker, attacker.get_id(), amount, CombatSource.make(CombatSource.Kind.STATUS, source_status), s)
+
+
+## Cleanses [param target] at tick [param s]: removes (with STATUS 2) the effects of [param which], the ones that end
+## last first when [param max_count] is above 0 and there are more than that. Returns how many it removed.
+func cleanse(target: Combatant, s: int, which: int = CleanseKind.HARMFUL, max_count: int = 0) -> int:
+	if target == null or target.effects.is_empty():
+		return 0
+	var candidates: Array[int] = []
+	for index: int in target.effects.size():
+		var status: StatusTicks = target.effects[index].status
+		if status == null:
+			continue
+		match which:
+			CleanseKind.MOVEMENT:
+				if status.is_movement():
+					candidates.append(index)
+			CleanseKind.BENEFICIAL:
+				if not status.is_harmful():
+					candidates.append(index)
+			_:
+				if status.is_harmful():
+					candidates.append(index)
+	if max_count > 0 and candidates.size() > max_count:
+		candidates.sort_custom(_ends_later.bind(target))
+		candidates.resize(max_count)
+	# From the highest index so the others do not shift.
+	candidates.sort()
+	candidates.reverse()
+	for index: int in candidates:
+		_remove_at(target, index, s, true)
+	var next_due: int = Combatant.NO_EFFECTS_DUE
+	for effect: ActiveEffect in target.effects:
+		next_due = mini(next_due, effect.next_event_after(s))
+	target.effects_due = next_due
+	return candidates.size()
 
 
 ## How much [param victim]'s block mitigation drops: [code]Σ MITIGATION_DOWN[/code] (in absolute value, per stack).
@@ -278,7 +419,7 @@ func _sum_magnitude(combatant: Combatant, kind: int) -> float:
 	for effect: ActiveEffect in combatant.effects:
 		var status: StatusTicks = effect.status
 		if status != null and status.kind == kind:
-			total += absf(status.magnitude) * float(effect.stacks)
+			total += effect.magnitude * float(effect.stacks)
 	return total
 
 
@@ -303,6 +444,14 @@ func _emit_status(target: Combatant, s: int, effect: ActiveEffect, operation: in
 	var stacks: int = effect.stacks if operation == NetMessages.EntityEvent.StatusOp.APPLIED else 0
 	event_emitted.emit(NetMessages.EntityEvent.status(target.get_id(), s, effect.source_id, operation,
 			effect.status_id, stacks, effect.until_tick), _involved(target.get_id(), effect.source_id))
+
+
+# Ordering of cleanse(): the effect at index [param a] before the one at [param b] if it ends later (tie: the lower
+# index).
+static func _ends_later(a: int, b: int, target: Combatant) -> bool:
+	var until_a: int = target.effects[a].until_tick
+	var until_b: int = target.effects[b].until_tick
+	return until_a > until_b or (until_a == until_b and a < b)
 
 
 static func _insert_sorted(target: Combatant, effect: ActiveEffect) -> void:

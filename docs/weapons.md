@@ -42,7 +42,7 @@ maximum level 60, free assets only) are the first three rows.
 | W10 | **Damage types**: slashing 0, piercing 1, blunt 2, **fire 3** (the `ELEMENTAL` of today), frost 4, light 5. **Physical and elemental armor** are separate and resistances are per type. Closes what CMB-07 was missing. *(I29)* | Resistances per type need types with meaning; three elements give realm armors (Vardheim against frost) without inventing a large table. |
 | W11 | **Healing without a target**: projectiles that stop at the first ally, areas on the ground, areas around the caster, with a cap on targets. Self-healing ×0.6; sustained healing on one ally ≤ **117 HPS**; healing generates threat (0.5 × healed); wounded allied NPCs can be healed; a knocked-down player is picked up, not healed. *(I30)* | Same principle as the rest of the combat (vision.md: no target selection). The self-heal reduction prevents the immortal healer in a duel. The role trial of the Healer needs healable NPCs. |
 | W12 | **Role bands and budgets** (§3.1): DPS bands over the 156.3 DPS of the sword combo; control ≤ 2.5 s every 20 s; burst ≤ 500 in 3 s; areas ≤ 6 m and ≤ 8 targets per pulse, with a warning if a hit does 150 or more; 48 areas per zone and 2 per owner. Passives of one weapon tree add at most **8 %** of effectiveness. *(I31, I10)* | The bands are relations between weapons, so they hold at any power. The 8 % (instead of 10 %) leaves the normalization of Eldrun room to close at 1.15. |
-| W13 | **New status kinds, all server-only**: `FORTIFY`, `VULNERABLE`, `WEAKEN`, `HEALING_DOWN`, `LIFESTEAL`, `UNSTOPPABLE`. `FORTIFY` is the `MITIGATION_UP` of the progression proposal and `VULNERABLE` its `MITIGATION_DOWN`: one name each. *(I32)* | Rule of networking.md §6.7: what changes the simulation enters `PlayerState`. These do not, so state and hash do not grow. |
+| W13 | **New status kinds, all server-only**: `FORTIFY`, `VULNERABLE`, `WEAKEN`, `HEALING_DOWN`, `LIFESTEAL`, `UNSTOPPABLE`. `FORTIFY` is the `MITIGATION_UP` of the progression proposal and `VULNERABLE` its `MITIGATION_DOWN`: one name each. *(I32)* | Rule of networking.md §6.7: what changes the simulation enters `PlayerState`. These do not, so `PlayerState` and the hash keep their size. The hash value does change when the catalog gains statuses, because the u8 ids are alphabetical and `rooted` and `slowed` are predicted (CMB-46 moved `potion_regen`, `rooted` and `slowed`). |
 | W14 | **Ground areas** are a new resource (`GroundAreaDefinition`) and a new server system (`AreaSystem`); on the wire an entity of kind AREA with no snapshot records (§6.5). *(armas D4, I67)* | Healing zones, traps, walls and rains are the same machine. Like the projectiles, they cost two reliable messages and no snapshot bytes. |
 | W15 | **The ultimate is one more ability**, of the specialization and not of the weapon: its own slot, key **F**, `PlayerInput` bit 13 `ULTIMATE`, cooldown 150 s that survives death and logout, at most 10 targets. The data of the five ultimates is [advancement.md](advancement.md)'s; the slot is this document's. *(I06)* | It reuses the whole ability system. With 150 s and 150 players in Eldrun that is one ultimate per second, which the CPU and the readability can take. |
 | W16 | **Two-weapon combos are suggestions** for the five specializations (§2.5); the Herald of the original proposal is dropped. A specialization favors weapons by **tags** (§2.4), never by id. *(I03, I33)* | The Banner of the Vanguard and the control of the Arcanist already cover support; each specialization costs ranks, an ultimate, VFX, a test, a mentor and an icon. |
@@ -327,6 +327,10 @@ knockback or knockdown; stun still applies). All are server-only (W13). Common s
 | `chilled` | SLOW | ×0.7 | 2 s | the strongest |
 | `hasted`, `hasted_strong` | SLOW with scale > 1 | ×1.2 and ×1.3 | 4 s | the strongest |
 | `slowed`, `rooted`, `bleed` | exist | | | |
+
+The catalog uses these ids (`data/combat/shared/status/`). The summed magnitude of each kind has a provisional cap in
+`StatusSystem` (CMB-46): `FORTIFY` 60 %, `VULNERABLE` 50 %, `WEAKEN` 60 %, `HEALING_DOWN` 100 % and `LIFESTEAL` 50 %; they are
+tuning values, not part of the passive caps of [advancement.md](advancement.md) §7.3.
 
 The figures written in an ability ("`fortified` 20 %") are the `status_magnitude` and `status_duration_s` of that
 application. The movement statuses do not take a magnitude per application (their scale is predicted), which is why
@@ -693,7 +697,7 @@ name in alphabetical order in separate spaces; statuses stay in u8 (about 25). W
 | `display_name`, `description` | client | English in the `.tres`, contexts `ability` and `ability_desc`; the description with parameters from the data ("{distance} m") |
 | `mana_cost` (and in abilities `mana_per_s`, `mana_restore`) | P | §3.3 |
 | `target_filter`, `max_targets`, `base_heal`, `cleanse` | S | §3.6; `cleanse` = `NONE`, `MOVEMENT`, `ONE_HARMFUL`, `ALL_HARMFUL` |
-| `target_statuses`, `ally_statuses`, `self_statuses` | S | lists (today one); with optional `status_duration_s` and `status_magnitude` per application, so statuses are not duplicated |
+| `target_statuses`, `ally_statuses`, `self_statuses` | S | lists of `StatusApplication` (status, optional `magnitude`, optional `duration_s`, `stacks`), so statuses are not duplicated. CMB-46 added the lists `on_hit_statuses` (attacks), `target_statuses` and `self_statuses` (abilities), applied after the single `on_hit_status`/`target_status`/`self_status` fields, which stay; `ally_statuses` comes with CMB-47 |
 | `hit_interval_s` | S | re-hit in channels and long actives (today, each target once per action) |
 | `knockdown_s` | S | knockdown (§6.1) |
 | `low_health_bonus`, `low_health_threshold` | S | execution |

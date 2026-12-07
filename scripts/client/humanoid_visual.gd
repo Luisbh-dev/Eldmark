@@ -117,6 +117,8 @@ var _fade_meshes: Array[MeshInstance3D] = []
 var _fade_value: float = -1.0
 # NPC visual profile set (ART-52) or null.
 var _profile: NpcVisualProfile = null
+## Profile of the NPC variant given by the [NpcVisualCatalog] (ART-77); when set it replaces the one the weapon would bring.
+var profile_override: NpcVisualProfile = null
 # Sword variant requested before _ready (empty = none).
 var _realm: int = 0
 var _foot_ids: Array[int] = []
@@ -246,10 +248,26 @@ func _ready() -> void:
 	_apply_camera_fade()
 
 
+## Puts the weapons away for good: a civilian or a service NPC shows no sword, no shield and no armed stance, whatever the
+## animator reports.
+func set_unarmed() -> void:
+	var animator: CharacterAnimator = get_animator()
+	if animator.weapon_shown.is_connected(_on_weapon_shown):
+		animator.weapon_shown.disconnect(_on_weapon_shown)
+	for attachment: StringName in [WeaponProps.SWORD_ATTACHMENT, WeaponProps.SHIELD_ATTACHMENT]:
+		var node: Node3D = _skeleton.get_node_or_null(NodePath(attachment)) as Node3D
+		if node != null:
+			node.visible = false
+	var stance: ArmedStanceModifier = animator.get_stance_modifier()
+	if stance != null:
+		stance.enabled = false
+
+
 func _on_weapon_shown(weapon_id: int) -> void:
 	WeaponProps.show_weapon(_skeleton, weapon_id)
-	# An NPC with a visual profile (ART-52) changes the shield, color, eyes, scale and stance.
-	apply_profile(NpcVisualProfile.for_weapon_id(weapon_id))
+	# An NPC with a visual profile (ART-52) changes the shield, color, eyes, scale and stance. The catalog's profile of
+	# its variant (ART-77) wins over the one of its weapon.
+	apply_profile(profile_override if profile_override != null else NpcVisualProfile.for_weapon_id(weapon_id))
 	# The bow is created the first time it is needed: its meshes also get faded.
 	_apply_camera_fade()
 

@@ -41,6 +41,24 @@ func test_registry_lists_known_zones() -> void:
 	assert_false(Zones.is_realm(&"mordor"), "an invented realm does not exist")
 
 
+func test_every_zone_tres_loads_and_matches_its_file_name() -> void:
+	# MUN-13: the registry is data. Every data/zones/*.tres is a ZoneDefinition named after its file,
+	# its scenes exist, and the zones with a scene are exactly the ones Zones registers.
+	var registered: Array[StringName] = []
+	for file: String in DirAccess.get_files_at("res://data/zones"):
+		if not file.ends_with(".tres"):
+			continue
+		var zone: ZoneDefinition = load("res://data/zones/%s" % file) as ZoneDefinition
+		if not assert_not_null(zone, "%s loads as a ZoneDefinition" % file):
+			continue
+		assert_eq(String(zone.id), file.get_basename(), "%s: the id is the file name" % file)
+		if not zone.gameplay_scene.is_empty():
+			assert_true(ResourceLoader.exists(zone.gameplay_scene), "%s: its scene exists" % file)
+			registered.append(zone.id)
+	registered.sort_custom(func(a: StringName, b: StringName) -> bool: return String(a) < String(b))
+	assert_eq(Zones.get_zone_ids(), registered, "Zones registers the zones that have a scene")
+
+
 func test_every_zone_loads_headless_with_spawn_points() -> void:
 	for zone_id: StringName in Zones.get_zone_ids():
 		var scene: PackedScene = load(Zones.get_scene_path(zone_id)) as PackedScene

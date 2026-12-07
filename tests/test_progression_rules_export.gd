@@ -107,9 +107,9 @@ func test_appearance_section() -> void:
 
 func test_level_curve_section() -> void:
 	var curve: Dictionary = ProgressionRulesExport.build()["level_curve"]
-	assert_eq(curve["level_cap"], 40, "cap 40")
+	assert_eq(curve["level_cap"], 60, "cap 60")
 	assert_eq(Array(curve["xp_to_next"]), Array(LevelCurve.shared().xp_to_next), "the curve's table")
-	assert_eq(curve["xp_to_next"].size(), 39, "39 values")
+	assert_eq(curve["xp_to_next"].size(), 59, "59 values")
 	assert_eq(curve["attribute_points_per_level"], 1, "one point per level")
 
 

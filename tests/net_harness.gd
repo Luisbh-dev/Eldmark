@@ -65,7 +65,10 @@ static func build_path(file_name: String) -> String:
 static func clean_stale_build_dirs() -> int:
 	var base: String = ProjectSettings.globalize_path(BUILD_DIR)
 	var removed: int = 0
-	for folder: String in DirAccess.get_directories_at(base):
+	var base_dir: DirAccess = DirAccess.open(base)
+	if base_dir == null:
+		return 0
+	for folder: String in base_dir.get_directories():
 		if not folder.is_valid_int() or LocalServerLauncher.is_process_alive(folder.to_int()):
 			continue
 		_remove_recursive(base.path_join(folder))
@@ -278,8 +281,13 @@ static func read_report(path: String) -> Dictionary:
 
 
 static func _remove_recursive(path: String) -> void:
-	for sub: String in DirAccess.get_directories_at(path):
+	# Several suites at once (the CI shards) clean the folders of dead processes at the same time: the folder
+	# can disappear under us at any moment, and that is not an error. DirAccess.open does not report it.
+	var dir: DirAccess = DirAccess.open(path)
+	if dir == null:
+		return
+	for sub: String in dir.get_directories():
 		_remove_recursive(path.path_join(sub))
-	for file_name: String in DirAccess.get_files_at(path):
+	for file_name: String in dir.get_files():
 		DirAccess.remove_absolute(path.path_join(file_name))
 	DirAccess.remove_absolute(path)

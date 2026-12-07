@@ -29,7 +29,7 @@ const SERVER_DIR: String = "res://scripts/server"
 ## Subsystems of the zone server (TEC-65), the limit of lines of zone_server.gd and how many subsystems exist.
 const ZONE_SUBSYSTEMS_DIR: String = "res://scripts/server/zone"
 const ZONE_SERVER_MAX_LINES: int = 2000
-const ZONE_SUBSYSTEM_COUNT: int = 9
+const ZONE_SUBSYSTEM_COUNT: int = 12
 ## Scenes, besides the zone ones, that the dedicated server loads: the character (preloaded by
 ## [code]ZoneServer[/code]) and the server's root scene. They cannot depend on the client either.
 const SERVER_SCENES: Array[String] = [
@@ -104,6 +104,9 @@ const ZONES_CONTACT_EXCEPTIONS: Array[String] = [
 	"res://scripts/client/client_main.gd",
 ]
 const ZONES_PATTERN: Array[Array] = [["Zones.", "\\bZones\\."]]
+
+## The zone kit (MUN-14) is a tool: the game never loads it, so a zone can be regenerated without the game changing.
+const ZONE_KIT_DIR: String = "res://tools/zones"
 
 const CLASS_NAME_PATTERN: String = "(?m)^\\s*(?:@\\w+\\s+)*class_name\\s+([A-Za-z_]\\w*)"
 
@@ -357,6 +360,21 @@ func test_server_does_not_depend_on_client() -> void:
 	for path: String in server_scripts:
 		for found: String in _find_matches(_read_text(path), patterns):
 			fail("%s depends on the client: %s" % [path, found])
+
+
+## Nothing in scripts/ uses the zone kit (tools/zones/): not its paths and not its classes.
+func test_the_game_does_not_depend_on_the_zone_kit() -> void:
+	var patterns: Array[Array] = [["tools/zones", "tools/zones"]]
+	var kit_patterns: Array[Array] = _class_patterns(ZONE_KIT_DIR)
+	assert_false(kit_patterns.is_empty(), "the scripts in %s declare class_name" % ZONE_KIT_DIR)
+	patterns.append_array(kit_patterns)
+	var checked: int = 0
+	for dir: String in ["res://scripts/shared", "res://scripts/world", "res://scripts/server", "res://scripts/client"]:
+		for path: String in _list_scripts(dir):
+			checked += 1
+			for found: String in _find_matches(_read_text(path), patterns):
+				fail("%s depends on the zone kit: %s" % [path, found])
+	assert_true(checked > 100, "the scripts of the game were read (%d)" % checked)
 
 
 ## scripts/client does not use paths or classes from scripts/server.

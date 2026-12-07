@@ -272,6 +272,7 @@ func on_arrival(entity: NetEntity, peer: ServerPeer, s: int) -> Loadout:
 	# A method Callable (no lambda): it holds no strong reference to the service or to the progress itself.
 	player.live_source = Callable(self, "_live_of").bind(net_id)
 	_players[net_id] = player
+	_apply_max_health(_combatant(net_id), player.record.level)
 	_return_to_world(entity, player)
 	_restore_timers(entity, player, s)
 	player.confirm_current()
@@ -500,6 +501,20 @@ func force_refill(net_id: int, s: int) -> bool:
 	return true
 
 
+## What a world object gives (a chest, MUN-16): [param count] of [param def_id] into the bag of [param net_id], with its
+## INVENTORY_DELTA. [constant InventoryOps.Result.OK] on success; NO_ROOM if it does not fit; INVALID without a
+## [PlayerProgress] or with an unknown item.
+func grant_world_item(net_id: int, def_id: StringName, count: int) -> int:
+	var session: _Session = _sessions.get(net_id)
+	if session == null:
+		return InventoryOps.Result.INVALID
+	var outcome: InventoryOps.Outcome = session.player.grant_loot(def_id, count)
+	if outcome.is_ok():
+		_stats[&"world_grants"] = _stats.get(&"world_grants", 0) + 1
+		_send_server_delta(session, outcome.changed, EconomyReason.LOOT)
+	return outcome.result
+
+
 ## WALLET_UPDATE and PROGRESS_UPDATE of tick [param s] (§12): to each player, at most one every
 ## [constant FLUSH_INTERVAL_TICKS] ticks (staggered by [code]net_id[/code]), with the summed delta of each currency that
 ## has changed (and the reason for its last change) and, if the level, XP or realm points changed, the progress with
@@ -581,11 +596,15 @@ func on_objective_ticks(fortress_id: StringName, net_id: int, ticks: int, s: int
 
 
 ## An NPC of [param npc] has died at tick [param s] (§6.2): each of [param contributors] (those who did at least 10 %
-## of the window's damage, [method DamageLedger.contributors]) receives the whole reward:
-## [member NpcDefinition.xp_reward] of XP and [member NpcDefinition.gold_reward] of gold (NPC_KILL, with the NPC as
-## reference). No merits. The zone does not call it if the NPC was defending a fortress in a forced cycle.
-func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int) -> void:
-	if npc == null or (npc.xp_reward <= 0 and npc.gold_reward <= 0):
+## of the window's damage, [method DamageLedger.contributors]) receives the whole reward: the XP of its level and rank
+## ([method NpcStats.xp_reward]; [param level] 0 takes the bottom of its range) and [member NpcDefinition.gold_reward] of
+## gold (NPC_KILL, with the NPC as reference). No merits. The zone does not call it if the NPC was defending a fortress in
+## a forced cycle.
+func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int, level: int = 0) -> void:
+	if npc == null:
+		return
+	var xp: int = NpcStats.xp_reward(npc, level if level > 0 else NpcStats.level_for(npc))
+	if xp <= 0 and npc.gold_reward <= 0:
 		return
 	for net_id: int in contributors:
 		var session: _Session = _collector(net_id)
@@ -595,7 +614,7 @@ func on_npc_killed(npc: NpcDefinition, contributors: PackedInt32Array, s: int) -
 		if npc.gold_reward > 0:
 			_stats[&"gold"] += session.player.gain_currency(Currency.Code.GOLD, npc.gold_reward, EconomyReason.NPC_KILL,
 					LedgerEntry.RefKind.NPC, _ref_id(npc.id))
-		_grant_xp(session, npc.xp_reward, ProgressMessages.XpSource.NPC, s)
+		_grant_xp(session, xp, ProgressMessages.XpSource.NPC, s)
 
 
 ## Real capture of [param fortress_id] by [param owner_realm] at tick [param s]
@@ -807,6 +826,7 @@ func after_level_change(net_id: int, old_level: int, s: int) -> void:
 	var entity: NetEntity = _entity(net_id)
 	if entity != null:
 		entity.level = player.record.level
+	_apply_max_health(_combatant(net_id), player.record.level)
 	if player.record.level > old_level:
 		_stats[&"level_ups"] += 1
 		if level_up_sink.is_valid():
@@ -1190,6 +1210,17 @@ static func _who(player: PlayerProgress) -> String:
 
 func _entity(net_id: int) -> NetEntity:
 	return _zone.get_registry().get_entity(net_id) if _zone != null and _zone.get_registry() != null else null
+
+
+# Maximum health of the player's body from the stat sheet (docs/advancement.md §4): 1000 in a normalized zone (all of
+# today's), the level's own elsewhere. The current health never exceeds it.
+func _apply_max_health(combatant: Combatant, level: int) -> void:
+	if combatant == null or _zone == null or _zone.get_config() == null:
+		return
+	var maximum: int = StatBlock.for_player(level, NetZones.is_normalized(_zone.get_config().zone_id)).max_health()
+	var was_full: bool = combatant.health >= combatant.max_health
+	combatant.max_health = maximum
+	combatant.health = maximum if was_full else mini(combatant.health, maximum)
 
 
 func _combatant(net_id: int) -> Combatant:

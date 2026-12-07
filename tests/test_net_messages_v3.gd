@@ -343,7 +343,7 @@ func test_npc_spawn_ends_with_the_definition_id() -> void:
 	var bytes: PackedByteArray = spawn.encode()
 	var name_bytes: PackedByteArray = spawn.display_name.to_utf8_buffer()
 	var name_offset: int = 10 + PlayerState.ENCODED_SIZE
-	assert_eq(bytes.size(), name_offset + 1 + name_bytes.size() + 2, "10 B + state + name + 2 B")
+	assert_eq(bytes.size(), name_offset + 1 + name_bytes.size() + 9, "10 B + state + name + 2 B + 7 B (MUN-50)")
 	assert_eq(bytes.decode_u8(3), NetProtocol.EntityKind.NPC, "u8 kind at 3")
 	assert_eq(bytes.decode_u8(name_offset), name_bytes.size(), "u8 name_len after the state")
 	assert_eq(bytes.slice(name_offset + 1, name_offset + 1 + name_bytes.size()), name_bytes, "name")
@@ -365,25 +365,20 @@ func test_npc_spawn_ends_with_the_definition_id() -> void:
 	var plain: NetMessages.EntitySpawn = NetMessages.EntitySpawn.decode(spawn.encode())
 	if assert_not_null(plain, "an NPC without a name"):
 		assert_eq(plain.npc_def_id, 0xFFFF, "the id is truncated to 16 bits")
-		assert_eq(spawn.encode().size(), name_offset + 1 + 2, "10 B + state + 1 B + 2 B")
+		assert_eq(spawn.encode().size(), name_offset + 1 + 9, "10 B + state + 1 B + 2 B + 7 B")
 
-	# Without the two extra bytes, or with them on a player, it is not valid.
-	assert_null(NetMessages.EntitySpawn.decode(bytes.slice(0, bytes.size() - 2)),
-			"an NPC without its npc_def_id")
+	# Without its tail, or with a byte missing, it is not valid. (Since MUN-50 an NPC's tail and a player's have the same size
+	# of 9 B, so the kind byte alone tells them apart and there is no size check between the two.)
+	assert_null(NetMessages.EntitySpawn.decode(bytes.slice(0, bytes.size() - 9)),
+			"an NPC without its npc_def_id and its 7 B")
 	assert_null(NetMessages.EntitySpawn.decode(bytes.slice(0, bytes.size() - 1)),
-			"an NPC with half an id")
-	var as_player: PackedByteArray = bytes.duplicate()
-	as_player.encode_u8(3, NetProtocol.EntityKind.PLAYER)
-	assert_null(NetMessages.EntitySpawn.decode(as_player), "a player does not carry npc_def_id")
+			"an NPC with half a tail")
 	var player: NetMessages.EntitySpawn = _npc_spawn()
 	player.kind = NetProtocol.EntityKind.PLAYER
 	player.npc_def_id = 9
 	var player_bytes: PackedByteArray = player.encode()
 	assert_eq(player_bytes.size(), name_offset + 1 + name_bytes.size() + NetMessages.PLAYER_SPAWN_TAIL_SIZE,
 			"a player does not write npc_def_id even if it is set (it carries its level and appearance, v7)")
-	var as_npc: PackedByteArray = player_bytes.duplicate()
-	as_npc.encode_u8(3, NetProtocol.EntityKind.NPC)
-	assert_null(NetMessages.EntitySpawn.decode(as_npc), "an NPC needs its npc_def_id")
 
 
 func test_structure_spawn_layout_and_roundtrip() -> void:
@@ -860,14 +855,15 @@ func test_malformed_v3_messages_return_null() -> void:
 		for extra: int in [1, 2, 20]:
 			var longer: PackedByteArray = bytes.duplicate()
 			longer.resize(bytes.size() + extra)
-			if decoder.call(longer) != null:
+			# REJECT ignores what it cannot read after its prefix (protocol 8).
+			if decoder.call(longer) != null and label != "REJECT":
 				fail("%s with %d B extra should be null" % [label, extra])
 		var wrong: PackedByteArray = bytes.duplicate()
 		wrong[0] = 0x7F
 		assert_null(decoder.call(wrong), "%s with byte 0 changed" % label)
 		# No other decoder accepts these bytes.
 		for other: Callable in decoders:
-			if other != decoder and other.call(bytes) != null:
+			if other != decoder and other.call(bytes) != null and not (label == "HELLO" and other == NetMessages.Reject.decode):
 				fail("%s was decoded by another decoder" % label)
 	for decoder: Callable in decoders:
 		assert_null(decoder.call(PackedByteArray()), "empty buffer")

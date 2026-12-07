@@ -30,6 +30,8 @@ var _banner: LevelUpBanner = null
 var _report: BattleReport = null
 var _plays: Dictionary[StringName, int] = {}
 var _bursts: int = 0
+## Level the notice last covered (so a jump over several levels lists everything it crossed).
+var _shown_level: int = 0
 var _last_xp_sound_msec: int = -100000
 
 
@@ -65,6 +67,7 @@ func bind(client: NetClient, feedback: CombatFeedback, marker: HitMarker) -> voi
 	var progress: ClientProgress = client.get_progress()
 	if progress != null and progress.has_progress():
 		_bar.set_state(progress.get_level(), progress.get_xp_in_level(), progress.get_xp_to_next())
+		_shown_level = progress.get_level()
 
 
 func get_xp_bar() -> XpBar:
@@ -97,6 +100,10 @@ func get_burst_count() -> int:
 
 func _on_progress(update: ProgressMessages.ProgressUpdate) -> void:
 	_bar.set_state(update.level, update.xp_in_level, update.xp_to_next)
+	# A state update (no XP gained) that arrives after the bind, or a level taken down by a GM, is the level the next
+	# LEVEL_UP counts from: a jump of several levels then lists every row it crossed.
+	if (_shown_level == 0 and update.gained == 0) or update.level < _shown_level:
+		_shown_level = update.level
 	if update.gained > 0:
 		_feed.on_progress(update)
 		_report.add_gain(update.gained, 0)
@@ -118,7 +125,9 @@ func _on_combat_event(event: NetMessages.EntityEvent, _is_own: bool) -> void:
 	if event.event != NetMessages.EntityEvent.Kind.LEVEL_UP or not is_instance_valid(_client):
 		return
 	if event.net_id == _client.get_net_id():
-		_banner.show_level(event.level)
+		_banner.show_level(event.level, LevelRewards.shared().unlocks_between(_shown_level, event.level),
+				_client.get_config().realm)
+		_shown_level = event.level
 		_burst_on(_client.get_character())
 		_play(SOUND_LEVEL_UP)
 		return

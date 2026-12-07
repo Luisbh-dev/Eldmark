@@ -201,13 +201,23 @@ func route(peer: ServerPeer, message: NetMessages.ChatSend, now_tick: int) -> in
 	return _count(result)
 
 
-## Sends [param peer] a system channel message (what would previously have been a chat NOTICE).
-func send_system(peer: ServerPeer, text: String, now_tick: int) -> void:
-	var message := NetMessages.ChatMessage.new()
-	message.channel = ChatChannel.Id.SYSTEM
-	message.tick = now_tick
-	message.text = text
-	_send_sink.call(peer.peer_id, message.encode())
+## Sends [param peer] a system line for the chat box: a NOTICE with the CHAT code (protocol 8). Until L4b-L4d move each area
+## to the catalog, every sender passes its current text and it travels as [constant ServerMessages.LEGACY_TEXT].
+## [param now_tick] is kept for the senders; the line carries no tick.
+func send_system(peer: ServerPeer, text: String, _now_tick: int = 0) -> void:
+	send_system_block(peer, ServerMessages.legacy(text))
+
+
+## Sends [param peer] the catalog message [param block] as a system line (NOTICE with the CHAT code).
+func send_system_block(peer: ServerPeer, block: NetMessages.MessageBlock) -> void:
+	var notice := NetMessages.Notice.new()
+	notice.code = NetProtocol.NoticeCode.CHAT
+	notice.block = block
+	var bytes: PackedByteArray = notice.encode()
+	if bytes.is_empty():
+		push_warning("System line that cannot be written: %s" % ServerMessages.describe(block))
+		return
+	_send_sink.call(peer.peer_id, bytes)
 
 
 ## The mute notice of [param state] at Unix time [param now_unix]: the minutes left, rounded up, or "sin fecha de fin"

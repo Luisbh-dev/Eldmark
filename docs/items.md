@@ -764,7 +764,7 @@ creates another in the same operation, with two events per transformation.
 
 ### 17.4 Database, ledger and checks
 
-- **Migration** (the next free after the build's 0011; [platform.md](platform.md) §20): `item_instances` gains `item_level smallint not null default 0 check
+- **Migration** (the next free after the build's 0012; [platform.md](platform.md) §20): `item_instances` gains `item_level smallint not null default 0 check
   (0..60)`, `upgrade smallint not null default 0 check (0..10)`, `gems text[] not null default '{}' check (cardinality ≤ 2)` and `crafted bool not
   null default false`. The `container` check admits 2 (bank), 3 (satchel, 24 slots) and 4 (quest objects). New table `character_professions
   (character_id, profession smallint, level smallint check (1..60), xp_total bigint)`, primary key (`character_id`, `profession`) and cascade.

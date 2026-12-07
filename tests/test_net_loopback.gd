@@ -173,7 +173,7 @@ func test_a_missing_realm_is_rejected() -> void:
 	await _expect_rejection(client, NetProtocol.Result.REALM)
 
 
-## The client receives the REJECT in Spanish, neither enters the world nor leaves anything on the server, and
+## The client receives the REJECT (with its text), neither enters the world nor leaves anything on the server, and
 ## after being rejected does not warn of a disconnection again.
 func _expect_rejection(client: NetClient, expected_result: int) -> void:
 	var rejections: Array[Dictionary] = []
@@ -188,8 +188,11 @@ func _expect_rejection(client: NetClient, expected_result: int) -> void:
 	if rejections.is_empty():
 		return
 	assert_eq(rejections[0]["result"], expected_result)
-	assert_eq(rejections[0]["text"], NetProtocol.result_text(expected_result),
-			"the text is in Spanish")
+	var expected_text: String = RejectTexts.pre_version_text(expected_result)
+	if expected_text.is_empty():
+		expected_text = NetProtocol.result_text(expected_result)
+	assert_eq(rejections[0]["text"], expected_text,
+			"the text is fixed English before the version is known, Spanish after")
 	assert_eq(client.get_state(), NetClient.State.CLOSED)
 	assert_true(welcomed.is_empty(), "there is no WELCOME")
 	assert_null(client.get_character(), "there is no character")

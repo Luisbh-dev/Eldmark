@@ -110,11 +110,19 @@ platform/            go.mod: module eldmark/platform, go 1.26.11 (raised from 1.
 the same way as `build/*`.
 
 ### 2.2 Dependencies
-Three, with pinned versions: `github.com/jackc/pgx/v5` **v5.8.0** (driver and `pgxpool`), `golang.org/x/crypto`
-**v0.45.0** (`argon2.IDKey`) and, indirectly, `golang.org/x/text` v0.31.0; all three declare `go 1.24.0`. **The latest
-versions will not do:** pgx v5.9+ requires Go 1.25 and x/crypto v0.50+ requires 1.25 or 1.26, and with
-`GOTOOLCHAIN=auto` Go would try to download another toolchain (verified). Tests and CI use `GOTOOLCHAIN=local`. UUIDs
-come from `crypto/rand` with a custom format.
+Two direct ones, with pinned versions: `github.com/jackc/pgx/v5` **v5.13.0** (driver and `pgxpool`) and
+`golang.org/x/crypto` **v0.59.0** (`argon2.IDKey`), plus `x/sync` v0.25.0, `x/sys` v0.50.0 and `x/text` v0.44.0
+indirectly; all up to date on 5 December 2026 (the module declares `go 1.26.11`, which they accept). UUIDs come from
+`crypto/rand` with a custom format. Tests and CI use `GOTOOLCHAIN=local`, so Go never downloads another toolchain.
+
+**Go 1.27 is held back.** It was tried on 5 December 2026 (go.mod, the `golang` build image and `setup-go`): the
+tests and the export passed, but the `govulncheck` job failed. govulncheck v1.1.4, the latest release, panics with
+`unexpected expr: *ast.KeyValueExpr` in `x/tools` v0.29.0 while analysing code built with Go 1.27. Dependabot ignores
+the minor versions of `golang` (`.github/dependabot.yml`) until a govulncheck that supports 1.27 exists. PostgreSQL
+stays on 16: major versions are ignored too, because 19 is a database upgrade that needs a migration plan.
+
+**GitHub Actions** (all workflows) are pinned by full commit SHA with the version in a comment, and Dependabot keeps
+them current in one grouped pull request.
 
 ### 2.3 Configuration
 Environment variables; each secret accepts `<NAME>_FILE` with the path to a file (Docker secrets). A missing or
@@ -793,6 +801,15 @@ returning lease_id;                         -- no row: character_busy and rollba
 | REJECT | `Result` adds `BUSY = 10`, `UNAVAILABLE = 11` and `BANNED = 12` (free in all branches; if another branch takes one, the next ones). `result_text`: "Tu personaje sigue en el mundo: espera unos segundos" (your character is still in the world: wait a few seconds), "El servicio de cuentas no responde: inténtalo más tarde" and, in `BANNED`, the `message` of the 403 `account_blocked`, composed by the platform (§6.1); "Tu cuenta está suspendida" (your account is suspended) only if it is missing |
 | ENTITY_SPAWN | Bit 3 of the **header** `flags` (offset 9; today bit0 "yours" and bits 1–2 teleport) = game staff (moderator or higher), for the label (SOC-14). It is not the snapshot record's `flags`, whose bit 3 is used by abilities.md |
 | NOTICE | No new codes: "Has iniciado sesión desde otro lugar" (you have logged in from another place) or "Tu cuenta ha sido suspendida" (your account has been suspended) go with 1 (kick) |
+
+**Protocol 8 (TEC-57, the format of the server messages; [localization.md](localization.md) section 7).** NOTICE carries a
+message block instead of text, REJECT may carry a block after its frozen prefix and the system chat is a NOTICE with the
+CHAT code. The platform embeds the number, so the same change moves it: `progression_rules.json` is regenerated with
+`tools/progression/export_rules.gd` (`protocol_version` 8), the Go tests read the protocol from `gamedata`
+(`platformtest.Protocol` and the `request` helper of `cmd/eldmark-platform`), and `ELDMARK_MIN_PROTOCOL` is 8 in
+`staging.env.example` and `production.env.example`. **Deployment:** the v8 client, the v8 zones and
+`ELDMARK_MIN_PROTOCOL=8` go out in the same maintenance window. From then on a v7 client gets 426 `client_outdated` at login
+and, against a zone, a `REJECT VERSION` that it can still read (it carries no block). No v7 client has been published.
 
 With `--platform`, `--max-realm-diff` (REJECT `IMBALANCE`) does not apply: the realm is no longer chosen when
 connecting (population balance belongs to GUE-36). The cooldown after a kick uses the key `character:<id>` instead of
@@ -3879,7 +3896,8 @@ number is never reused. Every one has its `.down.sql`, its seed `internal/migrat
 
 | Migration | Owner | What it does |
 |---|---|---|
-| **0011** (if nobody has taken it) | [advancement.md](advancement.md) §13.3 | The build: `character_progress.level` becomes `check (level between 1 and 60)` and the same migration recomputes `level` from `xp_total` with the new curve; adds `attr_str`, `attr_dex`, `attr_int`, `attr_foc`, `attr_con` (smallint 0-118), `specialization_id`, `spec_changes` and `veteran_xp`; admits currency 3 (veteran seals) in `character_wallets`; creates `character_masteries`, `character_talents` (`nodes text[]`, ≤ 20) and `character_loadouts` (`abilities text[]`, ≤ 3), with cascading foreign keys to `characters`. The level recomputation is a data change: its `.down.sql` restores the old `check` but not the old levels, so the file starts with `-- irreversible` as §2.4 requires (phase 5 test data) |
+| **0011** (applied) | [advancement.md](advancement.md) §13.3 | The level cap: `character_progress.level` becomes `check (level between 1 and 60)` and the same migration recomputes `level` from `xp_total` with the new curve and brings the XP above the cap to its total. The recomputation is a data change that loses information, so the file starts with `-- irreversible` as §2.4 requires and its `.down.sql` raises the exception (staging and production restore the backup) |
+| **0012** (next free) | [advancement.md](advancement.md) §13.3 | The rest of the build (PRG-48): adds `attr_str`, `attr_dex`, `attr_int`, `attr_foc`, `attr_con` (smallint 0-118), `specialization_id`, `spec_changes` and `veteran_xp`; admits currency 3 (veteran seals) in `character_wallets`; creates `character_masteries`, `character_talents` (`nodes text[]`, ≤ 20) and `character_loadouts` (`abilities text[]`, ≤ 3), with cascading foreign keys to `characters`. Everything new comes with a default, so it is reversible |
 | **Next free** (items v2) | [items.md](items.md) §17.4 | `item_instances` gains `item_level`, `upgrade`, `gems text[]` and `crafted`; the `container` check admits 2 (bank), 3 (satchel) and 4 (quest objects); creates `character_professions (character_id, profession, level, xp_total)` with primary key (`character_id`, `profession`) and cascade |
 | **Next free after that** (quests) | [quests.md](quests.md) | The quest state tables of the `quests` section of the save (active quests, objectives, completions and the state of commission and board timers), with cascading foreign keys |
 

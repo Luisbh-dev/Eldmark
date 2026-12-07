@@ -40,7 +40,7 @@ const APPEARANCE_BASE64_PATTERN: String = "^[A-Za-z0-9+/]{10}[AEIMQUYcgkosw048]=
 var race_id: StringName = &""
 ## The 8 B of [CharacterAppearance] (§7.2). Read-only.
 var appearance: PackedByteArray = PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])
-## 1–40 and always [code]LevelCurve.level_for(xp_total)[/code] (I8).
+## 1–60 and always [code]LevelCurve.level_for(xp_total)[/code] (I8).
 var level: int = 1
 var xp_total: int = 0
 ## They rise with gameplay merits and only fall when those are reverted (I9).

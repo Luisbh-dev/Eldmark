@@ -20,11 +20,14 @@ func after_each() -> void:
 
 func test_the_data_directory_loads_without_errors() -> void:
 	assert_eq(NpcCatalog.get_errors(), PackedStringArray(), "the data in data/npcs/ is valid")
-	assert_eq(NpcCatalog.count(), 5, "Hollow, Ford Captain, guardian, realm captain and realm guard")
+	assert_eq(NpcCatalog.count(), 29, "the five of Vado Gris and the 24 variants of Hondal (T1)")
 
 
 func test_ids_are_one_to_n_in_alphabetical_order_of_the_file_names() -> void:
-	var files: PackedStringArray = DirAccess.get_files_at(NpcCatalog.DATA_DIR)
+	var paths: Dictionary[StringName, String] = NpcCatalog.collect_paths(NpcCatalog.DATA_DIR)
+	var files := PackedStringArray()
+	for path_id: StringName in paths:
+		files.append("%s.tres" % path_id)
 	var expected: PackedStringArray = NpcCatalog.ids_in_order(files)
 	var ids: Array[StringName] = NpcCatalog.ids()
 	assert_eq(ids.size(), expected.size(), "one definition per file")
@@ -135,7 +138,7 @@ func test_only_the_captains_heavy_strike_is_unblockable() -> void:
 
 func test_the_unblockable_flag_is_server_only_and_does_not_change_the_prediction_hash() -> void:
 	var with_flag: int = CombatCatalog.prediction_hash()
-	var crush: AttackDefinition = load("res://data/combat/npc_captain_crush.tres") as AttackDefinition
+	var crush: AttackDefinition = load("res://data/combat/npc/npc_captain_crush.tres") as AttackDefinition
 	assert_true(crush.unblockable)
 	crush.unblockable = false
 	CombatCatalog.reload()

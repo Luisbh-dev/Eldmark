@@ -148,7 +148,7 @@ func test_version_cheater_is_rejected_and_never_enters() -> void:
 	if not assert_true(rejected, "the cheater receives a REJECT"):
 		return
 	assert_eq(rejections[0].x, NetProtocol.Result.VERSION, "for the protocol version")
-	assert_eq(texts[0], NetProtocol.result_text(NetProtocol.Result.VERSION), "with its text in Spanish")
+	assert_eq(texts[0], RejectTexts.pre_version_text(NetProtocol.Result.VERSION), "with its fixed English text")
 	assert_eq(_cheater.get_state(), NetClient.State.CLOSED, "and its session is closed")
 	assert_null(_cheater.get_character(), "without ever getting a character")
 	await wait_physics_frames(120)
@@ -207,9 +207,9 @@ func _assert_cheater_is_kicked() -> void:
 	assert_true(await _wait_until(_both_in_world), "both get in")
 	var cheater_id: int = _cheater.get_net_id()
 	var notices: Array[String] = []
-	_cheater.notice_received.connect(func(code: int, text: String) -> void:
+	_cheater.notice_received.connect(func(code: int, block: NetMessages.MessageBlock) -> void:
 		if code == NetProtocol.NoticeCode.KICK:
-			notices.append(text))
+			notices.append(ServerMessageText.render(block)))
 	var kicked: bool = await _wait_until(func() -> bool:
 		return _cheater.get_state() == NetClient.State.CLOSED)
 	if not assert_true(kicked, "the cheater ends up disconnected"):

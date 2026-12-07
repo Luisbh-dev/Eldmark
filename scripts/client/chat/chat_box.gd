@@ -508,8 +508,8 @@ func _on_chat_received(message: NetMessages.ChatMessage) -> void:
 	add_message(message)
 
 
-func _on_notice(_code: int, text: String) -> void:
-	add_system_text(text)
+func _on_notice(_code: int, block: NetMessages.MessageBlock) -> void:
+	add_system_text(ServerMessageText.render(block))
 
 
 func _disconnect() -> void:

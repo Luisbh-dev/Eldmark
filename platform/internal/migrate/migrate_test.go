@@ -88,7 +88,7 @@ func TestEmbeddedMigrations(t *testing.T) {
 		t.Fatal(err)
 	}
 	want := []string{"0001_accounts", "0002_characters", "0003_zones", "0004_war", "0005_social", "0006_privacy",
-		"0010_progress"}
+		"0010_progress", "0011_level_cap_60"}
 	if len(ms) < len(want) {
 		t.Fatalf("missing migrations: %d", len(ms))
 	}
@@ -96,8 +96,9 @@ func TestEmbeddedMigrations(t *testing.T) {
 		if ms[i].ID() != id {
 			t.Errorf("migration %d: %s, expected %s", i, ms[i].ID(), id)
 		}
-		if ms[i].Irreversible {
-			t.Errorf("%s is not irreversible", id)
+		// 0011 recomputes levels and trims XP: a data migration, so irreversible (platform.md §2.4).
+		if ms[i].Irreversible != (id == "0011_level_cap_60") {
+			t.Errorf("%s: Irreversible is %v", id, ms[i].Irreversible)
 		}
 	}
 	// Numbers 0007-0009 are left unused (platform.md §2.4).
@@ -137,12 +138,14 @@ func TestUpDownUpKeepsTheSchema(t *testing.T) {
 			reversible++
 		}
 	}
-	undone, err := r.Down(ctx, reversible)
-	if err != nil {
-		t.Fatalf("down %d: %v", reversible, err)
-	}
-	if len(undone) != reversible || undone[0].Version != ms[len(ms)-1].Version {
-		t.Fatalf("down undoes from the highest to the lowest: %v", undone)
+	if reversible > 0 {
+		undone, err := r.Down(ctx, reversible)
+		if err != nil {
+			t.Fatalf("down %d: %v", reversible, err)
+		}
+		if len(undone) != reversible || undone[0].Version != ms[len(ms)-1].Version {
+			t.Fatalf("down undoes from the highest to the lowest: %v", undone)
+		}
 	}
 	if lastIrreversible == 0 {
 		if tables := testdb.Tables(t, pool); len(tables) != 0 {
@@ -165,6 +168,29 @@ func TestUpDownUpKeepsTheSchema(t *testing.T) {
 	}
 	if err := r.Check(ctx); err != nil {
 		t.Fatalf("check with everything applied: %v", err)
+	}
+}
+
+// 0011 is irreversible, so the up -> down -> up round trip runs on the reversible prefix (up to 0010).
+func TestUpDownUpKeepsTheSchemaUpTo0010(t *testing.T) {
+	pool := testdb.NewEmpty(t)
+	ctx := context.Background()
+	r := runner(t, pool, upTo(t, 10))
+	if _, err := r.Up(ctx); err != nil {
+		t.Fatalf("up: %v", err)
+	}
+	first := testdb.DumpSchema(t, pool)
+	if _, err := r.Down(ctx, len(r.Migrations())); err != nil {
+		t.Fatalf("down: %v", err)
+	}
+	if tables := testdb.Tables(t, pool); len(tables) != 0 {
+		t.Fatalf("down to 0 leaves no tables: %v", tables)
+	}
+	if _, err := r.Up(ctx); err != nil {
+		t.Fatalf("second up: %v", err)
+	}
+	if second := testdb.DumpSchema(t, pool); second != first {
+		t.Fatalf("the schema changes after up -> down -> up")
 	}
 }
 
@@ -461,6 +487,42 @@ func TestLoadValidatesTheFiles(t *testing.T) {
 		mutate(f)
 		if _, err := migrate.Load(f); err == nil {
 			t.Errorf("%s: it was loaded", name)
+		}
+	}
+}
+
+// 0011 moves the cap from 40 to 60 and gives every character the level its XP has on the new curve (PRG-46): an old
+// level 10 (19510 XP) is now 7, an old 40 (783780 XP) is 47. It cannot go down (irreversible).
+func TestLevelCap60MigrationRecomputesLevels(t *testing.T) {
+	ctx := context.Background()
+	for _, c := range []struct {
+		xp       int64
+		oldLevel int
+		newLevel int
+	}{{0, 1, 1}, {799, 1, 1}, {800, 1, 2}, {19510, 10, 7}, {783780, 40, 47}} {
+		pool := testdb.NewEmpty(t)
+		for _, m := range runner(t, pool, upTo(t, 10)).Migrations() {
+			if _, err := runner(t, pool, upTo(t, m.Version)).Up(ctx); err != nil {
+				t.Fatalf("up to %s: %v", m.ID(), err)
+			}
+			seed, err := os.ReadFile(fmt.Sprintf("testdata/seed_%04d.sql", m.Version))
+			if err == nil {
+				testdb.Exec(t, pool, string(seed))
+			}
+		}
+		testdb.Exec(t, pool, fmt.Sprintf("update character_progress set xp_total = %d, level = %d", c.xp, c.oldLevel))
+		if _, err := runner(t, pool, upTo(t, 11)).Up(ctx); err != nil {
+			t.Fatalf("up to 0011: %v", err)
+		}
+		var level int
+		if err := pool.QueryRow(ctx, "select level from character_progress limit 1").Scan(&level); err != nil || level != c.newLevel {
+			t.Errorf("%d XP (old level %d): level %d after 0011, expected %d (%v)", c.xp, c.oldLevel, level, c.newLevel, err)
+		}
+		if _, err := pool.Exec(ctx, "update character_progress set level = 61"); err == nil {
+			t.Errorf("0011 accepts level 61")
+		}
+		if _, err := pool.Exec(ctx, "update character_progress set level = 60, xp_total = 1327360"); err != nil {
+			t.Errorf("0011 rejects level 60: %v", err)
 		}
 	}
 }

@@ -89,18 +89,13 @@ func _messages(peer: ServerPeer) -> Array:
 func _chat_lines(peer: ServerPeer) -> Array[NetMessages.ChatMessage]:
 	var lines: Array[NetMessages.ChatMessage] = []
 	for message: NetMessages.ChatMessage in _messages(peer):
-		if message.channel != ChatChannel.Id.SYSTEM:
-			lines.append(message)
+		lines.append(message)
 	return lines
 
 
 # The system texts that [param peer] has received.
 func _system_texts(peer: ServerPeer) -> PackedStringArray:
-	var texts := PackedStringArray()
-	for message: NetMessages.ChatMessage in _messages(peer):
-		if message.channel == ChatChannel.Id.SYSTEM:
-			texts.append(message.text)
-	return texts
+	return SystemLines.texts(_raw_inbox.get(peer.peer_id, []))
 
 
 func _received_nothing(peer: ServerPeer) -> bool:

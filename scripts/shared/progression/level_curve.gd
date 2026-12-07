@@ -4,9 +4,9 @@ extends Resource
 ## [code]data/progression/level_curve.tres[/code]: the XP needed to go from each level to the
 ## next, up to the cap.
 ## [br][br]
-## The data is the [member xp_to_next] table, not the formula it was generated with
-## ([code]round((500 + 150 · (L − 1)^1.6) / 10) · 10[/code]): one figure can be tweaked by hand
-## without changing the others. It is exported by [ProgressionRulesExport] ([code]level_curve[/code]
+## GENERATED: do not edit the [code].tres[/code]. [code]tools/progression/build_tables.gd[/code] writes it from
+## [code]data/progression/src/levels.csv[/code] (docs/advancement.md §1), and a test fails if the repo differs from
+## the tool's output. The data is the [member xp_to_next] table, not a formula. It is exported by [ProgressionRulesExport] ([code]level_curve[/code]
 ## section) and the platform uses it to check the level of each save (S6). Shared: no clock, no
 ## randomness.
 
@@ -14,7 +14,7 @@ extends Resource
 const PATH: String = "res://data/progression/level_curve.tres"
 
 ## Maximum level.
-@export_range(2, 255) var level_cap: int = 40
+@export_range(2, 255) var level_cap: int = 60
 ## XP to go from level [code]i + 1[/code] to [code]i + 2[/code]: [code]level_cap − 1[/code] values.
 @export var xp_to_next: PackedInt32Array = PackedInt32Array()
 ## Attribute points per level gained (PRG-17; in phase 5 they are shown but not spent).

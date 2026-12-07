@@ -79,8 +79,16 @@ extends Resource
 @export var unblockable: bool = false
 ## Effect applied to whoever is hit (also by its projectile).
 @export var target_status: StatusEffectDefinition
+## Applications of [member target_status] per hit (1-10).
+@export_range(1, 10) var target_status_applications: int = 1
+## Further statuses applied to whoever is hit, each with its own magnitude, duration and stacks.
+@export var target_statuses: Array[StatusApplication] = []
 ## Self effect and self healing, on commit.
 @export var self_status: StatusEffectDefinition
+## Applications of [member self_status] on commit (1-10).
+@export_range(1, 10) var self_status_applications: int = 1
+## Further self statuses on commit, each with its own magnitude, duration and stacks.
+@export var self_statuses: Array[StatusApplication] = []
 @export var self_heal: int = 0
 ## A hit taken during the cast interrupts it (always true for consumables).
 @export var interrupt_on_damage: bool = false

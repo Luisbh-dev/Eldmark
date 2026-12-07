@@ -94,7 +94,7 @@ func test_protocol_constants() -> void:
 	assert_eq(ProgressMessages.InventoryFull.MAX_SIZE, 1089, "INVENTORY_FULL ≤ 1089 B")
 	assert_eq(ProgressMessages.NO_SLOT, 0xFF, "destination of DESTROY")
 	assert_eq(NetMessages.PLAYER_SPAWN_TAIL_SIZE, 9, "+9 B of the PLAYER SPAWN")
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 7, "without raising the version: it is that of platform.md P4")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 8, "protocol 8 (server messages) came after the 7 of platform.md P4")
 
 
 # --- INVENTORY_REQUEST ------------------------------------------------------------------------
@@ -399,24 +399,24 @@ func test_wallet_update_layout_and_ranges() -> void:
 
 func test_progress_update_layout_and_ranges() -> void:
 	var curve: LevelCurve = LevelCurve.shared()
-	var update: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, 8, 12345, 300,
+	var update: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, 6, 12345, 300,
 			ProgressMessages.XpSource.CAPTURE, 420)
-	assert_eq(update.xp_in_level, 12345 - curve.total_to(8), "the XP since the start of the level")
-	assert_eq(update.xp_to_next, curve.xp_for_next(8), "what the next one requires")
-	assert_eq(update.attribute_points, 7, "one point per level gained")
+	assert_eq(update.xp_in_level, 12345 - curve.total_to(6), "the XP since the start of the level")
+	assert_eq(update.xp_to_next, curve.xp_for_next(6), "what the next one requires")
+	assert_eq(update.attribute_points, 5, "one point per level gained")
 	var bytes: PackedByteArray = update.encode()
 	assert_eq(bytes.size(), 25, "25 B")
-	assert_eq([bytes[0], bytes[1]], [0x55, 8], "type and level")
+	assert_eq([bytes[0], bytes[1]], [0x55, 6], "type and level")
 	assert_eq(bytes.decode_u32(2), update.xp_in_level, "u32 xp_in_level at 2")
 	assert_eq(bytes.decode_u32(6), update.xp_to_next, "u32 xp_to_next at 6")
 	assert_eq(bytes.decode_u32(10), 300, "u32 gained at 10")
 	assert_eq(bytes[14], 3, "u8 source at 14")
 	assert_eq(bytes.decode_u64(15), 420, "u64 realm_points at 15")
-	assert_eq(bytes.decode_u16(23), 7, "u16 attribute_points at 23")
+	assert_eq(bytes.decode_u16(23), 5, "u16 attribute_points at 23")
 	var back: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.decode(bytes)
 	if assert_not_null(back, "decode"):
 		assert_eq([back.level, back.xp_in_level, back.xp_to_next, back.gained, back.source, back.realm_points,
-				back.attribute_points], [8, update.xp_in_level, update.xp_to_next, 300, 3, 420, 7], "fields")
+				back.attribute_points], [6, update.xp_in_level, update.xp_to_next, 300, 3, 420, 5], "fields")
 	# At the cap: 0 XP in the level and 0 to the next.
 	var capped: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, curve.level_cap,
 			curve.total_to(curve.level_cap), 0, ProgressMessages.XpSource.STATE, 0)
@@ -424,9 +424,9 @@ func test_progress_update_layout_and_ranges() -> void:
 	assert_not_null(ProgressMessages.ProgressUpdate.decode(capped.encode()), "it is decoded")
 	var first: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.make(curve, 1, 0, 0,
 			ProgressMessages.XpSource.STATE, 0)
-	assert_eq([first.level, first.xp_in_level, first.xp_to_next, first.attribute_points], [1, 0, 500, 0], "level 1")
+	assert_eq([first.level, first.xp_in_level, first.xp_to_next, first.attribute_points], [1, 0, 800, 0], "level 1")
 	var cases: Array[Array] = [
-		[1, 0, "nivel 0"], [1, 41, "nivel 41"], [14, 5, "fuente 5"],
+		[1, 0, "nivel 0"], [1, 61, "nivel 61"], [14, 5, "fuente 5"],
 	]
 	for entry: Array in cases:
 		var tampered: PackedByteArray = bytes.duplicate()
@@ -469,19 +469,19 @@ func test_player_spawn_carries_level_and_appearance() -> void:
 	for i: int in 8:
 		odd[name_end + 1 + i] = 0xEE
 	assert_not_null(NetMessages.EntitySpawn.decode(odd), "an appearance that is not valid passes the decode")
-	odd[name_end] = 41
-	assert_null(NetMessages.EntitySpawn.decode(odd), "level 41")
+	odd[name_end] = 61
+	assert_null(NetMessages.EntitySpawn.decode(odd), "level 61")
 	spawn.level = 99
-	assert_eq(spawn.encode()[name_end], 40, "when encoding it saturates at the cap")
+	assert_eq(spawn.encode()[name_end], 60, "when encoding it saturates at the cap")
 	# Without appearance (or with another size), 8 B at 0.
 	spawn.appearance = PackedByteArray([1, 2, 3])
 	assert_eq(spawn.encode().slice(name_end + 1), PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0]), "8 B a 0")
 	assert_null(NetMessages.EntitySpawn.decode(bytes.slice(0, bytes.size() - 1)), "one byte short")
-	# The NPC does not change: its u16 npc_def_id after the name.
+	# The NPC carries its u16 npc_def_id and, since MUN-50, 7 B more after the name.
 	spawn.kind = NetProtocol.EntityKind.NPC
 	spawn.npc_def_id = 0x0102
 	var npc: PackedByteArray = spawn.encode()
-	assert_eq(npc.size(), name_end + 2, "the NPC still has 2 B after the name")
+	assert_eq(npc.size(), name_end + 9, "the NPC has 2 B and the 7 B of MUN-50 after the name")
 	assert_eq(npc.decode_u16(name_end), 0x0102, "its npc_def_id")
 	var npc_back: NetMessages.EntitySpawn = NetMessages.EntitySpawn.decode(npc)
 	if assert_not_null(npc_back, "decode of the NPC"):
@@ -527,7 +527,7 @@ func test_level_up_event() -> void:
 	if assert_not_null(back, "decode"):
 		assert_eq([back.event, back.net_id, back.tick, back.level], [16, 321, 123456, 9], "fields")
 		assert_eq(back.get_source(), CombatSource.NONE, "it has no source")
-	for level: int in [0, 41, 255]:
+	for level: int in [0, 61, 255]:
 		var tampered: PackedByteArray = bytes.duplicate()
 		tampered[9] = level
 		assert_null(NetMessages.EntityEvent.decode(tampered), "level %d" % level)
@@ -535,7 +535,7 @@ func test_level_up_event() -> void:
 	long_bytes.append(0)
 	long_bytes[8] = 2
 	assert_null(NetMessages.EntityEvent.decode(long_bytes), "with len 2")
-	assert_eq(NetMessages.EntityEvent.level_up(1, 1, 60).encode()[9], 40, "it saturates at the cap when encoding")
+	assert_eq(NetMessages.EntityEvent.level_up(1, 1, 99).encode()[9], 60, "it saturates at the cap when encoding")
 	assert_eq(NetMessages.EntityEvent.level_up(1, 1, 0).encode()[9], 1, "and at level 1")
 
 
@@ -569,7 +569,7 @@ func test_debug_commands_40_to_43() -> void:
 		NetMessages.DebugCommand.item_give(3, 1000).encode(), PackedByteArray([0x04, 40, 3, 0, 1]),
 		NetMessages.DebugCommand.currency_add(0, 5).encode(), NetMessages.DebugCommand.currency_add(3, 5).encode(),
 		NetMessages.DebugCommand.currency_add(1, 0).encode(), PackedByteArray([0x04, 41, 1, 5, 0, 0]),
-		NetMessages.DebugCommand.level_set(0).encode(), NetMessages.DebugCommand.level_set(41).encode(),
+		NetMessages.DebugCommand.level_set(0).encode(), NetMessages.DebugCommand.level_set(61).encode(),
 		PackedByteArray([0x04, 42]), NetMessages.DebugCommand.xp_add(0).encode(),
 		NetMessages.DebugCommand.xp_add(10_000_001).encode(), PackedByteArray([0x04, 43, 1, 0, 0]),
 	]

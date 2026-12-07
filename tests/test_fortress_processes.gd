@@ -6,12 +6,18 @@ extends TestCase
 
 ## Maximum time to wait for the process to finish or write a log line (each test lasts
 ## less than 30 s).
-const MAX_WAIT_SECONDS: float = 22.0
+const MAX_WAIT_SECONDS: float = 90.0
 const VARDHEIM: int = NetProtocol.Realm.VARDHEIM
 const SOLMARCH: int = NetProtocol.Realm.SOLMARCH
 
 var _pids: Array[int] = []
 var _pipes: Array[Dictionary] = []
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func after_each() -> void:

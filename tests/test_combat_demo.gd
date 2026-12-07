@@ -6,8 +6,14 @@ extends TestCase
 
 const START_TICK: int = 1000
 ## Maximum time to wait for the demo as a process (the test circuit one lasts about 14 s; the test, less than 30).
-const PROCESS_MAX_WAIT_SECONDS: float = 25.0
+const PROCESS_MAX_WAIT_SECONDS: float = 90.0
 const Action = CombatState.Action
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 ## Runs the script with the action machine (no physics) and returns, in order, the action

@@ -1,0 +1,91 @@
+extends TestCase
+## Tests for [StatBlock] (docs/advancement.md §4, PRG-01): the reference character, the health by level, the
+## normalization and the normalized zones.
+
+
+func test_reference_for_both_weapons() -> void:
+	for weapon: StringName in [&"squire", &"marksman"]:
+		var block: StatBlock = StatBlock.reference_for(weapon)
+		assert_eq(block.max_health(), 1000, "%s: health 1000" % weapon)
+		assert_eq(block.damage_factor_milli(), 1000, "%s: factor 1.0" % weapon)
+		assert_eq(block.damage_factor(), 1.0, "%s: factor is exactly 1.0" % weapon)
+		assert_eq(block.physical_taken_milli(), 1000, "%s: physical mitigation of the reference" % weapon)
+		assert_eq(block.elemental_taken_milli(), 1000, "%s: elemental mitigation of the reference" % weapon)
+		var total: int = 0
+		for v: int in block.attributes:
+			total += v
+		assert_eq(total, 143, "%s: 143 attribute points" % weapon)
+	assert_eq(StatBlock.reference_for(&"marksman").primary, StatBlock.DEX, "the bow is DEX first")
+
+
+func test_stamina_matches_the_combat_rules() -> void:
+	var rules: CombatRules = load("res://data/combat/combat_rules.tres") as CombatRules
+	assert_eq(StatBlock.reference_for(&"squire").max_stamina(), rules.stamina_max, "stamina 1000 as today")
+
+
+func test_the_armor_reference_matches_the_combat_rules() -> void:
+	# The reference armor lives in two places (StatBlock and CombatRules): retuning one without the other
+	# would make the sheet disagree with the damage formula, so this fails.
+	var rules: CombatRules = load("res://data/combat/combat_rules.tres") as CombatRules
+	assert_eq(StatBlock.ARMOR_REF, rules.armor_reference, "physical reference armor")
+	assert_eq(StatBlock.ARMOR_ELEMENTAL_REF, rules.armor_reference_elemental, "elemental reference armor")
+
+
+func test_base_health_table() -> void:
+	var expected: Dictionary[int, int] = {1: 600, 10: 646, 20: 697, 25: 722, 30: 748, 40: 799, 50: 850, 60: 901}
+	for lvl: int in expected:
+		assert_eq(StatBlock.base_health(lvl), expected[lvl], "base health at level %d" % lvl)
+	assert_eq(StatBlock.base_health(0), 600, "below 1 clamps")
+	assert_eq(StatBlock.base_health(99), 901, "above 60 clamps")
+
+
+func test_level_one_character() -> void:
+	var block := StatBlock.new()
+	assert_eq(block.max_health(), 615, "615 at level 1 with CON 5")
+	assert_eq(block.damage_factor_milli(), 763, "factor 0.763 at 5/5")
+	block.attributes[StatBlock.STR] = 123
+	block.attributes[StatBlock.DEX] = 5
+	assert_eq(block.damage_factor_milli(), 1113, "everything in the primary: 1.113")
+	block.equipment_health = 50
+	assert_eq(block.max_health(), 665, "equipment health adds")
+
+
+func test_mitigation_relative_to_the_reference() -> void:
+	var block: StatBlock = StatBlock.reference_for(&"squire")
+	block.armor = 183
+	assert_eq(block.physical_taken_milli(), 1178, "light takes x1.18 (1393/1183)")
+	block.armor = 612
+	assert_eq(block.physical_taken_milli(), 864, "heavy takes x0.86")
+	block.armor = 0
+	assert_eq(block.physical_taken_milli(), 1393, "no armor")
+
+
+func test_normalized_zone_uses_level_60_and_143_points() -> void:
+	var block := StatBlock.new()
+	block.level = 10
+	block.attributes = PackedInt32Array([60, 20, 5, 5, 28])
+	block.normalized = true
+	assert_eq(block.effective_level(), 60, "effective level 60")
+	var attrs: PackedInt32Array = block.effective_attributes()
+	var total: int = 0
+	for v: int in attrs:
+		total += v
+	assert_eq(total, 143, "rescaled to 143")
+	assert_eq(attrs, block.effective_attributes(), "deterministic")
+	assert_eq(StatBlock.rescale(PackedInt32Array([1, 1, 1]), 4), PackedInt32Array([2, 1, 1]), "ties go to the lowest index")
+	assert_eq(StatBlock.rescale(PackedInt32Array([0, 0]), 5), PackedInt32Array([0, 0]), "all zero stays")
+	block.normalized = false
+	assert_eq(block.effective_level(), 10, "real level elsewhere")
+
+
+func test_normalized_zones() -> void:
+	assert_true(Zones.is_normalized(&"vado_gris"), "Vado Gris is normalized")
+	assert_true(Zones.is_normalized(&"test_world"), "test_world is normalized")
+	assert_false(Zones.is_normalized(&"hondal"), "a PvE zone is not")
+	# The flag lives in the world data (Eldrun is normalized too, but it cannot run yet): among the zones
+	# that can run, the normalized ones are the two war zones.
+	var normalized: Array[StringName] = []
+	for zone: StringName in Zones.get_zone_ids():
+		if Zones.is_normalized(zone):
+			normalized.append(zone)
+	assert_eq(normalized, [&"test_world", &"vado_gris"], "the zones that can run and are normalized")

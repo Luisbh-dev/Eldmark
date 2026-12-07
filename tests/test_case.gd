@@ -18,6 +18,11 @@ extends RefCounted
 ## Scene tree in which the tests run.
 var tree: SceneTree
 
+## Time limit (ms) of each phase of a test of this class, when it needs more than
+## the runner's 30 s (the tests that start whole Godot processes on a machine busy with other
+## suites). 0 uses the runner's.
+var phase_timeout_msec: int = 0
+
 var _failures: PackedStringArray = PackedStringArray()
 var _assertion_count: int = 0
 var _logged_errors_allowed: bool = false

@@ -99,6 +99,9 @@ class Slot:
 var _server: ZoneServer = null
 var _world_node: Node3D = null
 var _world: NpcWorld = null
+var _activity: NpcActivity = null
+# Members that died and have not been removed yet (corpses): while there are none the corpse sweep does nothing.
+var _corpses: int = 0
 var _navigation: NpcNavigation = null
 var _fortresses: FortressController = null
 var _slots: Array[Slot] = []
@@ -141,6 +144,7 @@ func setup(server: ZoneServer, world: Node3D, zone_id: String) -> int:
 	_world.space_provider = Callable(server, "get_physics_space")
 	_world.teleporter = Callable(server, "teleport")
 	_world.reinforcer = Callable(self, "_spawn_reinforcements")
+	_activity = NpcActivity.new(Callable(server, "teleport"))
 	_setup_navigation(zone_id)
 	_world.navigation = _navigation
 	_collect_slots()
@@ -158,6 +162,7 @@ func dispose() -> void:
 		if member.brain != null:
 			member.brain.unbind()
 	_members_by_id.clear()
+	_corpses = 0
 	_slots.clear()
 	_extras.clear()
 	if _world != null:
@@ -275,6 +280,7 @@ func get_report() -> Dictionary:
 		"navigation": _navigation != null and _navigation.is_ready(),
 		"queries": _world.queries if _world != null else 0,
 		"line_of_sight_checks": _world.line_of_sight_checks if _world != null else 0,
+		"activity": _activity.get_stats() if _activity != null else {},
 	}
 
 
@@ -284,6 +290,13 @@ func get_report() -> Dictionary:
 func begin_tick(tick: int) -> void:
 	if _world != null:
 		_world.begin_tick(tick)
+	if _activity != null:
+		_activity.begin_tick()
+
+
+## The activity LOD (MUN-51): which NPCs are asleep or resting this tick.
+func get_activity() -> NpcActivity:
+	return _activity
 
 
 ## After step 4b of tick [param tick]: navigation, additions and removals, corpses, heavy-attack warnings and
@@ -300,6 +313,8 @@ func step(tick: int) -> void:
 	for slot: Slot in _slots:
 		_step_slot(slot, tick)
 	_remove_corpses(tick)
+	if _activity != null:
+		_activity.evaluate(tick, _slots, Callable(self, "_player_positions"))
 	if tick % FULL_RESPAWN_CHECK_TICKS == 0:
 		_check_full_respawns(tick)
 	if _debug_enabled and tick % DEBUG_INTERVAL_TICKS == 0:
@@ -391,6 +406,9 @@ func _desired(slot: Slot) -> Dictionary:
 
 func _step_slot(slot: Slot, tick: int) -> void:
 	var key: int = slot.state.owner * 8 + slot.state.phase if slot.state != null else 0
+	# Nothing to do for an active post that is full, whose wanted state did not change and with no respawn pending.
+	if slot.active and key == slot.state_key and not slot.need_fill and slot.due.is_empty():
+		return
 	if key != slot.state_key or slot.wanted.is_empty():
 		slot.state_key = key
 		slot.wanted = _desired(slot)
@@ -448,7 +466,8 @@ func _spawn(slot: Slot, tick: int) -> Member:
 	var yaw: float = _yaw_of(transform)
 	var route: PackedVector3Array = NetZones.get_patrol_route(_world_node, spawner.patrol_route)
 	var member: Member = _create_member(definition, wanted["realm"], transform.origin, yaw,
-			slot.fortress_id, spawner.alert_group, route, (slot.index + 1) * 7919 + slot.spawn_count * 104729)
+			slot.fortress_id, spawner.alert_group, route, (slot.index + 1) * 7919 + slot.spawn_count * 104729,
+			spawner.level, spawner.get_tag_hash())
 	if member == null:
 		return null
 	slot.spawn_count += 1
@@ -460,9 +479,11 @@ func _spawn(slot: Slot, tick: int) -> Member:
 
 # Creates the NPC of [param definition] and registers it. null if the server cannot (no ids, stopped).
 func _create_member(definition: NpcDefinition, realm: int, position: Vector3, yaw: float,
-		fortress_id: StringName, group: StringName, route: PackedVector3Array, rng_seed: int) -> Member:
+		fortress_id: StringName, group: StringName, route: PackedVector3Array, rng_seed: int, level: int = 0,
+		tag: int = 0) -> Member:
 	var brain := HfsmBrain.new(rng_seed)
-	var net_id: int = _server.add_npc(brain, definition.display_name, realm, position, yaw, false, definition)
+	var net_id: int = _server.add_npc(brain, definition.display_name, realm, position, yaw, false, definition, level,
+			NpcRole.Role.HOSTILE, tag)
 	if net_id <= 0:
 		return null
 	var entity: NetEntity = _server.get_registry().get_entity(net_id)
@@ -495,7 +516,11 @@ func _retire_slot(slot: Slot, _tick: int) -> void:
 
 
 func _remove_member(member: Member) -> void:
+	if member.death_tick >= 0:
+		_corpses -= 1
 	member.brain.unbind()
+	if _activity != null:
+		_activity.forget(member.net_id)
 	_members_by_id.erase(member.net_id)
 	if _fortresses != null and not member.fortress_id.is_empty():
 		_fortresses.unregister_defender(member.fortress_id, member.net_id)
@@ -522,6 +547,8 @@ func _update_guards(fortress_id: StringName) -> void:
 
 
 func _remove_corpses(tick: int) -> void:
+	if _corpses == 0:
+		return
 	for slot: Slot in _slots:
 		_remove_corpses_of(slot.members, tick)
 	_remove_corpses_of(_extras, tick)
@@ -547,6 +574,7 @@ func _on_combat_event(event: NetMessages.EntityEvent, _involved: PackedInt32Arra
 	if member == null or member.death_tick >= 0:
 		return
 	member.death_tick = event.tick
+	_corpses += 1
 	member.brain.unbind()
 	_death_total += 1
 	var slot: Slot = member.slot
@@ -635,6 +663,15 @@ func _neutral_garrison_incomplete(fortress_id: StringName, state: FortressState)
 		if slot.live_count() < (slot.marker as NpcSpawner).max_alive:
 			return true
 	return false
+
+
+# Positions of the players (and fake players) of the zone, for the activity LOD.
+func _player_positions() -> PackedVector3Array:
+	var positions := PackedVector3Array()
+	for entity: NetEntity in _server.get_registry().get_sorted():
+		if entity.kind == NetProtocol.EntityKind.PLAYER:
+			positions.append(entity.get_position())
+	return positions
 
 
 func _player_within(center: Vector3, radius: float) -> bool:

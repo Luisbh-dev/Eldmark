@@ -42,6 +42,12 @@ class FakeClient extends NetClient:
 		context.level = get_progress().get_level()
 		return context
 
+	## Leaves the client's health as the own extra block of a snapshot would ([method NetClient.has_health]).
+	func set_server_health(health: int, max_health: int) -> void:
+		_health = health
+		_max_health = max_health
+		_has_extra = true
+
 
 var _nodes: Array[Node] = []
 var _db: ItemDatabase
@@ -432,6 +438,27 @@ func test_the_character_window_shows_slots_sheet_and_figure() -> void:
 			"cerrada no dibuja")
 	_character.open()
 	assert_eq(_character.get_preview_visual(), visual, "on reopening, the same figure")
+	_character.close()
+
+
+## The sheet shows the player's real maximum health, the one the server sends in the own extra block of the
+## snapshots (PRG-01): the rules' maximum only until it arrives or without a client.
+func test_the_character_window_shows_the_real_maximum_health() -> void:
+	var client: FakeClient = _track(FakeClient.new()) as FakeClient
+	_character.bind_client(client)
+	assert_eq(_character.get_health_label().text, "Vida máxima: %d" % CombatCatalog.rules().health_max,
+			"without the extra block, the maximum of the rules")
+	client.set_server_health(615, 615)
+	_character.refresh()
+	assert_eq(_character.get_health_label().text, "Vida máxima: 615", "the server's maximum at level 1")
+	client.set_server_health(400, 1000)
+	_character.refresh()
+	assert_eq(_character.get_health_label().text, "Vida máxima: 1000", "in a normalized zone")
+	# Open, it follows the server's value without anyone calling refresh().
+	_character.open()
+	client.set_server_health(700, 1200)
+	await wait_process_frames(2)
+	assert_eq(_character.get_health_label().text, "Vida máxima: 1200", "it follows the snapshots while open")
 	_character.close()
 
 

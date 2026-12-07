@@ -27,7 +27,7 @@ const MAX_KIND: int = 15
 const KIND_REASONS: Dictionary[int, Array] = {
 	Kind.PLAYER: [EconomyReason.PLAYER_DESTROY],
 	Kind.GAMEPLAY: [EconomyReason.CAMP_REFILL, EconomyReason.PVP_KILL, EconomyReason.PVP_ASSIST,
-			EconomyReason.OBJECTIVE, EconomyReason.NPC_KILL, EconomyReason.CONSUME],
+			EconomyReason.OBJECTIVE, EconomyReason.NPC_KILL, EconomyReason.LOOT, EconomyReason.CONSUME],
 	Kind.STARTER_KIT: [EconomyReason.STARTER_KIT],
 	Kind.GM: [EconomyReason.GM_GRANT, EconomyReason.GM_REMOVE],
 	Kind.REVERSAL: [EconomyReason.REVERSAL],

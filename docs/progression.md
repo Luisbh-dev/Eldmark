@@ -1095,7 +1095,7 @@ responde; inténtalo más tarde" (the accounts service is not responding; try ag
 | Window | Key | Content |
 |---|---|---|
 | Inventory | I | 6-column grid with `bag_slots` cells (`InventorySlotView`, a `UIIconSlot` with drag); at the bottom, gold and merits |
-| Character | C | 3D figure (SubViewport with `HumanoidVisual`, its appearance and its weapons; rotates on drag), the two weapon slots (the other five, grayed out with "Próximamente" (coming soon)), name, realm, level and XP bar, realm points, attribute points and the `CombatRules` sheet (maximum health and stamina). In phase 5 the sheet does not change with equipment |
+| Character | C | 3D figure (SubViewport with `HumanoidVisual`, its appearance and its weapons; rotates on drag), the two weapon slots (the other five, grayed out with "Próximamente" (coming soon)), name, realm, level and XP bar, realm points, attribute points and the sheet of maximum health and stamina: the health is the player's real maximum (the one the server sends in the own extra block of the snapshots) and the stamina the one of `CombatRules` |
 
 Both use `UIWindow` (UI-09), open at the same time and free the cursor. You drag from one to the other.
 
@@ -2260,10 +2260,10 @@ stays at 7 and its line already named all of this):
   `bag_slots` in a page and below 120 in a delta; 2 and 3, below 120), is null; a delta that answers
   a request (`request_id` ≠ 0) carries no reason, and a server one (`request_id` 0) carries OK and an
   `EconomyReason`; WALLET_UPDATE requires an existing currency, balance from 0 to the cap, |delta| up to the cap and reason 0 or
-  known; PROGRESS_UPDATE, level from 1 to 40, source from 0 to 4 and `xp_in_level < xp_to_next` (0 at the cap).
-  **The SPAWN rejects a level above 40** (§7.3 said `decode` only checks the size: of the appearance,
+  known; PROGRESS_UPDATE, level from 1 to 60, source from 0 to 4 and `xp_in_level < xp_to_next` (0 at the cap).
+  **The SPAWN rejects a level above 60** (§7.3 said `decode` only checks the size: of the appearance,
   yes). Each `encode` gives an empty array if `decode` would not accept it (a failure of whoever builds the message).
-- **`MAX_LEVEL` is a protocol constant** (40, the DB `CHECK`): `decode` does not load the curve. The test
+- **`MAX_LEVEL` is a protocol constant** (60, the DB `CHECK`): `decode` does not load the curve. The test
   requires it to be `LevelCurve.shared().level_cap`.
 - **Without progress, level 0 and appearance 0.** Until P5b nobody sets `NetEntity.level` or `appearance`: every player
   SPAWN comes out with level 0 and 8 B at 0, which the client will take as "no appearance" (the default of the race of
@@ -3113,7 +3113,7 @@ platform.md P9a (its §19.15) puts to work what in §3.5 was waiting for the pla
 | `InventorySlotView` | A `UIIconSlot` with drag and drop (`make_drag_data`, `accepts`, `drop`; Shift on start = split), `activated` (double click or right click) and `drag_cancelled` (nobody picked up the drag). `show_item` sets icon, stack, rarity, tooltip and the dimmed provisional stack; `locked` for slots 2–6. Static: `icon_for`, `short_name`, `tooltip_for`, `weapon_damage` |
 | `SplitDialog` | Modal like `UIConfirmDialog`, with a `SpinBox` from 1 to the stack − 1 that starts at half (`default_amount`); `confirmed(amount)` and `canceled` |
 | `InventoryWindow` | Key I: 6-column grid with `bag_slots` cells (scrolls from 6 rows) and, at the bottom, gold and merits with thousands separators. It resolves the gestures of its cells and those of the character window: `drop_item`, `activate_item`, `drop_outside` (with the `UIConfirmDialog` "¿Destruir Poción de vida ×3?"), `handle_drag_cancelled`, `is_over_drop_zone`, `present_slot` and `connect_slot` |
-| `CharacterWindow` | Key C: the figure (a `SubViewport` with its own world, a still `PlayerCharacter` with `HumanoidVisual`, its appearance and its weapons, which rotates on drag and only draws while open), the seven slots (2–6 grayed out with "Próximamente"), name, realm, level, XP bar and text, realm and attribute points, and the maximum health and stamina from `CombatRules` |
+| `CharacterWindow` | Key C: the figure (a `SubViewport` with its own world, a still `PlayerCharacter` with `HumanoidVisual`, its appearance and its weapons, which rotates on drag and only draws while open), the seven slots (2–6 grayed out with "Próximamente"), name, realm, level, XP bar and text, realm and attribute points, the maximum health of the player (the server's, from the own extra block of the snapshots; the one of `CombatRules` until it arrives) and the maximum stamina of `CombatRules` |
 | `AppearanceApplier` (`scripts/client/appearance_applier.gd`) | `apply` (§7.4: pieces with `set_part`/`clear_part` and skin, hair and eye tints), `resolve` (the 8 B if valid for the realm's people; otherwise, `default_for`), `apply_bytes` and `part_scene` |
 | `HumanoidVisual` | `set_part` and `clear_part` of §7.4 (the base model's meshes are the `body` slot; those of `part_scenes`, those of `part_slots`), `get_part_meshes`, `get_part_path`, `set_tint`, `get_tint` and `clear_tints`. What is requested before `_ready` is applied on entering the tree |
 | `NetClient` | Owns the `ClientInventory` and the `ClientProgress` (`get_inventory`, `get_progress`): passes them the four messages before its signal, runs the timeout on each tick and provides the context (`inventory_context`). It stores the 8 B of the owner's SPAWN (`get_own_appearance`) and carries an ally's LEVEL_UP to its view. The two requests do not go out without a transport |

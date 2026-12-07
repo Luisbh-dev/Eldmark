@@ -1,10 +1,17 @@
 class_name NpcDefinition
 extends Resource
-## Definition of an NPC type (docs/fortress.md, section 4.2; MUN-07): the data the server needs to
+## Definition of an NPC type (docs/fortress.md, section 4.2; MUN-07; v2 in docs/npcs.md sections 1 and 9, MUN-49): the data the server needs to
 ## create it and for its brain ([code]HfsmBrain[/code]) to know how to behave. It lives in
-## [code]data/npcs/<id>.tres[/code] (the [member id] is the file name without extension) and is listed by the
+## [code]data/npcs/<family>/<id>.tres[/code] (the [member id] is the file name without extension and is unique in the
+## whole tree) and is listed by the
 ## [NpcCatalog], which gives each one a number 1..n in alphabetical order: it is the [code]npc_def_id[/code] of the
 ## ENTITY_SPAWN that the client uses to choose model, tabard and boss bar.
+## [br][br]
+## [br][br]
+## Version 2 describes a [b]variant[/b] valid over a level range ([member level_min] to [member level_max]): the level
+## comes from the camp and the figures from [NpcScalingRules] through [NpcStats] (life proportional to the offense of
+## a player at that level, damage to its effective health). A definition with [member scales_with_level] false keeps
+## its literal [member max_health] and is not scaled (the five of Vado Gris).
 ## [br][br]
 ## Shared because the zone nodes (the [code]NpcSpawner[/code]) name it. Durations are in
 ## seconds and distances in meters; the brain converts them to ticks.
@@ -15,7 +22,7 @@ extends Resource
 @export var display_name: String = ""
 ## Maximum health.
 @export_range(1, 65535) var max_health: int = 1000
-## Weapon from the combat catalog ([code]data/combat/npc_*.tres[/code]): its light and heavy attacks, its
+## Weapon from the combat catalog ([code]data/combat/npc/npc_*.tres[/code]): its light and heavy attacks, its
 ## block and its dodge.
 @export var weapon_id: StringName = &"npc_hollow"
 ## true: does not die (health does not drop below 1). Dummies only.
@@ -87,3 +94,45 @@ extends Resource
 @export_range(0, 100000) var xp_reward: int = 0
 ## Gold each contributor receives when it dies (reason NPC_KILL, docs/progression.md §5.3). 0 = none.
 @export_range(0, 100000) var gold_reward: int = 0
+
+## Ranks of docs/npcs.md section 1.3. The order is the index into the rank tables of [NpcScalingRules].
+enum Rank { MINION, NORMAL, STRONG, ELITE, NAMED, BOSS, DUNGEON_BOSS, WORLD_BOSS }
+
+## Archetypes of docs/npcs.md section 2 (the tactic that decides position in combat; today only a label).
+enum Archetype { BRUTE, CHARGER, ARCHER, CASTER, HEALER, PACK, PASSIVE, SUPPORT, BOSS }
+
+## How it reacts to a player that comes close.
+enum Aggression { AGGRESSIVE, DEFENSIVE, PASSIVE }
+
+@export_group("Variante v2")
+## Family folder and key (wolves, bandits, hollow...): the folder under [code]data/npcs/[/code].
+@export var family: StringName = &""
+## Rank: multiplies health, damage, XP and gold (docs/npcs.md section 1.3).
+@export var rank: Rank = Rank.NORMAL
+## Tactic label (docs/npcs.md section 2).
+@export var archetype: Archetype = Archetype.BRUTE
+@export var aggression: Aggression = Aggression.AGGRESSIVE
+## false: literal [member max_health] and no damage scaling (the NPCs of Vado Gris). true: health and damage come
+## from [NpcStats] for the level of its camp.
+@export var scales_with_level: bool = true
+## Level range in which the variant is valid (1 to 60).
+@export_range(1, 60) var level_min: int = 1
+@export_range(1, 60) var level_max: int = 10
+## Added to the level of its camp (0 or 1 in the sheets).
+@export_range(0, 3) var level_offset: int = 0
+## Multipliers of the variant over the rank (the sheet's figure divided by the rank's).
+@export var health_factor: float = 1.0
+@export var damage_factor: float = 1.0
+@export var xp_factor: float = 1.0
+@export var gold_factor: float = 1.0
+## Damage taken by type, -0.3 to +0.3 (docs/npcs.md section 1.2): the key is the damage type.
+@export var resistances: Dictionary[StringName, float] = {}
+## Size of the group in a camp (minimum and maximum).
+@export var group_size: Vector2i = Vector2i(1, 1)
+## Respawn in seconds: base and minimum (docs/npcs.md section 4.2). 0 = does not respawn by itself (rares).
+@export var respawn_base_s: float = 120.0
+@export var respawn_min_s: float = 40.0
+## Name of the model or visual in the client's catalog (ART-77); empty = the provisional body of its family.
+@export var visual_id: StringName = &""
+## English title under the name ("the Alpha"); empty = none.
+@export var title: String = ""

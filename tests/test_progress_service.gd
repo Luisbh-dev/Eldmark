@@ -84,6 +84,20 @@ func after_each() -> void:
 	await wait_process_frames()
 
 
+# PRG-01: the maximum health comes from the stat sheet. Level 1 has 615 outside a normalized zone and 1000 in one.
+func test_max_health_comes_from_the_stat_block() -> void:
+	if not await _start(false):
+		return
+	var normalized: ServerPeer = await _enter(201, VARDHEIM)
+	assert_eq(_combatant(normalized.entity.net_id).max_health, 1000, "level 1 in a normalized zone: the reference 1000")
+	assert_eq(_combatant(normalized.entity.net_id).health, 1000, "and it is full")
+	_server.get_config().zone_id = "hondal"
+	var outside: ServerPeer = await _enter(202, VARDHEIM)
+	var combatant: Combatant = _combatant(outside.entity.net_id)
+	assert_eq([combatant.max_health, combatant.health], [615, 615], "level 1 outside a normalized zone")
+	assert_eq(StatBlock.for_player(60, false).max_health(), 901 + 15, "level 60 with the base attributes")
+
+
 # --- Setup ------------------------------------------------------------------------------------
 
 ## The flat zone (with the Vardheim camp if [param camp]) and the network-less server; with [param with_platform], the
@@ -437,7 +451,7 @@ func test_the_arrival_uses_the_inventory_loadout_and_the_active_slot() -> void:
 	if assert_eq(progress.size(), 1, "one PROGRESS_UPDATE"):
 		var update: ProgressMessages.ProgressUpdate = ProgressMessages.ProgressUpdate.decode(progress[0])
 		assert_eq([update.level, update.xp_in_level, update.xp_to_next, update.gained, update.source],
-				[1, 0, 500, 0, ProgressMessages.XpSource.STATE], "level 1, 500 away from the next")
+				[1, 0, 800, 0, ProgressMessages.XpSource.STATE], "level 1, 800 away from the next")
 	# LOADOUT_SELECT no longer changes anything: no pending template and no warning, and it respawns with its equipment.
 	var strikes: int = ana.strikes_total
 	_server._on_packet_received(201, NetMessages.LoadoutSelect.make(CombatCatalog.template_id(&"squire")).encode())

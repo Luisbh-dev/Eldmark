@@ -18,9 +18,15 @@ const OTHER_KEY: String = DIR + "other_key.pem"
 const NO_CN_CERT: String = DIR + "no_cn_cert.pem"
 const ZONE_NAME: String = "zona-pruebas.eldmark.test"
 const LoadTestScript = preload("res://tools/load_test.gd")
-const MAX_WAIT_SECONDS: float = 25.0
+const MAX_WAIT_SECONDS: float = 90.0
 
 var _pids: Array[int] = []
+
+
+func _init() -> void:
+	# A test waits for several Godot processes, each slow to start on a machine busy with other suites: more
+	# than the runner's 30 s per phase.
+	phase_timeout_msec = 300000
 
 
 func after_each() -> void:

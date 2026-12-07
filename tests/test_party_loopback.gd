@@ -139,11 +139,7 @@ func _social_packet_count(client: NetClient) -> int:
 
 
 func _system_texts(client: NetClient) -> PackedStringArray:
-	var texts := PackedStringArray()
-	for message: NetMessages.ChatMessage in _chat_inboxes[client]:
-		if message.channel == ChatChannel.Id.SYSTEM:
-			texts.append(message.text)
-	return texts
+	return SystemLines.texts(_raw_packets[client])
 
 
 func _last_roster(client: NetClient) -> NetMessages.PartyRoster:

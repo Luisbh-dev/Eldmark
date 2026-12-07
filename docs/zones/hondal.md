@@ -164,9 +164,9 @@ that a channel of 48 needs.
 |---|---|---|---|---|---|
 | `hondal_pass_isenholm` | ROAD | `isenholm` | `from_hondal` | - | West edge, 330 m from Granvik. Round trip, in combat it is blocked |
 | `hondal_pass_border` | WALL_GATE (provisional) | `vado_gris` | `vardheim_camp` | 10 | South edge. The provisional pass of phase 6: it stands in for the future Wolf March gate until the border zone exists; the arrival is the Vardheim camp of the skirmish |
-| (Grimfell) | ROAD | `grimfell` | - | - | Not declared. The `?` mark on the plan reserves the northeast edge; the pass is added with the Grimfell zone, as the validator demands reciprocity |
+| `hondal_pass_grimfell` | ROAD | `grimfell` | `from_hondal` | - | Northeast edge. Declared in `data/zones/hondal.tres` now that Grimfell is in `world.tres` (the validator demands reciprocity, and `grimfell.tres` has the return); the pass volume is built with the zone |
 
-Arrivals of Hondal (`arrivals`, index + 1 in the ticket): `from_isenholm` (default), `from_vado_gris`, `respawn_*`.
+Arrivals of Hondal (`arrivals`, index + 1 in the ticket): `from_isenholm` (default), `from_grimfell`, `from_vado_gris`. Respawn shrines are markers of their own group, not arrivals.
 
 **Respawn shrines** (6, at most 450 m from any walkable point, checked by the validator): Granvik (-440, 20), Fang Pines
 approach (-300, -340), Asbjorn Farm approach (-260, 330), Mill Crossing (360, 10), Eldhald approach (380, 360) and

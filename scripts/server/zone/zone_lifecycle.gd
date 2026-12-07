@@ -135,6 +135,8 @@ func _broadcast_notice(text: String) -> int:
 	notice.code = NetProtocol.NoticeCode.INFO
 	notice.text = text
 	var bytes: PackedByteArray = notice.encode()
+	if bytes.is_empty():
+		return 0
 	for peer: ServerPeer in _z._world_peers:
 		_z._transport.send(peer.peer_id, NetProtocol.CH_RELIABLE, bytes)
 	return _z._world_peers.size()

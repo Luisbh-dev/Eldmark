@@ -51,6 +51,11 @@ var flags: int = 0
 var node: Node3D
 ## Rises (modulo 4) with each teleport, so the client does not interpolate the jump.
 var teleport_counter: int = 0
+## true while the activity LOD has this NPC asleep (MUN-51): combat, history and the simulation loop skip it. Change it with
+## [method set_dormant].
+var dormant: bool = false
+## Counts every change of [member dormant] in the process, so whoever caches a list of the awake can tell it is stale.
+static var dormancy_changes: int = 0
 ## Quantized health carried by its snapshot record ([method EntityRecord.quantize_health]).
 var health_q: int = EntityRecord.HEALTH_Q_FULL
 ## Health, max health, state bits ([constant NetMessages.STATUS_IN_COMBAT] and company) and respawn
@@ -64,12 +69,17 @@ var action: int = 0
 ## NPC: id of its definition in the NPC catalog, which travels in its ENTITY_SPAWN so the client
 ## picks the model, tabard and boss bar (0 = no definition).
 var npc_def_id: int = 0
+## NPC (MUN-50): level (0 = none), rank, role and stable tag; they travel in its ENTITY_SPAWN.
+var npc_level: int = 0
+var npc_rank: int = 1
+var npc_role: int = 0
+var npc_tag: int = 0
 ## STRUCTURE: id of its definition (ASCII, that of [member FortressDefinition.id]) and the live state of the
 ## fortress, which the [code]FortressController[/code] keeps up to date. Its ENTITY_SPAWN carries the full
 ## state at the time of addition.
 var definition_id: String = ""
 var fortress_state: FortressState = null
-## PLAYER (protocol 7, docs/progression.md §7.3): character level (1 to 40; 0 = no progress, like a fake
+## PLAYER (protocol 7, docs/progression.md §7.3): character level (1 to 60; 0 = no progress, like a fake
 ## player) and the 8 B of its [CharacterAppearance] (empty = no appearance). Set by progress on spawn and on
 ## leveling up; they travel in its ENTITY_SPAWN (the level, only toward its realm: see [method encode_spawn]).
 var level: int = 0
@@ -77,6 +87,13 @@ var appearance: PackedByteArray = PackedByteArray()
 
 
 ## Global position of the entity (the feet, if it is a player).
+## Puts the entity to sleep or wakes it (see [member dormant]).
+func set_dormant(value: bool) -> void:
+	if dormant != value:
+		dormant = value
+		dormancy_changes += 1
+
+
 func get_position() -> Vector3:
 	if not is_instance_valid(node):
 		return Vector3.ZERO
@@ -149,6 +166,10 @@ func encode_spawn(tick: int, for_owner: bool, receiver_realm: int = NetProtocol.
 	spawn.is_staff = is_staff
 	spawn.display_name = display_name
 	spawn.npc_def_id = npc_def_id
+	spawn.npc_level = npc_level
+	spawn.npc_rank = npc_rank
+	spawn.npc_role = npc_role
+	spawn.npc_tag = npc_tag
 	if kind == NetProtocol.EntityKind.PLAYER:
 		spawn.appearance = appearance
 		spawn.level = level if for_owner or (receiver_realm == realm and realm != NetProtocol.Realm.NONE) else 0
