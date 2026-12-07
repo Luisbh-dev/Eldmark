@@ -224,18 +224,18 @@ Contributions are welcome, from bug reports to new content. Read [CONTRIBUTING.m
 
 ## Roadmap
 
-The long-term plan, from [docs/vision.md](docs/vision.md). The first four steps are in place; the master task list is [docs/backlog.md](docs/backlog.md).
+The long-term plan, from [docs/vision.md](docs/vision.md). The first four steps are in place; the milestones, the state of the current vertical slice and what comes next are in [docs/roadmap.md](docs/roadmap.md), and the master task list is [docs/backlog.md](docs/backlog.md).
 
 1. Character and camera: WASD movement and an over-the-shoulder action camera. **Done.**
 2. Networking: dedicated server, several players, prediction and interpolation, realm selection. **Done.**
 3. Action combat: attacks, block, dodge, stamina, lag compensation, death and respawn. **Done.**
 4. First capturable fort on a small frontier map. **Done** (Vado Gris).
 5. Accounts, characters and database persistence. **Implemented** (platform service and title screen); no public deployment yet.
-6. First realm: capital city, a PvE zone, wall and gate. **Planned.**
+6. First realm: capital city, a PvE zone, wall and gate. **In progress**: its first vertical slice (CV1, Act I in Hondal) has 21 of its 116 items closed.
 7. Full war zone: several forts and castles, siege weapons, rewards.
 8. All three realms and scaling across several servers.
 
-In parallel: finishing the visual quality pass (waves 2 to 5 delivered the animation, map, HUD, hit feel, audio and scenery work described above; what remains is in [docs/quality.md](docs/quality.md)), an English localization of the interface, and exports for closed tests (export presets for a Windows client and a Linux server already exist).
+In parallel: finishing the visual quality pass (waves 2 to 5 delivered the animation, map, HUD, hit feel, audio and scenery work described above; what remains is in [docs/quality.md](docs/quality.md)), the remaining increments of the English localization of the interface, exports for closed tests (export presets for a Windows client and a Linux server already exist), and the migration to Godot 4.8, prepared in the branch `try/godot-4.8` and waiting for 4.8 stable.
 
 ## License
 

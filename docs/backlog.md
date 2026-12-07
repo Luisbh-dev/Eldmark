@@ -16,6 +16,8 @@ On 6 and 7 November 2026 the content design for phases 6 to 8 was closed: six do
 
 On 4 December 2026 the seven lanes left open on 6 and 7 November were merged into `main`: localization L1b and L1c (TEC-55, TEC-56), the session flow with `UIRoot`, the game menu, the loading screen and the connection notice (UI-03, UI-06, UI-47, MUN-41, GUE-41), the progress HUD (UI-71, UI-72, SOC-09), the capture presentation (ART-17, GUE-10, GUE-12), the final corrections of wave 6 (V6-01 to V6-06), the split of the zone server into nine subsystems (TEC-65) and the release and CI lane (TEC-12, TEC-20). The first item of the CV1 slice that is still open is TEC-57, the network format of the server messages (protocol 8).
 
+On 7 December 2026 the seven lanes of 6 and 7 November (combat, interaction, wolf v2, maintenance, NPCs, progression and zones) were merged into `main` with the fixes of their review, together with the website publish: 93 commits and 652 files. With them 21 of the 116 items of the CV1 slice are closed (TEC-65, TEC-57, TEC-55, TEC-56, PRG-46, CMB-43, CMB-44, ART-65, CMB-46, CMB-57, MUN-49, MUN-50, UI-73, MUN-51, MUN-16, MUN-55, MUN-13, MUN-14, MUN-45, MUN-60 and ART-77) and the client's character window shows the player's real maximum health (PRG-01). The milestones and what comes next are in [roadmap.md](roadmap.md); the first open items of the slice are PRG-52 (tables from CSV), the rest of PRG-01 and PRG-17 and PRG-18, which need PRG-48.
+
 ## First playable goal
 
 Minimal vertical slice of phases 2-4: the network, sword-and-shield combat with rewind, hit feel, the NPCs and the captain, the fort logic and the bots that capture. In order:
