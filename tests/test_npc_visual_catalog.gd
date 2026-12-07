@@ -1,7 +1,8 @@
 extends TestCase
-## Tests of the NPC visual catalog and the bestiary gallery (ART-77; docs/npcs.md section 9): every variant that scales with
-## level has a look, creatures get their provisional quadruped and humanoids their profile, the remote world installs them, and
-## the gallery stages every tier 1 variant with its plate and its name in English and in Spanish.
+## Tests of the NPC visual catalog and the bestiary gallery (ART-77, ART-78; docs/npcs.md section 9): every variant that
+## scales with level has a look, creatures with a model get it driven by their body and the others their provisional
+## quadruped, humanoids their profile, the remote world installs them, and the gallery stages every tier 1 variant with
+## its plate and its name in English and in Spanish.
 
 var _nodes: Array[Node] = []
 
@@ -65,9 +66,9 @@ func test_a_creature_marker_has_four_legs_that_swing_with_the_speed() -> void:
 	var body: PlayerCharacter = load("res://scenes/characters/player_character.tscn").instantiate() as PlayerCharacter
 	tree.root.add_child(body)
 	_nodes.append(body)
-	var spec: NpcVisualCatalog.Spec = NpcVisualCatalog.spec_for(NpcCatalog.get_definition(&"wolf"))
+	var spec: NpcVisualCatalog.Spec = NpcVisualCatalog.spec_for(NpcCatalog.get_definition(&"boar"))
 	var marker: Node3D = NpcVisualCatalog.install(body, spec)
-	if not assert_true(marker is CreatureMarker, "a creature gets its marker"):
+	if not assert_true(marker is CreatureMarker, "a creature without a model gets its marker"):
 		return
 	assert_eq((marker as CreatureMarker).get_legs().size(), 4)
 	assert_eq(body.get_node(^"Visual").get_child_count(), 1, "the placeholder capsule is gone")
@@ -84,6 +85,40 @@ func test_a_creature_marker_has_four_legs_that_swing_with_the_speed() -> void:
 		assert_near(leg.rotation.x, 0.0, 0.0001, "the legs rest when it stops")
 
 
+## A creature with a model (ART-78) is drawn by it, scaled to the footprint of the marker it replaces, and the driver
+## plays the gait of its speed and its death.
+func test_a_creature_with_a_model_plays_its_gaits_and_its_death() -> void:
+	var body: PlayerCharacter = load("res://scenes/characters/player_character.tscn").instantiate() as PlayerCharacter
+	tree.root.add_child(body)
+	_nodes.append(body)
+	var spec: NpcVisualCatalog.Spec = NpcVisualCatalog.spec_for(NpcCatalog.get_definition(&"wolf"))
+	assert_eq(spec.scene_path, "res://scenes/creatures/wolf_visual.tscn", "the wolf has a model")
+	var driver: Node3D = NpcVisualCatalog.install(body, spec)
+	if not assert_true(driver is CreatureVisualDriver, "and gets its driver"):
+		return
+	var visual: CreatureVisual = (driver as CreatureVisualDriver).get_visual()
+	if not assert_not_null(visual, "the driver carries the model"):
+		return
+	assert_eq(visual.variant, &"gray", "with the fur of the wolf")
+	assert_near(visual.scale.x, spec.scale * spec.scene_scale, 0.0001, "scaled to the footprint of the marker")
+	assert_true(visual.has_clip(&"Run") and visual.has_clip(&"Death"), "the model has its clips")
+	assert_eq(body.get_node(^"Visual").get_child_count(), 1, "the placeholder capsule is gone")
+	body.velocity = Vector3(5.0, 0.0, 0.0)
+	await wait_process_frames(2)
+	assert_eq(visual.current_clip(), &"Run", "it runs at 5 m/s")
+	body.velocity = Vector3.ZERO
+	await wait_process_frames(2)
+	assert_eq(visual.current_clip(), &"Idle", "and stands still")
+	body.combat.action = CombatState.Action.DEAD
+	await wait_process_frames(2)
+	assert_eq(visual.current_clip(), &"Death", "and plays its death")
+	# The alpha is the same model, bigger and with another fur.
+	var alpha: NpcVisualCatalog.Spec = NpcVisualCatalog.spec_for(NpcCatalog.get_definition(&"wolf_alpha"))
+	assert_eq(alpha.scene_path, spec.scene_path, "the alpha uses the same model")
+	assert_eq(alpha.variant, &"ash", "with another fur")
+	assert_true(alpha.scale * alpha.scene_scale > spec.scale * spec.scene_scale, "and it is bigger")
+
+
 func test_the_remote_world_gives_each_npc_its_look() -> void:
 	var remote_world := RemoteWorld.new()
 	remote_world.install_visuals = true
@@ -93,11 +128,14 @@ func test_the_remote_world_gives_each_npc_its_look() -> void:
 	remote_world.on_spawn(_spawn(31, &"wolf"))
 	remote_world.on_spawn(_spawn(32, &"bandit_brute"))
 	remote_world.on_spawn(_spawn(33, &"hollow"))
+	remote_world.on_spawn(_spawn(34, &"boar"))
 	var wolf: PlayerCharacter = remote_world.get_view(31).get_body()
 	var brute: PlayerCharacter = remote_world.get_view(32).get_body()
 	var hollow: PlayerCharacter = remote_world.get_view(33).get_body()
-	assert_not_null(wolf.get_node_or_null(^"Visual/CreatureMarker"), "the wolf is drawn as a creature")
+	var boar: PlayerCharacter = remote_world.get_view(34).get_body()
+	assert_not_null(wolf.get_node_or_null(^"Visual/CreatureVisualDriver/CreatureVisual"), "the wolf is drawn by its model")
 	assert_null(wolf.get_node_or_null(^"Visual/HumanoidVisual"), "and not as a human")
+	assert_not_null(boar.get_node_or_null(^"Visual/CreatureMarker"), "the boar, without a model, by its marker")
 	var visual: HumanoidVisual = brute.get_node_or_null(^"Visual/HumanoidVisual") as HumanoidVisual
 	if assert_not_null(visual, "the brute is a humanoid"):
 		assert_eq(visual.profile_override.id, &"bandit_brute", "with the profile of its variant")
