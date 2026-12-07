@@ -45,6 +45,15 @@ func (a *apply) write(ctx context.Context, tx pgx.Tx) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
+	// The split of the attribute points (format 2), in the order of attributeKeys: con, dex, foc, int, str.
+	// A format 1 body does not touch it.
+	if sec.format == FormatVersion {
+		at := sec.attributes
+		if _, err := tx.Exec(ctx, `update character_progress set attr_str = $2, attr_dex = $3, attr_int = $4,
+				attr_foc = $5, attr_con = $6 where character_id = $1`, id, at[4], at[1], at[3], at[2], at[0]); err != nil {
+			return 0, err
+		}
+	}
 	seqs, err := a.writeWallets(ctx, tx)
 	if err != nil {
 		return 0, err

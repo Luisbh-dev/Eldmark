@@ -5,19 +5,25 @@ extends RefCounted
 ## per field (§3.1): race and appearance, position, health, played time, level, inventory, currencies and CMB-30
 ## timers belong here.
 ## [br][br]
-## [b]JSON[/b] ([code]progress_format[/code] 1): every id ([code]uid[/code], [code]seed[/code]) is a decimal string
-## (platform.md §4.1) and the remaining integers are exact numbers ([ProgressJson]). [method to_claim_dictionary]
-## gives the claim's shape, with the read-only fields ([code]race_id[/code], [code]appearance[/code],
-## [code]starter_template_id[/code] and [code]location.saved_at_unix[/code]); [method to_dictionary], the save's,
-## without them (S1 rejects them). [method from_dictionary] reads the claim's, strictly: on a missing or unknown key,
-## a mismatched type or an out-of-range value it returns null without logging engine errors. The validity of the
+## [b]JSON[/b] ([code]progress_format[/code] 2, [docs/advancement.md] §13.1): every id ([code]uid[/code], [code]seed[/code])
+## is a decimal string (platform.md §4.1) and the remaining integers are exact numbers ([ProgressJson]). Format 1, without
+## [member attributes], is still read (a claim from a platform that has not been updated) and gives a split of zeros.
+## [method to_claim_dictionary] gives the claim's shape, with the read-only fields ([code]race_id[/code],
+## [code]appearance[/code], [code]starter_template_id[/code] and [code]location.saved_at_unix[/code]); [method to_dictionary],
+## the save's, without them (S1 rejects them). [method from_dictionary] reads the claim's, strictly: on a missing or unknown
+## key, a mismatched type or an out-of-range value it returns null without logging engine errors. The validity of the
 ## appearance for its race and realm is checked by [method ProgressService.prepare] (§7.2). Server only: no clock.
 
 ## [code]progress_format[/code]; equal to [constant ZonePlatform.RECORD_FORMAT] (checked by
 ## [code]test_progress_record[/code]).
-const FORMAT: int = 1
+const FORMAT: int = 2
+## The previous [code]progress_format[/code], which is read: it has no [member attributes].
+const LEGACY_FORMAT: int = 1
 ## Keys of the save shape ([method to_dictionary]), in alphabetical order.
-const SAVE_KEYS: Array[String] = ["active_weapon_slot", "bag_slots", "health", "items", "level", "location",
+const SAVE_KEYS: Array[String] = ["active_weapon_slot", "attributes", "bag_slots", "health", "items", "level", "location",
+		"played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets", "xp_total"]
+## Those of [constant LEGACY_FORMAT]: the same without [code]attributes[/code].
+const LEGACY_SAVE_KEYS: Array[String] = ["active_weapon_slot", "bag_slots", "health", "items", "level", "location",
 		"played_seconds", "progress_format", "realm_points", "starter_granted", "timers", "wallets", "xp_total"]
 ## Those that only go in the claim (§3.4).
 const CLAIM_ONLY_KEYS: Array[String] = ["appearance", "race_id", "starter_template_id"]
@@ -40,9 +46,12 @@ const APPEARANCE_BASE64_PATTERN: String = "^[A-Za-z0-9+/]{10}[AEIMQUYcgkosw048]=
 var race_id: StringName = &""
 ## The 8 B of [CharacterAppearance] (§7.2). Read-only.
 var appearance: PackedByteArray = PackedByteArray([0, 0, 0, 0, 0, 0, 0, 0])
-## 1–60 and always [code]LevelCurve.level_for(xp_total)[/code] (I8).
+## Level 1–60 and always [code]LevelCurve.level_for(xp_total)[/code] (I8).
 var level: int = 1
 var xp_total: int = 0
+## Points spent in each attribute, in the order of [constant AttributeRules.IDS] (INV-14): each ≥ 0 and their sum
+## at most [method AttributeRules.points_at] of [member level]. Not stored as free points: they are derived.
+var attributes: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
 ## They rise with gameplay merits and only fall when those are reverted (I9).
 var realm_points: int = 0
 ## The loaded time plus the time played since registration.
@@ -117,7 +126,16 @@ func to_dictionary() -> Dictionary:
 		"wallets": wallet_list,
 		"items": item_list,
 		"timers": timer_list,
+		"attributes": attributes_dictionary(),
 	}
+
+
+## The split as it goes in the JSON: [code]{"str": n, "dex": n, "int": n, "foc": n, "con": n}[/code].
+func attributes_dictionary() -> Dictionary:
+	var result: Dictionary = {}
+	for index: int in AttributeRules.COUNT:
+		result[String(AttributeRules.IDS[index])] = attributes[index]
+	return result
 
 
 ## The claim shape (§3.4): [method to_dictionary] with the read-only fields and, if there is a position,
@@ -135,21 +153,24 @@ func to_claim_dictionary(saved_at_unix: int) -> Dictionary:
 ## Reads the claim shape (§3.4) with the definitions of [param db] (null = [method ItemDatabase.shared]); null if it
 ## does not fit: a missing or unknown key, an id that is not a decimal string (an id as a number is not valid) or that
 ## exceeds 2^53 − 1, an integer that is not exact or is out of range, an appearance that is not 8 B in base64, level
-## and XP that do not satisfy I8 with [method LevelCurve.shared], a repeated or nonexistent currency, an item that
+## and XP that do not satisfy I8 with [method LevelCurve.shared], a split that does not satisfy INV-14
+## ([method AttributeRules.is_valid]), a repeated or nonexistent currency, an item that
 ## cannot be read ([method ItemInstance.from_dictionary]) or does not fit where it is (container 0 or 1, bag slot
 ## below [code]bag_slots[/code], in equipment only weapons in slots 0 and 1), two items with the same [code]uid[/code]
-## or in the same slot, or an invalid timer (key, repeated, more than 16).
+## or in the same slot, or an invalid timer (key, repeated, more than 16). [code]progress_format[/code] 1 is read as
+## a split of zeros.
 static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecord:
 	if db == null:
 		db = ItemDatabase.shared()
-	if data.size() != SAVE_KEYS.size() + CLAIM_ONLY_KEYS.size():
+	if not ProgressJson.is_int(data.get("progress_format"), LEGACY_FORMAT, FORMAT):
 		return null
-	for key: String in SAVE_KEYS + CLAIM_ONLY_KEYS:
+	var keys: Array[String] = SAVE_KEYS if int(data["progress_format"]) == FORMAT else LEGACY_SAVE_KEYS
+	if data.size() != keys.size() + CLAIM_ONLY_KEYS.size():
+		return null
+	for key: String in keys + CLAIM_ONLY_KEYS:
 		if not data.has(key):
 			return null
 	var record := ProgressRecord.new()
-	if not ProgressJson.is_int(data["progress_format"], FORMAT, FORMAT):
-		return null
 	if not _is_text_id(data["race_id"], false) or not _is_text_id(data["starter_template_id"], true):
 		return null
 	record.race_id = StringName(data["race_id"])
@@ -170,6 +191,8 @@ static func from_dictionary(data: Dictionary, db: ItemDatabase) -> ProgressRecor
 	record.level = int(data["level"])
 	record.xp_total = int(data["xp_total"])
 	if curve.level_for(record.xp_total) != record.level:
+		return null
+	if int(data["progress_format"]) == FORMAT and not _read_attributes(data["attributes"], record):
 		return null
 	record.realm_points = int(data["realm_points"])
 	record.played_seconds = int(data["played_seconds"])
@@ -200,6 +223,7 @@ func equals(other: ProgressRecord) -> bool:
 			and starter_template_id == other.starter_template_id and starter_granted == other.starter_granted \
 			and active_weapon_slot == other.active_weapon_slot and health == other.health \
 			and location == other.location and wallets == other.wallets and timers == other.timers \
+			and attributes == other.attributes \
 			and inventory.equals(other.inventory)
 
 
@@ -210,6 +234,7 @@ func duplicate_record() -> ProgressRecord:
 	copy.appearance = appearance.duplicate()
 	copy.level = level
 	copy.xp_total = xp_total
+	copy.attributes = attributes.duplicate()
 	copy.realm_points = realm_points
 	copy.played_seconds = played_seconds
 	copy.bag_slots = bag_slots
@@ -242,6 +267,28 @@ static func _matches(pattern: String, text: String) -> bool:
 		regex.compile(pattern)
 		_regexes[pattern] = regex
 	return regex.search(text) != null
+
+
+# The split of the attribute points (INV-14): five exact integers ≥ 0 whose sum is at most the points of the level;
+# false if it is not one (an unknown key, a missing one, a value that is not an integer or is negative, or too many).
+static func _read_attributes(value: Variant, record: ProgressRecord) -> bool:
+	if typeof(value) != TYPE_DICTIONARY:
+		return false
+	var data: Dictionary = value
+	if data.size() != AttributeRules.COUNT:
+		return false
+	var spent := PackedInt32Array()
+	spent.resize(AttributeRules.COUNT)
+	var most: int = AttributeRules.points_at(AttributeRules.MAX_LEVEL)
+	for index: int in AttributeRules.COUNT:
+		var key: String = String(AttributeRules.IDS[index])
+		if not data.has(key) or not ProgressJson.is_int(data[key], 0, most):
+			return false
+		spent[index] = int(data[key])
+	if not AttributeRules.is_valid(spent, record.level):
+		return false
+	record.attributes = spent
+	return true
 
 
 # The 8 B of an appearance in canonical base64; empty if it is not one (without passing invalid input through

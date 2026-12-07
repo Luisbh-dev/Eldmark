@@ -49,7 +49,8 @@ const WEAPON_ATTRIBUTES: Dictionary[StringName, Vector2i] = {
 
 ## Level used by the formulas (60 in a normalized zone, the real one elsewhere).
 var level: int = 1
-## Total of each attribute (base + spent + affixes), in the order STR, DEX, INT, FOC, CON.
+## Total of each attribute (base + spent), in the order STR, DEX, INT, FOC, CON. The affixes that add points to
+## the sheet (PRG-20) will need their own field so that [method spent] does not count them.
 var attributes: PackedInt32Array = PackedInt32Array([5, 5, 5, 5, 5])
 ## Primary and secondary attribute index of the active weapon.
 var primary: int = STR

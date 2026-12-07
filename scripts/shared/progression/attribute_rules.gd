@@ -67,13 +67,37 @@ static func totals_of(spent: PackedInt32Array) -> PackedInt32Array:
 	return totals
 
 
-## The spent points of [param totals] (never negative).
+## The spent points of [param totals] (never negative). The totals are base plus spent today; when affixes add points
+## to the sheet (PRG-20), they have to be kept apart from the spent ones, or they would count as spent here.
 static func spent_of(totals: PackedInt32Array) -> PackedInt32Array:
 	var spent := PackedInt32Array()
 	spent.resize(COUNT)
 	for index: int in COUNT:
 		spent[index] = maxi((totals[index] if index < totals.size() else BASE) - BASE, 0)
 	return spent
+
+
+## [param spent] without the points that do not fit at [param level], so that the result satisfies [method is_valid]
+## (when a GM lowers the level): taken from the attribute with the most points, ties to the lowest index. A value
+## that is not a split of five values gives five zeros.
+static func trim_to_level(spent: PackedInt32Array, level: int) -> PackedInt32Array:
+	var out := PackedInt32Array()
+	out.resize(COUNT)
+	if spent.size() != COUNT:
+		return out
+	var excess: int = -points_at(level)
+	for index: int in COUNT:
+		out[index] = maxi(spent[index], 0)
+		excess += out[index]
+	while excess > 0:
+		var most: int = 0
+		for index: int in range(1, COUNT):
+			if out[index] > out[most]:
+				most = index
+		var taken: int = mini(out[most], excess)
+		out[most] -= taken
+		excess -= taken
+	return out
 
 
 ## Gold a reassignment costs at [param level]: free up to [constant FREE_RESPEC_LEVEL], 5 · L from then on

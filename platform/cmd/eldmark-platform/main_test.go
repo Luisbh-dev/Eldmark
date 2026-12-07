@@ -309,7 +309,7 @@ func TestServeMountsTheInternalAPI(t *testing.T) {
 	base := "http://" + a.InternalAddr()
 	status, body := internalRequest(t, http.MethodPost, base+"/internal/v1/zone-instances", "token", `{"world_id": 1,
 		"zone_id": "vado_gris", "channel": 0, "public_host": "127.0.0.1", "public_port": 24600, "realms": [1, 2],
-		"build_id": "b", "protocol_version": `+strconv.Itoa(gamedata.MustLoad().ProtocolVersion)+`, "record_format": 1,
+		"build_id": "b", "protocol_version": `+strconv.Itoa(gamedata.MustLoad().ProtocolVersion)+`, "record_format": 2,
 		"max_players": 64, "dtls_cert_pem": null, "dtls_name": null, "replace": false}`)
 	id, _ := body["zone_instance_id"].(string)
 	if status != 200 || id == "" || body["env"] != "test" {

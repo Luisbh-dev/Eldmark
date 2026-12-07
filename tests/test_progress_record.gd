@@ -1,18 +1,21 @@
 extends TestCase
-## Tests of [ProgressRecord] (docs/progression.md §3.4 and §15 P5a): the format is the one the zone declares when
-## registering, the round trip through [method ProgressRecord.to_claim_dictionary], [method JSON.stringify],
-## [method JSON.parse_string] and [method ProgressRecord.from_dictionary] field by field (with position and without), the
-## ids as strings (an id as a number is not valid), integers rewritten as [code]820.0[/code], null for every key
-## that is missing or unknown and every out-of-range value, and [method ProgressRecord.to_dictionary] without the
-## read-only fields.
+## Tests of [ProgressRecord] (docs/progression.md §3.4 and §15 P5a; `progress_format` 2 of docs/advancement.md §13.1,
+## PRG-48): the format is the one the zone declares when registering, the round trip through
+## [method ProgressRecord.to_claim_dictionary], [method JSON.stringify], [method JSON.parse_string] and
+## [method ProgressRecord.from_dictionary] field by field (with position and without), the attribute split and INV-14,
+## format 1 read as a split of zeros, the ids as strings (an id as a number is not valid), integers rewritten as
+## [code]820.0[/code], null for every key that is missing or unknown and every out-of-range value, and
+## [method ProgressRecord.to_dictionary] without the read-only fields.
 
 const SAVED_AT: int = 1793282400
 ## The appearance from the §3.4 example (valid for race_vardheim, §19.4).
 const APPEARANCE_B64: String = "AQAAAQEDAgE="
+## The split of the rich record: 10 points, which is what level 6 gives.
+const SPENT: Array[int] = [4, 2, 0, 0, 4]
 
 
-# A record with everything: level 6 with 12345 XP (I8), position, health, currencies, items in the bag and in the equipment
-# and timers. [param with_location]: with position (and its saved_at_unix) or without it.
+# A record with everything: level 6 with 12345 XP (I8), the attribute split, position, health, currencies, items in the
+# bag and in the equipment and timers. [param with_location]: with position (and its saved_at_unix) or without it.
 func _rich_record(with_location: bool = true) -> ProgressRecord:
 	var db: ItemDatabase = ItemDatabase.shared()
 	var record: ProgressRecord = ProgressRecord.new_character()
@@ -22,6 +25,7 @@ func _rich_record(with_location: bool = true) -> ProgressRecord:
 	record.starter_granted = true
 	record.level = 6
 	record.xp_total = 12345
+	record.attributes = PackedInt32Array(SPENT)
 	record.realm_points = 420
 	record.played_seconds = 5400
 	record.active_weapon_slot = 1
@@ -58,7 +62,7 @@ func _assert_same(actual: ProgressRecord, expected: ProgressRecord, label: Strin
 		return
 	for field: String in ["race_id", "appearance", "level", "xp_total", "realm_points", "played_seconds",
 			"bag_slots", "starter_template_id", "starter_granted", "active_weapon_slot", "health", "location",
-			"wallets", "timers"]:
+			"wallets", "timers", "attributes"]:
 		assert_eq(actual.get(field), expected.get(field), "%s: %s" % [label, field])
 	assert_true(actual.inventory.equals(expected.inventory), "%s: the inventory, item by item" % label)
 	assert_true(actual.equals(expected), "%s: equals" % label)
@@ -79,10 +83,12 @@ func test_new_character_has_the_defaults() -> void:
 	assert_true(record.location.is_empty() and record.timers.is_empty() and record.inventory.all_items().is_empty(),
 			"without position, timers or items")
 	assert_eq(record.wallets, PackedInt64Array([0, 0, 0]), "currencies at 0 (index = currency)")
+	assert_eq(record.attributes, PackedInt32Array([0, 0, 0, 0, 0]), "nothing spent in the attributes")
 	var data: Dictionary = record.to_dictionary()
 	assert_eq([data["health"], data["location"]], [null, null], "health and location null in JSON")
 	assert_eq(data["wallets"], [{"currency": 1, "balance": 0}, {"currency": 2, "balance": 0}],
 			"one balance per currency, in order")
+	assert_eq(data["attributes"], {"str": 0, "dex": 0, "int": 0, "foc": 0, "con": 0}, "the split by name")
 
 
 func test_round_trip_through_json_with_location() -> void:
@@ -105,7 +111,7 @@ func test_round_trip_through_json_without_location() -> void:
 
 
 func test_the_claim_example_of_the_document_reads() -> void:
-	# The §3.4 example as is (with the ids as strings and the integers as numbers).
+	# The §3.4 example as is (with the ids as strings and the integers as numbers): format 1, which has no split.
 	var text: String = '{"progress_format": 1, "race_id": "race_vardheim", "appearance": "AQAAAQEDAgE=", \
 "starter_template_id": "squire", "starter_granted": true, "level": 6, "xp_total": 12345, "realm_points": 420, \
 "played_seconds": 5400, "bag_slots": 30, "active_weapon_slot": 0, "health": 820, "location": {"zone_id": \
@@ -120,6 +126,17 @@ null, "rarity": 0, "bound": true, "seed": "0", "affixes": []}, {"uid": "1027", "
 		assert_eq(record.inventory.get_item(InventoryState.ContainerId.BAG, 1).count, 3, "the potion in the bag")
 		assert_eq(record.timers, {"unstuck": 1793282700}, "the timer")
 		assert_eq(record.location["saved_at_unix"], 1793282400, "saved_at_unix")
+		assert_eq(record.attributes, PackedInt32Array([0, 0, 0, 0, 0]), "format 1 has no split: zeros")
+
+
+func test_format_1_is_read_as_a_split_of_zeros() -> void:
+	var data: Dictionary = _through_json(_rich_record())
+	data.erase("attributes")
+	data["progress_format"] = ProgressRecord.LEGACY_FORMAT
+	var record: ProgressRecord = ProgressRecord.from_dictionary(data, null)
+	if assert_not_null(record, "format 1 without attributes is read"):
+		assert_eq(record.attributes, PackedInt32Array([0, 0, 0, 0, 0]), "nothing spent")
+		assert_eq(record.level, 6, "and everything else as it was")
 
 
 func test_to_dictionary_has_no_read_only_fields() -> void:
@@ -203,11 +220,14 @@ func test_missing_unknown_and_out_of_range_values_are_null() -> void:
 
 
 const BROKEN_CASES: Array[String] = [
-	"una clave de más", "ops en la reclamación", "progress_format 2", "nivel que no cuadra con la XP (I8)", "nivel 0",
+	"una clave de más", "ops en la reclamación", "progress_format 3", "progress_format 1 con atributos",
+	"nivel que no cuadra con la XP (I8)", "nivel 0",
 	"nivel 61", "XP negativa", "XP por encima del tope", "puntos de reino negativos", "bag_slots 0", "bag_slots 121",
 	"ranura activa 2", "starter_granted como número", "vida por encima del máximo", "vida negativa", "raza vacía",
 	"raza con mayúsculas", "plantilla como número", "apariencia de 7 B", "apariencia de 9 B",
 	"apariencia que no es base64", "apariencia en base64 no canónico", "apariencia como lista",
+	"atributo negativo", "atributo por encima de lo que da el nivel", "atributos de más", "atributo que no es entero",
+	"atributos con una clave de más", "atributos sin con", "atributos como lista",
 	"location sin saved_at_unix", "location con una clave de más", "location sin zona", "location con la x en texto",
 	"location como lista", "canal negativo", "moneda repetida", "moneda que no existe", "saldo por encima del tope",
 	"saldo negativo", "monedero con una clave de más", "objeto en el banco", "objeto fuera de la bolsa",
@@ -226,8 +246,26 @@ func _break(data: Dictionary, label: String) -> void:
 			data["mood"] = 1
 		"ops en la reclamación":
 			data["ops"] = []
-		"progress_format 2":
-			data["progress_format"] = 2
+		"progress_format 3":
+			data["progress_format"] = 3
+		"progress_format 1 con atributos":
+			data["progress_format"] = 1
+		"atributo negativo":
+			data["attributes"]["str"] = -1
+		"atributo por encima de lo que da el nivel":
+			data["attributes"]["con"] = 7
+		"atributos de más":
+			data["attributes"]["str"] = 4
+			data["attributes"]["dex"] = 2
+			data["attributes"]["con"] = 5
+		"atributo que no es entero":
+			data["attributes"]["dex"] = 2.5
+		"atributos con una clave de más":
+			data["attributes"]["luck"] = 1
+		"atributos sin con":
+			(data["attributes"] as Dictionary).erase("con")
+		"atributos como lista":
+			data["attributes"] = [4, 2, 0, 0, 4]
 		"nivel que no cuadra con la XP (I8)":
 			data["level"] = 9
 		"nivel 0":

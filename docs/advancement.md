@@ -928,10 +928,12 @@ one INV-8.
 ### 13.3 Database (migration 0011, [platform.md](platform.md) §20)
 
 Two migrations. **0011** (applied, `-- irreversible`) only changes the `check` of `level` to 1-60, recomputes `level` from `xp_total`
-(§1.2) and brings the XP above the cap to its total. **0012**, the next free one, is PRG-48: it adds to `character_progress` five columns `attr_*` (smallint 0-118), `specialization_id`, `spec_changes` and `veteran_xp`; admits
-currency 3 in `character_wallets`; and creates `character_masteries`, `character_talents` (`nodes text[]`, ≤ 20) and
+(§1.2) and brings the XP above the cap to its total. **0012** (applied) is the first part of PRG-48: it adds to `character_progress`
+the five columns `attr_*` (smallint 0-118). The rest — `specialization_id`, `spec_changes` and `veteran_xp`, currency 3 in
+`character_wallets`, and the tables `character_masteries`, `character_talents` (`nodes text[]`, ≤ 20) and
 `character_loadouts` (`abilities text[]`, ≤ 3), all with a cascading foreign key to `characters`, like the state tables of
-[progression.md](progression.md) §3.3. About 1 KB more of JSON per character (it fits in the 1 MB body).
+[progression.md](progression.md) §3.3 — arrives in the migrations that follow, each with the catalog it needs (PRG-18, PRG-19,
+PRG-49); the numbering is sequential. About 1 KB more of JSON per character (it fits in the 1 MB body).
 
 ### 13.4 Go checks
 

@@ -51,26 +51,36 @@ func (s *Store) Create(ctx context.Context, tx pgx.Tx, _ int16, characterID int6
 	return nil
 }
 
-// record is the claim's ProgressRecord (progression.md §3.4), with keys in the zone's order
+// record is the claim's ProgressRecord (progression.md §3.4, progress_format 2), with keys in the zone's order
 // (encoding/json writes them in the struct's order; the order matters to nobody, but this way the
 // diff reads well).
 type record struct {
-	ActiveWeaponSlot  int            `json:"active_weapon_slot"`
-	Appearance        string         `json:"appearance"`
-	BagSlots          int            `json:"bag_slots"`
-	Health            *int64         `json:"health"`
-	Items             []recordItem   `json:"items"`
-	Level             int            `json:"level"`
-	Location          *recordPlace   `json:"location"`
-	PlayedSeconds     int64          `json:"played_seconds"`
-	ProgressFormat    int            `json:"progress_format"`
-	RaceID            string         `json:"race_id"`
-	RealmPoints       int64          `json:"realm_points"`
-	StarterGranted    bool           `json:"starter_granted"`
-	StarterTemplateID string         `json:"starter_template_id"`
-	Timers            []recordTimer  `json:"timers"`
-	Wallets           []recordWallet `json:"wallets"`
-	XPTotal           int64          `json:"xp_total"`
+	ActiveWeaponSlot  int              `json:"active_weapon_slot"`
+	Appearance        string           `json:"appearance"`
+	Attributes        recordAttributes `json:"attributes"`
+	BagSlots          int              `json:"bag_slots"`
+	Health            *int64           `json:"health"`
+	Items             []recordItem     `json:"items"`
+	Level             int              `json:"level"`
+	Location          *recordPlace     `json:"location"`
+	PlayedSeconds     int64            `json:"played_seconds"`
+	ProgressFormat    int              `json:"progress_format"`
+	RaceID            string           `json:"race_id"`
+	RealmPoints       int64            `json:"realm_points"`
+	StarterGranted    bool             `json:"starter_granted"`
+	StarterTemplateID string           `json:"starter_template_id"`
+	Timers            []recordTimer    `json:"timers"`
+	Wallets           []recordWallet   `json:"wallets"`
+	XPTotal           int64            `json:"xp_total"`
+}
+
+// recordAttributes is the split of the attribute points (advancement.md §13.1): what is spent in each one.
+type recordAttributes struct {
+	Con int `json:"con"`
+	Dex int `json:"dex"`
+	Foc int `json:"foc"`
+	Int int `json:"int"`
+	Str int `json:"str"`
 }
 
 type recordPlace struct {
@@ -129,12 +139,14 @@ func (s *Store) loadRecord(ctx context.Context, q persistence.Querier, character
 	var inCombat bool
 	var savedAt *time.Time
 	var level, bagSlots, activeSlot int16
+	var str, dex, intelligence, foc, con int16
 	err := q.QueryRow(ctx, `select race_id, appearance, starter_template_id, starter_granted, level, xp_total,
 			realm_points, played_seconds, bag_slots, health, active_weapon_slot, last_zone_id, last_channel, pos_x,
-			pos_y, pos_z, yaw, last_in_combat, saved_at
+			pos_y, pos_z, yaw, last_in_combat, saved_at, attr_str, attr_dex, attr_int, attr_foc, attr_con
 		from character_progress where character_id = $1`, characterID).Scan(&rec.RaceID, &appearance,
 		&rec.StarterTemplateID, &rec.StarterGranted, &level, &rec.XPTotal, &rec.RealmPoints, &rec.PlayedSeconds,
-		&bagSlots, &health, &activeSlot, &zoneID, &channel, &x, &y, &z, &yaw, &inCombat, &savedAt)
+		&bagSlots, &health, &activeSlot, &zoneID, &channel, &x, &y, &z, &yaw, &inCombat, &savedAt,
+		&str, &dex, &intelligence, &foc, &con)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil, persistence.ErrNotFound
 	}
@@ -143,6 +155,7 @@ func (s *Store) loadRecord(ctx context.Context, q persistence.Querier, character
 	}
 	rec.Appearance = base64.StdEncoding.EncodeToString(appearance)
 	rec.Level, rec.BagSlots, rec.ActiveWeaponSlot = int(level), int(bagSlots), int(activeSlot)
+	rec.Attributes = recordAttributes{Con: int(con), Dex: int(dex), Foc: int(foc), Int: int(intelligence), Str: int(str)}
 	if health != nil {
 		h := int64(*health)
 		rec.Health = &h

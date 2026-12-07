@@ -382,6 +382,15 @@ func add_xp(amount: int, source: int) -> ProgressionRules.XpResult:
 	return result
 
 
+## The split of the attribute points (PRG-17, INV-14): [param spent] in the order of [constant AttributeRules.IDS],
+## each ≥ 0 and their sum at most the points of the character's level. false, and nothing changes, if it is not one.
+func spend_attributes(spent: PackedInt32Array) -> bool:
+	if not AttributeRules.is_valid(spent, record.level):
+		return false
+	record.attributes = spent.duplicate()
+	return true
+
+
 ## The consumable charges (§4.4): [code]min(15, count_of(def))[/code] of each one from
 ## [method ItemDatabase.consumable_definition], packed as [member CombatState.consumable_charges].
 func charges() -> int:
@@ -644,13 +653,13 @@ func _snapshot(live: Live) -> Dictionary:
 		"starter_granted": record.starter_granted, "bag_slots": record.bag_slots,
 		"active_weapon_slot": _effective_active_slot(slot), "wallets": record.wallets.duplicate(),
 		"revision": revision, "timers": record.timers.duplicate(), "location": location.duplicate(),
-		"health": health,
+		"health": health, "attributes": record.attributes.duplicate(),
 	}
 
 
 static func _differs(now: Dictionary, confirmed: Dictionary) -> bool:
 	for key: String in ["level", "xp_total", "realm_points", "starter_granted", "bag_slots", "active_weapon_slot",
-			"wallets", "revision", "timers", "health"]:
+			"wallets", "revision", "timers", "health", "attributes"]:
 		if now.get(key) != confirmed.get(key):
 			return true
 	var here: Dictionary = now.get("location", {})

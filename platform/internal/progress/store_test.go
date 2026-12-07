@@ -22,8 +22,10 @@ func TestCreateLoad(t *testing.T) {
 	c := loadCases(t)
 	w := newWorld(t, c)
 	fresh := w.load(42)
-	want := map[string]any{"progress_format": json.Number("1"), "race_id": "race_vardheim",
+	want := map[string]any{"progress_format": json.Number("2"), "race_id": "race_vardheim",
 		"appearance": "AQAAAQEAAgE=", "starter_template_id": "squire", "starter_granted": false,
+		"attributes": map[string]any{"str": json.Number("0"), "dex": json.Number("0"), "int": json.Number("0"),
+			"foc": json.Number("0"), "con": json.Number("0")},
 		"level": json.Number("1"), "xp_total": json.Number("0"), "realm_points": json.Number("0"),
 		"played_seconds": json.Number("0"), "bag_slots": json.Number("30"), "active_weapon_slot": json.Number("0"),
 		"health": nil, "location": nil, "items": []any{}, "timers": []any{},

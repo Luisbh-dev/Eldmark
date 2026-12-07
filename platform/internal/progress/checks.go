@@ -18,8 +18,8 @@ import (
 	"eldmark/platform/internal/zones"
 )
 
-// The save checks S2–S7 (progression.md §13.3) over the already parsed section (S1, section.go) and
-// the character's state in the database, locked. They run in order and the first that fails gives
+// The save checks S2–S7 and S9 (progression.md §13.3 and advancement.md §13.4) over the already parsed section (S1,
+// section.go) and the character's state in the database, locked. They run in order and the first that fails gives
 // the check of the *persistence.InvalidSaveError; S8 (write.go) writes.
 
 // Limits of S2, S5 and S7.
@@ -129,8 +129,8 @@ type apply struct {
 	realmReverted map[int64]bool
 }
 
-// Apply implements persistence.ProgressStore: S1 (the section), S2–S7 (against the database, with
-// the character's state locked) and S8 (the write). A failure of S1–S7 is a
+// Apply implements persistence.ProgressStore: S1 (the section), S2–S7 and S9 (against the database, with
+// the character's state locked) and S8 (the write). A failure of S1–S7 or S9 is a
 // *persistence.InvalidSaveError and writes nothing; a database error in S8 is classified by the
 // caller (platform.md §7.3). It returns the new save_version.
 func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, progress json.RawMessage) (int64, error) {
@@ -148,7 +148,7 @@ func (s *Store) Apply(ctx context.Context, tx pgx.Tx, key persistence.SaveKey, p
 		return 0, err
 	}
 	for _, check := range []func() error{a.checkLedger, a.checkItems, a.checkSnapshot, a.checkProgress,
-		a.checkTimers} {
+		a.checkTimers, a.checkAttributes} {
 		if err := check(); err != nil {
 			return 0, err
 		}
@@ -745,6 +745,26 @@ func (a *apply) checkTimers() error {
 			return checkError("S7", "el temporizador %q acaba a más de 7 días (%d)", t.key, t.endsAt)
 		}
 		seen[t.key] = true
+	}
+	return nil
+}
+
+// checkAttributes is S9 (INV-14, advancement.md §13.4): in a format 2 body, each spent attribute point is ≥ 0 and
+// their sum is at most the points the level gives. A format 1 body has no split and leaves the stored one alone.
+func (a *apply) checkAttributes() error {
+	if a.sec.format != FormatVersion {
+		return nil
+	}
+	limit := int64(a.s.rules.LevelCurve.AttributePointsPerLevel) * (a.sec.level - 1)
+	var sum int64
+	for i, v := range a.sec.attributes {
+		if v < 0 || v > limit {
+			return checkError("S9", "el atributo %s tiene %d puntos (0–%d)", attributeKeys[i], v, limit)
+		}
+		sum += v
+	}
+	if sum > limit {
+		return checkError("S9", "el reparto suma %d puntos y el nivel %d da %d", sum, a.sec.level, limit)
 	}
 	return nil
 }

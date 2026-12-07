@@ -32,7 +32,7 @@ func (z *Zone) Do(method, path string, body any) *Response {
 func (z *Zone) RegisterBody(overrides map[string]any) map[string]any {
 	body := map[string]any{"world_id": z.Scope.WorldID, "zone_id": z.Scope.ZoneID, "channel": z.Scope.Channel,
 		"public_host": "203.0.113.5", "public_port": 24600 + int(z.Scope.Channel), "realms": []int{1, 2},
-		"build_id": "build-1", "protocol_version": Protocol, "record_format": 1, "max_players": 64,
+		"build_id": "build-1", "protocol_version": Protocol, "record_format": 2, "max_players": 64,
 		"dtls_cert_pem": nil, "dtls_name": nil, "replace": false}
 	for k, v := range overrides {
 		if v == nil {

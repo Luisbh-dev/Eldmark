@@ -34,7 +34,7 @@ func TestApplyFixtures(t *testing.T) {
 			}
 		})
 	}
-	for _, check := range []string{"applied", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"} {
+	for _, check := range []string{"applied", "S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"} {
 		if checks[check] == 0 {
 			t.Errorf("no step expects %s", check)
 		}
@@ -574,5 +574,44 @@ func TestApplyOpShape(t *testing.T) {
 				t.Fatalf("%s, expected S2", got)
 			}
 		})
+	}
+}
+
+// The split of the attribute points (INV-14, S9; advancement.md §13.4): what the zone saves comes back in the claim
+// and in the columns, a format 1 body is applied without touching it, and a split the level does not allow is S9.
+func TestApplyAttributes(t *testing.T) {
+	c := loadCases(t)
+	w := newWorld(t, c)
+	for i := 0; i < 3; i++ {
+		_, body := c.step(t, "valid_format_1_keeps_the_split", i)
+		if got, _ := w.apply(42, body); got != "applied" {
+			t.Fatalf("step %d: %s", i, got)
+		}
+	}
+	saved, ok := w.load(42)["attributes"].(map[string]any)
+	if !ok {
+		t.Fatal("the claim has no attributes")
+	}
+	for key, want := range map[string]string{"str": "4", "dex": "2", "int": "0", "foc": "0", "con": "4"} {
+		if got := saved[key].(json.Number).String(); got != want {
+			t.Errorf("%s: %s, expected %s", key, got, want)
+		}
+	}
+	if n := w.count(`select count(*) from character_progress where character_id = 42 and attr_str = 4 and attr_dex = 2
+		and attr_int = 0 and attr_foc = 0 and attr_con = 4`); n != 1 {
+		t.Fatalf("columns: %d", n)
+	}
+	// One point too many and a negative one: S9, and the columns do not change.
+	_, spent := c.step(t, "valid_attributes", 1)
+	for name, change := range map[string]func(m map[string]any){
+		"one point too many": func(m map[string]any) { m["attributes"].(map[string]any)["con"] = json.Number("5") },
+		"a negative point":   func(m map[string]any) { m["attributes"].(map[string]any)["str"] = json.Number("-1") },
+	} {
+		if got, _ := w.apply(42, edit(t, spent, change)); got != "S9" {
+			t.Errorf("%s: %s", name, got)
+		}
+	}
+	if n := w.count(`select count(*) from character_progress where character_id = 42 and attr_str = 4 and attr_con = 4`); n != 1 {
+		t.Fatalf("the rejected saves changed the columns: %d", n)
 	}
 }

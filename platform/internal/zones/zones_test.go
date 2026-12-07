@@ -127,8 +127,10 @@ func TestRegisterValidation(t *testing.T) {
 	}
 	platformtest.Expect(t, z.Register(map[string]any{"world_id": "1"}), 400, "bad_request")
 	platformtest.Expect(t, z.Register(map[string]any{"desconocido": true}), 400, "bad_request")
-	// A record_format that is not admitted or a protocol below the minimum: 409 schema_mismatch.
-	platformtest.Expect(t, z.Register(map[string]any{"record_format": 2}), 409, "schema_mismatch")
+	// A record_format that is not admitted (the previous one, or a later one the platform does not know) or a
+	// protocol below the minimum: 409 schema_mismatch.
+	platformtest.Expect(t, z.Register(map[string]any{"record_format": 1}), 409, "schema_mismatch")
+	platformtest.Expect(t, z.Register(map[string]any{"record_format": 3}), 409, "schema_mismatch")
 	platformtest.Expect(t, z.Register(map[string]any{"protocol_version": platformtest.Protocol - 1}), 409, "schema_mismatch")
 	platformtest.Expect(t, z.Register(map[string]any{"channel": 0.0, "max_players": 64.0}), 200, "")
 }

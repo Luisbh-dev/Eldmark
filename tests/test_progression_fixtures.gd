@@ -5,7 +5,7 @@ extends TestCase
 ## cases are well formed: at least one per check, valid steps read as a record with
 ## consistent operations, and S3 and S4 (repeated here as a reference) give what each case says.
 
-const CHECKS: Array[String] = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8"]
+const CHECKS: Array[String] = ["S1", "S2", "S3", "S4", "S5", "S6", "S7", "S8", "S9"]
 const APPLIED: String = "applied"
 
 
@@ -114,7 +114,7 @@ func test_s3_and_s4_agree_with_each_case() -> void:
 				"S4":
 					assert_true(s3, "%s: passes S3" % label)
 					assert_false(s4, "%s: fails S4" % label)
-				"S5", "S6", "S7", "S8":
+				"S5", "S6", "S7", "S8", "S9":
 					assert_true(s3 and s4, "%s: passes S3 and S4" % label)
 
 

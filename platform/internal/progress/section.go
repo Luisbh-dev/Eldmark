@@ -17,8 +17,16 @@ import (
 // read-only fields and with the journal (ops). parseSection reads it with the rules of S1; the
 // other checks look at these already parsed types.
 
-// FormatVersion is the progress_format that is accepted (ProgressRecord.FORMAT, the zone's record_format).
-const FormatVersion = 1
+// FormatVersion is the progress_format that the zone writes and that the platform returns the claims in
+// (ProgressRecord.FORMAT, the zone's record_format); LegacyFormatVersion is the previous one, which has no
+// attributes and is still applied in a save (a retry from a zone that had not been updated yet).
+const (
+	FormatVersion       = 2
+	LegacyFormatVersion = 1
+)
+
+// attributesKey is the key of the split of the attribute points (format 2; docs/advancement.md §13.1).
+const attributesKey = "attributes"
 
 // maxChannel is the largest channel (last_channel smallint).
 const maxChannel = math.MaxInt16
@@ -37,6 +45,8 @@ var (
 	opKeys    = []string{"actor_account_id", "detail", "items", "kind", "ledger", "note", "op_id", "ref_op_id"}
 	entryKeys = []string{"balance_after", "currency", "delta", "reason", "ref_id", "ref_kind"}
 	eventKeys = []string{"count_delta", "def_id", "reason", "uid"}
+	// attributeKeys are the five attributes of the split (AttributeRules.IDS), in alphabetical order.
+	attributeKeys = []string{"con", "dex", "foc", "int", "str"}
 	// Only in the claim (progression.md §3.4): in a save they are an S1 error.
 	readOnlyKeys         = map[string]bool{"race_id": true, "appearance": true, "starter_template_id": true}
 	readOnlyLocationKeys = map[string]bool{"saved_at_unix": true}
@@ -44,6 +54,7 @@ var (
 
 // section is the progress section of a save, already parsed.
 type section struct {
+	format           int64
 	level            int64
 	xpTotal          int64
 	realmPoints      int64
@@ -57,6 +68,8 @@ type section struct {
 	items            []item
 	timers           []timer
 	ops              []op
+	// attributes are the points spent in each attribute, in the order of attributeKeys (format 2 only).
+	attributes [5]int64
 }
 
 type location struct {
@@ -119,6 +132,13 @@ type object struct {
 // readObject reads raw as an object with exactly the keys keys: a missing one, an unknown one or
 // one from readOnly (read-only) is an S1 error.
 func readObject(raw json.RawMessage, path string, keys []string, readOnly map[string]bool) (object, error) {
+	return readObjectWithOptional(raw, path, keys, readOnly, nil)
+}
+
+// readObjectWithOptional is readObject with keys that may be present but are not required (the caller
+// checks whether they are).
+func readObjectWithOptional(raw json.RawMessage, path string, keys []string, readOnly map[string]bool,
+	optional []string) (object, error) {
 	o := object{path: path}
 	trimmed := bytes.TrimSpace(raw)
 	if len(trimmed) == 0 || trimmed[0] != '{' {
@@ -132,7 +152,7 @@ func readObject(raw json.RawMessage, path string, keys []string, readOnly map[st
 		if readOnly[k] {
 			return o, s1(path, "%s es de solo lectura (solo va en la reclamación)", k)
 		}
-		if !containsString(keys, k) {
+		if !containsString(keys, k) && !containsString(optional, k) {
 			extra = append(extra, k)
 		}
 	}
@@ -229,13 +249,13 @@ func (o object) list(key string) ([]json.RawMessage, error) {
 	return v, nil
 }
 
-// parseSection is S1 (progression.md §13.3): progress_format 1, known keys and none read-only, ids
-// as strings from 1 to 2^53 − 1 (seed and ref_id from 0), all other integers exact and
+// parseSection is S1 (progression.md §13.3): progress_format 2 (or 1, without attributes), known keys and none
+// read-only, ids as strings from 1 to 2^53 − 1 (seed and ref_id from 0), all other integers exact and
 // location.zone_id equal to zoneID (that of the instance that claimed). The ranges of each field
-// are checked by S2–S7; here only what has no other check (the channel and the coordinates, which
+// are checked by S2–S7 and S9; here only what has no other check (the channel and the coordinates, which
 // the database would not accept) and that detail is an object that fits in jsonb.
 func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
-	o, err := readObject(raw, "progress", sectionKeys, readOnlyKeys)
+	o, err := readObjectWithOptional(raw, "progress", sectionKeys, readOnlyKeys, []string{attributesKey})
 	if err != nil {
 		return nil, err
 	}
@@ -243,10 +263,18 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	if err != nil {
 		return nil, err
 	}
-	if format != FormatVersion {
-		return nil, s1("progress.progress_format", "es %d y solo se admite %d", format, FormatVersion)
+	if format != FormatVersion && format != LegacyFormatVersion {
+		return nil, s1("progress.progress_format", "es %d y solo se admiten %d y %d", format, LegacyFormatVersion,
+			FormatVersion)
 	}
-	sec := &section{}
+	_, hasAttributes := o.fields[attributesKey]
+	switch {
+	case format == FormatVersion && !hasAttributes:
+		return nil, s1("progress.attributes", "falta en un cuerpo en formato %d", FormatVersion)
+	case format == LegacyFormatVersion && hasAttributes:
+		return nil, s1("progress.attributes", "no existe en un cuerpo en formato %d", LegacyFormatVersion)
+	}
+	sec := &section{format: format}
 	for _, f := range []struct {
 		key string
 		dst *int64
@@ -280,7 +308,28 @@ func parseSection(raw json.RawMessage, zoneID string) (*section, error) {
 	if sec.ops, err = parseList(o, "ops", parseOp); err != nil {
 		return nil, err
 	}
+	if hasAttributes {
+		if sec.attributes, err = parseAttributes(o.fields[attributesKey]); err != nil {
+			return nil, err
+		}
+	}
 	return sec, nil
+}
+
+// parseAttributes reads the split of the attribute points: an object with the five attributes as exact
+// integers (S1); whether they are a valid split is S9.
+func parseAttributes(raw json.RawMessage) ([5]int64, error) {
+	var out [5]int64
+	o, err := readObject(raw, "progress.attributes", attributeKeys, nil)
+	if err != nil {
+		return out, err
+	}
+	for i, key := range attributeKeys {
+		if out[i], err = o.int(key); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }
 
 // parseList reads list key of o with parse, element by element.

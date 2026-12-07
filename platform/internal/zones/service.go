@@ -24,8 +24,9 @@ import (
 	"eldmark/platform/internal/sanctions"
 )
 
-// Progress record formats that this platform admits (record_format, §7.1).
-var supportedRecordFormats = []int64{1}
+// Progress record formats that this platform admits on registration (record_format, §7.1): the one it returns the
+// claims in, which is the one the zone reads. A save in the previous format is still applied (S1).
+var supportedRecordFormats = []int64{2}
 
 // LostAfter is how many heartbeats can be missed before an instance is considered lost (§5.3).
 const LostAfter = config.LostAfterHeartbeats

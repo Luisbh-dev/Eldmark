@@ -821,11 +821,13 @@ func after_gm_change(net_id: int, changed: Array[Vector2i], weapons_changed: boo
 
 
 ## After a GM level change of [param net_id] (who had [param old_level]) at tick [param s]: the level on the entity (the
-## following SPAWNs) and, if it goes up, the LEVEL_UP (§6.3). PROGRESS_UPDATE goes out in [method flush].
+## following SPAWNs), the attribute split trimmed to the points of the new level when it goes down (INV-14, so that the
+## save stays valid) and, if it goes up, the LEVEL_UP (§6.3). PROGRESS_UPDATE goes out in [method flush].
 func after_level_change(net_id: int, old_level: int, s: int) -> void:
 	var player: PlayerProgress = _players.get(net_id)
 	if player == null or player.record.level == old_level:
 		return
+	player.record.attributes = AttributeRules.trim_to_level(player.record.attributes, player.record.level)
 	var entity: NetEntity = _entity(net_id)
 	if entity != null:
 		entity.level = player.record.level

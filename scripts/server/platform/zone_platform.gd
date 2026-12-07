@@ -31,7 +31,7 @@ signal fatal_error(error: String)
 
 ## [code]record_format[/code] of the record (§7.1): [code]ProgressRecord.FORMAT[/code] has the same value
 ## (progression.md §3.4, checked by its P5a).
-const RECORD_FORMAT: int = 1
+const RECORD_FORMAT: int = 2
 ## Platform environments.
 const ENV_DEV: StringName = &"dev"
 const ENV_TEST: StringName = &"test"

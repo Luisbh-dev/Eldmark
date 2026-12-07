@@ -1,7 +1,7 @@
 class_name SaveFixtures
 extends RefCounted
 ## The shared cases for the save checks (docs/progression.md §13.3): sequences of [code]progress[/code]
-## sections with their expected result, valid and invalid (at least one per check, S1–S8), which
+## sections with their expected result, valid and invalid (at least one per check, S1–S9), which
 ## the Go store test reads ([code]TestApply*[/code], progression.md P7) and which
 ## [code]tests/test_progression_fixtures.gd[/code] regenerates so that they do not diverge. The valid sections come from
 ## [PlayerProgress] (the kit, drinking, refilling, earning gold and merits, XP, DESTROY, a GM action, a reversal...); the
@@ -220,12 +220,18 @@ static func _cases() -> Array:
 	var flow := Flow.new()
 	var kit: Dictionary = flow.kit()
 	var play: Dictionary = flow.play()
+	# The split of the attribute points (PRG-17, INV-14): level 6 gives 10 points, and the record carries them.
+	var attributes := Flow.new()
+	var attributes_kit: Dictionary = attributes.kit()
+	attributes.player.add_xp(LevelCurve.shared().total_to(6), ProgressMessages.XpSource.GM)
+	assert(attributes.player.spend_attributes(PackedInt32Array([4, 2, 0, 0, 4])))
+	var spent: Dictionary = attributes.save()
 	var ok: String = "applied"
 	cases.append(_case("valid_kit_and_play", "El kit de la primera entrada (STARTER_KIT) y un rato de juego: GAMEPLAY "
 			+ "agregada (CONSUME, CAMP_REFILL, oro de PNJ, méritos de PvP con puntos de reino), PLAYER (DESTROY) y GM",
 			[[42, kit, ok], [42, play, ok]]))
-	cases.append_array(_valid_cases(kit))
-	cases.append_array(_s1_cases(kit, play))
+	cases.append_array(_valid_cases(kit, attributes_kit, spent))
+	cases.append_array(_s1_cases(kit, play, attributes_kit, spent, flow.gm_op_id))
 	cases.append_array(_s2_cases(kit, play, flow.gm_op_id))
 	cases.append_array(_s3_cases(kit, play))
 	cases.append_array(_s4_cases(kit, play))
@@ -233,12 +239,21 @@ static func _cases() -> Array:
 	cases.append_array(_s6_cases(kit, play))
 	cases.append_array(_s7_cases(kit, play))
 	cases.append_array(_s8_cases(kit))
+	cases.append_array(_s9_cases(attributes_kit, spent))
 	return cases
 
 
-static func _valid_cases(kit: Dictionary) -> Array:
+static func _valid_cases(kit: Dictionary, attributes_kit: Dictionary, spent: Dictionary) -> Array:
 	var cases: Array = []
 	var ok: String = "applied"
+	cases.append(_case("valid_attributes", "El reparto de los 10 puntos del nivel 6 (4 STR, 2 DEX, 4 CON): S9 lo admite",
+			[[42, attributes_kit, ok], [42, spent, ok]]))
+	# A zone that does not know the attributes (format 1) keeps the stored split.
+	var legacy: Dictionary = _changed(spent, func(p: Dictionary) -> void:
+		p.erase("attributes")
+		p["progress_format"] = 1)
+	cases.append(_case("valid_format_1_keeps_the_split", "Un cuerpo en formato 1 (sin attributes): se aplica y no toca "
+			+ "el reparto guardado", [[42, attributes_kit, ok], [42, spent, ok], [42, legacy, ok]]))
 	# Moving, equipping and splitting leave no events; merging removes a uid without an event.
 	var moves := Flow.new()
 	var moves_kit: Dictionary = moves.kit()
@@ -303,11 +318,12 @@ static func _valid_cases(kit: Dictionary) -> Array:
 	return cases
 
 
-static func _s1_cases(kit: Dictionary, play: Dictionary) -> Array:
+static func _s1_cases(kit: Dictionary, play: Dictionary, attributes_kit: Dictionary, spent: Dictionary,
+		_gm_op_id: int) -> Array:
 	var cases: Array = []
 	var ok: String = "applied"
 	var rows: Array = [
-		["s1_progress_format", "progress_format 2", func(p: Dictionary) -> void: p["progress_format"] = 2],
+		["s1_progress_format", "progress_format 3", func(p: Dictionary) -> void: p["progress_format"] = 3],
 		["s1_unknown_key", "Una clave que no existe", func(p: Dictionary) -> void: p["mood"] = 1],
 		["s1_read_only_race", "race_id es de solo lectura", func(p: Dictionary) -> void:
 			p["race_id"] = "race_vardheim"],
@@ -325,6 +341,23 @@ static func _s1_cases(kit: Dictionary, play: Dictionary) -> Array:
 	]
 	for row: Array in rows:
 		cases.append(_case(row[0], row[1], [[42, kit, ok], [42, _changed(play, row[2]), "S1"]]))
+	# The shape of the split (format 2): what is not an object with the five exact integers is S1, not S9.
+	var attribute_rows: Array = [
+		["s1_attributes_missing", "Un cuerpo en formato 2 sin attributes",
+			func(p: Dictionary) -> void: p.erase("attributes")],
+		["s1_attributes_in_format_1", "attributes en un cuerpo en formato 1",
+			func(p: Dictionary) -> void: p["progress_format"] = 1],
+		["s1_attributes_unknown_key", "Una clave de más en attributes",
+			func(p: Dictionary) -> void: p["attributes"]["luck"] = 1],
+		["s1_attributes_missing_key", "Una clave de menos en attributes",
+			func(p: Dictionary) -> void: (p["attributes"] as Dictionary).erase("con")],
+		["s1_attributes_not_an_integer", "Un punto que no es un número entero",
+			func(p: Dictionary) -> void: p["attributes"]["dex"] = 2.5],
+		["s1_attributes_not_an_object", "attributes que no es un objeto",
+			func(p: Dictionary) -> void: p["attributes"] = [4, 2, 0, 0, 4]],
+	]
+	for row: Array in attribute_rows:
+		cases.append(_case(row[0], row[1], [[42, attributes_kit, ok], [42, _changed(spent, row[2]), "S1"]]))
 	return cases
 
 
@@ -561,3 +594,17 @@ static func _s8_cases(kit: Dictionary) -> Array:
 	return [_case("s8_uid_of_another_character", "El kit de otro personaje con los mismos uid nuevos (otro op_id): "
 			+ "S4 y S5 miran los de cada personaje, y la clave primaria de item_instances choca al insertar",
 			[[42, kit, "applied"], [43, other, "S8"]])]
+
+
+# S9 (INV-14): each spent value ≥ 0 and their sum at most the points of the level. The shape is S1.
+static func _s9_cases(attributes_kit: Dictionary, spent: Dictionary) -> Array:
+	var cases: Array = []
+	var ok: String = "applied"
+	var rows: Array = [
+		["s9_negative", "Un punto negativo", func(p: Dictionary) -> void: p["attributes"]["str"] = -1],
+		["s9_too_many", "Un punto de más (11 con los 10 del nivel 6)", func(p: Dictionary) -> void:
+			p["attributes"]["con"] = 5],
+	]
+	for row: Array in rows:
+		cases.append(_case(row[0], row[1], [[42, attributes_kit, ok], [42, _changed(spent, row[2]), "S9"]]))
+	return cases

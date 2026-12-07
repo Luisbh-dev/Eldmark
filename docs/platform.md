@@ -870,7 +870,7 @@ order. An expired deadline is not a response: a save remains the same body until
 | `POST /internal/v1/zone-instances/{id}/live` | — | 204; becomes `live` and `enter` already offers it |
 | `POST /internal/v1/zone-instances/{id}/heartbeat` | `{players, characters: [{character_id, lease_id}]}` | `{now_unix, revoked: [{character_id, lease_id, reason, text}], mutes: [{account_id, until_unix}], maintenance: {at_unix, message} \| null}` |
 | `DELETE /internal/v1/zone-instances/{id}` | — | 204; `stopped` and frees whatever is left |
-| `POST /internal/v1/claims` | `{zone_instance_id, ticket_id, character_id}` | `{lease_id, instance_status, account: {account_id, role, muted_until_unix, ignored_account_ids}, character: {character_id, world_id, realm, name}, progress, pvp}`: `realm` is the code (§4.1), `progress` the complete `ProgressRecord` of progression.md §3.4 (`ProgressStore.Load`, `progress_format` 1) and `pvp` the totals of §8 |
+| `POST /internal/v1/claims` | `{zone_instance_id, ticket_id, character_id}` | `{lease_id, instance_status, account: {account_id, role, muted_until_unix, ignored_account_ids}, character: {character_id, world_id, realm, name}, progress, pvp}`: `realm` is the code (§4.1), `progress` the complete `ProgressRecord` of progression.md §3.4 (`ProgressStore.Load`, `progress_format` 2) and `pvp` the totals of §8 |
 | `PUT /internal/v1/characters/{id}/state` | §7.3 | `{applied, duplicate, save_version, instance_status}` |
 | `POST /internal/v1/saves` | `{zone_instance_id, saves: [§7.3]}` | All or none (trade and mail, phase 6): all new or all repeated; a mix → 409 `seq_conflict` |
 | `POST /internal/v1/characters/{id}/release` | `{zone_instance_id, lease_id}` | 204, without saving (the client never got to appear: after the claim's 200 or in `LOADING`, §5.2; or after an `invalid_save`) |
@@ -990,13 +990,15 @@ weapons, the active weapon, health and long cooldowns) is also in progression.md
 has no section of its own here.
 
 **Formats.** `save_format` (1) versions the envelope of §7.3 and belongs to this document. `progress.progress_format`
-(1) versions the section and is the `record_format` that the zone declares on registration:
-`ZonePlatform.RECORD_FORMAT` (1), which exists since P4 even though `ProgressRecord` arrives in progression.md P5a;
-`ProgressRecord.FORMAT` (progression.md §3.4) has the same value and a P5a test enforces it. Compatibility is decided
-only at registration: if the platform does not admit that `record_format`, 409 `schema_mismatch` and the zone exits
-with code 1 (§8). In a save, a different `progress_format` is a bug on our side: 400 `invalid_save` (S1). Rows are
-columns: a new format is new code in `internal/progress` (progression.md P7) and, if needed, a migration (§2.4), not a
-conversion on read.
+versions the section and is the `record_format` that the zone declares on registration: `ZonePlatform.RECORD_FORMAT`,
+which exists since P4 even though `ProgressRecord` arrives in progression.md P5a; `ProgressRecord.FORMAT` (progression.md
+§3.4, advancement.md §13.1) has the same value and a P5a test enforces it. It is 2 since PRG-48 (the record carries the
+split of the attribute points) and it is the only one the platform admits on registration, because it is the one it
+returns the claims in; a save in format 1 (a retry from a zone that was still running) is applied without touching the
+stored split. Compatibility is decided at registration: if the platform does not admit that `record_format`, 409
+`schema_mismatch` and the zone exits with code 1 (§8). In a save, any other `progress_format` is a bug on our side: 400
+`invalid_save` (S1). Rows are columns: a new format is new code in `internal/progress` (progression.md P7) and, if
+needed, a migration (§2.4), not a conversion on read.
 
 ### 7.2 When it is saved
 | Moment | How |
@@ -1042,7 +1044,8 @@ conversion on read.
 ```json
 {"save_format": 1, "character_id": "41", "zone_instance_id": "…", "lease_id": "…", "seq": 17, "reason": 1,
  "release_lease": false,
- "progress": {"progress_format": 1, "level": 7, "…": "ProgressRecord from progression.md §3.4 without the read-only fields",
+ "progress": {"progress_format": 2, "level": 7, "attributes": {"str": 12, "dex": 0, "int": 0, "foc": 0, "con": 0},
+              "…": "ProgressRecord from progression.md §3.4 without the read-only fields",
               "ops": [{"op_id": "5120", "kind": 2, "…": "progression.md §9.3"}]},
  "pvp": {"kills": 3, "deaths": 1, "assists": 0, "captures": 1, "gate_damage": 450, "defend_s": 120}}
 ```

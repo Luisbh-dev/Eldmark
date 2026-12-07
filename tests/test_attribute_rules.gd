@@ -39,8 +39,30 @@ func test_reassigning_is_free_until_19_and_costs_5_l_from_20() -> void:
 	assert_eq(AttributeRules.respec_cost(60), 300, "300 at the cap")
 
 
+func test_the_curve_and_the_migration_agree_with_the_rules() -> void:
+	var curve: LevelCurve = LevelCurve.shared()
+	assert_eq(curve.attribute_points_per_level, AttributeRules.POINTS_PER_LEVEL, "the curve gives the same per level")
+	assert_eq(curve.level_cap, AttributeRules.MAX_LEVEL, "and the same cap")
+	assert_eq(AttributeRules.points_at(curve.level_cap), 118,
+			"which is what the attr_* columns of migration 0012 accept (0-118)")
+
+
 func test_thresholds() -> void:
 	assert_eq(AttributeRules.threshold_of(24), 0)
 	assert_eq(AttributeRules.threshold_of(25), 25)
 	assert_eq(AttributeRules.threshold_of(99), 75)
 	assert_eq(AttributeRules.threshold_of(123), 100)
+
+
+func test_trimming_to_a_lower_level() -> void:
+	var spent := PackedInt32Array([4, 2, 0, 0, 4])
+	assert_eq(AttributeRules.trim_to_level(spent, 6), spent, "10 points at level 6: nothing to take")
+	assert_eq(AttributeRules.trim_to_level(spent, 5), PackedInt32Array([2, 2, 0, 0, 4]),
+			"8 points at level 5: taken from the one with the most")
+	assert_eq(AttributeRules.trim_to_level(spent, 1), PackedInt32Array([0, 0, 0, 0, 0]), "nothing fits at level 1")
+	assert_true(AttributeRules.is_valid(AttributeRules.trim_to_level(spent, 3), 3), "the result is a valid split")
+	assert_eq(AttributeRules.trim_to_level(PackedInt32Array([3, 3, 0, 0, 0]), 2), PackedInt32Array([0, 2, 0, 0, 0]),
+			"a tie: the lowest index first, then what is left from the next one")
+	assert_eq(AttributeRules.trim_to_level(PackedInt32Array([1, 2]), 10), PackedInt32Array([0, 0, 0, 0, 0]),
+			"something that is not a split")
+	assert_eq(spent, PackedInt32Array([4, 2, 0, 0, 4]), "the input is not changed")
