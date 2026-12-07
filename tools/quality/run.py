@@ -444,8 +444,13 @@ def area_zona(ctx):
     definition = ROOT / "data" / "zones" / ("%s.tres" % zone)
     registered = definition.exists() and re.search(r'^gameplay_scene = "[^"]+"', definition.read_text(encoding="utf-8"), re.M)
     wants = lambda step: not ctx.steps or step in ctx.steps
-    # A zone with a gameplay scene in its definition is built by its own generator; the others are built here if needed.
-    if "build" in ctx.steps or (not ctx.steps and not built and not registered):
+    # A zone with a gameplay scene in its definition is built by its own generator; the others are built here if
+    # needed. Asking for the build step of a zone that has its own generator is refused: the kit's builder writes
+    # the versioned scene (scenes/world/zones/<id>/<id>.tscn) and would drop what the generator does not produce.
+    if registered and "build" in ctx.steps:
+        print("[zona] %s is built by its own generator (its versioned scene is not rewritten by the kit); "
+              "the build step is skipped." % zone)
+    elif "build" in ctx.steps or (not ctx.steps and not built and not registered):
         run_godot(ctx, "zona_%s_build" % zone, ["--headless", "--path", ROOT, "-s", "res://tools/zones/build_zone.gd", "--",
                                                 "--zone=%s" % zone], timeout=1800)
     if wants("plan"):

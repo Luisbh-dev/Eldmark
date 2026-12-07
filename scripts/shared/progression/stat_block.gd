@@ -30,9 +30,6 @@ const REFERENCE_ATTRIBUTE_TOTAL: int = 143
 const REFERENCE_PRIMARY: int = 75
 const REFERENCE_SECONDARY: int = 25
 const REFERENCE_CON: int = 33
-## Physical and elemental armor of the reference (medium set of item level 52).
-const ARMOR_REF: int = 393
-const ARMOR_ELEMENTAL_REF: int = 347
 ## Health at level 1 and the extra health gained by level 60.
 const HEALTH_BASE: int = 600
 const HEALTH_PER_LEVEL_SPAN: int = 301
@@ -67,7 +64,8 @@ var normalized: bool = false
 
 
 ## The reference character for [param weapon_id] ([code]&"squire"[/code] or [code]&"marksman"[/code]):
-## health 1000, damage factor 1.0, armor [constant ARMOR_REF].
+## health 1000, damage factor 1.0 and the reference armor of the [CombatRules] (the medium set of item level 52,
+## which is also the one the damage formula takes as reference, so the sheet cannot disagree with it).
 static func reference_for(weapon_id: StringName) -> StatBlock:
 	var pair: Vector2i = WEAPON_ATTRIBUTES.get(weapon_id, Vector2i(STR, DEX))
 	var block := StatBlock.new()
@@ -78,8 +76,9 @@ static func reference_for(weapon_id: StringName) -> StatBlock:
 	block.attributes[pair.y] = REFERENCE_SECONDARY
 	block.primary = pair.x
 	block.secondary = pair.y
-	block.armor = ARMOR_REF
-	block.armor_elemental = ARMOR_ELEMENTAL_REF
+	var rules: CombatRules = CombatCatalog.rules()
+	block.armor = rules.armor_reference
+	block.armor_elemental = rules.armor_reference_elemental
 	return block
 
 
@@ -161,14 +160,15 @@ func damage_factor() -> float:
 
 
 ## Multiplier on incoming physical damage relative to the reference, in thousandths:
-## [code](1000 + armor_ref) / (1000 + armor)[/code]. 1000 at the reference.
+## [code](1000 + armor_ref) / (1000 + armor)[/code], with the reference armor of the [CombatRules]. 1000 at the
+## reference.
 func physical_taken_milli() -> int:
-	return _taken_milli(ARMOR_REF, armor)
+	return _taken_milli(CombatCatalog.rules().armor_reference, armor)
 
 
 ## Same for elemental damage.
 func elemental_taken_milli() -> int:
-	return _taken_milli(ARMOR_ELEMENTAL_REF, armor_elemental)
+	return _taken_milli(CombatCatalog.rules().armor_reference_elemental, armor_elemental)
 
 
 static func _taken_milli(armor_ref: int, value: int) -> int:

@@ -23,12 +23,21 @@ func test_stamina_matches_the_combat_rules() -> void:
 	assert_eq(StatBlock.reference_for(&"squire").max_stamina(), rules.stamina_max, "stamina 1000 as today")
 
 
-func test_the_armor_reference_matches_the_combat_rules() -> void:
-	# The reference armor lives in two places (StatBlock and CombatRules): retuning one without the other
-	# would make the sheet disagree with the damage formula, so this fails.
-	var rules: CombatRules = load("res://data/combat/combat_rules.tres") as CombatRules
-	assert_eq(StatBlock.ARMOR_REF, rules.armor_reference, "physical reference armor")
-	assert_eq(StatBlock.ARMOR_ELEMENTAL_REF, rules.armor_reference_elemental, "elemental reference armor")
+func test_the_armor_reference_comes_from_the_combat_rules() -> void:
+	# The sheet has no reference armor of its own: it takes the one of the CombatRules, which is also the one
+	# the damage formula uses, so retuning the rules cannot leave the sheet disagreeing with it.
+	var rules: CombatRules = CombatCatalog.rules()
+	var reference: StatBlock = StatBlock.reference_for(&"squire")
+	assert_eq(reference.armor, rules.armor_reference, "the reference wears the rules' physical armor")
+	assert_eq(reference.armor_elemental, rules.armor_reference_elemental, "and its elemental armor")
+	assert_eq(reference.physical_taken_milli(), 1000, "so it takes the raw figure")
+	assert_eq(reference.elemental_taken_milli(), 1000, "elemental too")
+	var bare := StatBlock.new()
+	bare.armor = rules.armor_reference / 2
+	assert_true(bare.physical_taken_milli() > 1000, "half the reference armor takes more than the raw figure")
+	assert_eq(StatBlock.new().physical_taken_milli(),
+			(2 * (1000 + rules.armor_reference) * 1000 + 1000) / (2 * 1000),
+			"without equipment the multiplier is (1000 + reference) / 1000")
 
 
 func test_base_health_table() -> void:
