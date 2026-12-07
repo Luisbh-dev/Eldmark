@@ -670,6 +670,7 @@ func _setup_inventory() -> void:
 	var inventory: ClientInventory = _client.get_inventory()
 	_inventory_window.bind(inventory, _client.get_progress(), _split_dialog, _destroy_dialog)
 	_character_window.bind(inventory, _client.get_progress(), _inventory_window)
+	_character_window.bind_client(_client)
 	var config: ClientConfig = _client.get_config()
 	_character_window.set_identity(config.display_name if config != null else "",
 			config.realm if config != null else NetProtocol.Realm.NONE, _client.get_own_appearance())

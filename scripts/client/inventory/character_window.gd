@@ -3,8 +3,9 @@ extends UIWindow
 ## Character window (key C; docs/progression.md §11.1, UI-26): the 3D figure (a [SubViewport] with its own
 ## world, a still [PlayerCharacter] with [HumanoidVisual], its appearance and its weapons, which turns when dragged), the
 ## two weapon slots (the other five, grayed out with "Próximamente", coming soon), name, realm, level and XP bar, realm
-## and attribute points, and the [CombatRules] sheet (maximum health and stamina; in phase 5 it does not change with
-## equipment).
+## and attribute points, and the sheet of maximum health and stamina: the health is the player's real maximum, the one
+## the server sends in the own extra block of the snapshots ([method NetClient.get_max_health], PRG-01), and the
+## stamina the one of the [CombatRules].
 ## [br][br]
 ## The equipment slots are [InventorySlotView]s of the EQUIPMENT container and their gestures (drag, drop, double
 ## click, drop outside) are resolved by the [InventoryWindow] given in [method bind]: items are dragged from one window
@@ -39,6 +40,9 @@ const AMBIENT_COLOR: Color = Color(0.55, 0.55, 0.6, 1.0)
 
 var _inventory: ClientInventory = null
 var _progress: ClientProgress = null
+var _client: NetClient = null
+## Maximum health shown by [member _health_label] (to notice that it changes while the window is open).
+var _shown_max_health: int = 0
 var _gestures: InventoryWindow = null
 var _slots: Array[InventorySlotView] = []
 var _name_label: Label = null
@@ -159,6 +163,13 @@ func bind(inventory: ClientInventory, progress: ClientProgress, gestures: Invent
 	refresh()
 
 
+## Connects the window to the network client: its snapshots carry the player's real maximum health (PRG-01). Without
+## a client, or until the first extra block arrives, the sheet shows the maximum of the [CombatRules].
+func bind_client(client: NetClient) -> void:
+	_client = client
+	refresh()
+
+
 ## Name, realm (code from [enum NetProtocol.Realm]) and the 8 B of the player's appearance (those from their own
 ## SPAWN; invalid ones fall back to their realm's default, [method AppearanceApplier.resolve]).
 func set_identity(display_name: String, realm: int, appearance: PackedByteArray) -> void:
@@ -199,8 +210,17 @@ func refresh() -> void:
 	_realm_points_label.text = TEXT_REALM_POINTS % (_progress.get_realm_points() if _progress != null else 0)
 	_attribute_label.text = TEXT_ATTRIBUTE_POINTS % (_progress.get_attribute_points() if _progress != null else 0)
 	var rules: CombatRules = CombatCatalog.rules()
-	_health_label.text = TEXT_HEALTH % rules.health_max
+	_shown_max_health = _max_health(rules)
+	_health_label.text = TEXT_HEALTH % _shown_max_health
 	_stamina_label.text = TEXT_STAMINA % rules.stamina_max
+
+
+## The player's real maximum health (the server's, from the own extra block of the snapshots) or, without a client or
+## until it arrives, the maximum of [param rules].
+func _max_health(rules: CombatRules) -> int:
+	if _client != null and _client.has_health() and _client.get_max_health() > 0:
+		return _client.get_max_health()
+	return rules.health_max
 
 
 ## Equipment slot [param slot] ([enum InventoryState.EquipmentSlot]).
@@ -318,6 +338,15 @@ func _on_closed() -> void:
 	_dragging_preview = false
 	if is_instance_valid(_viewport):
 		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
+
+
+## The maximum health changes with the level and with the zone (normalized or not): while the window is open the
+## sheet is refreshed when the server's value changes.
+func _process(_delta: float) -> void:
+	if _client == null or not is_visible_in_tree():
+		return
+	if _shown_max_health != _max_health(CombatCatalog.rules()):
+		refresh()
 
 
 func _on_preview_input(event: InputEvent) -> void:
