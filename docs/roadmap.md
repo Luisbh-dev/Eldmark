@@ -92,6 +92,25 @@ The four pending decisions of the backlog: **P1** whether the generated zone dat
 about 50 hours to level 60 is right, **P3** whether the story works, and **P4** where wolves, boars and bears come
 from. Each one blocks a specific part of phase 6 (backlog.md, "Pending decisions").
 
+## What this is for
+
+Eldmark is a game, but the point of the repository is to be a reusable base for an MMORPG in Godot 4: an
+authoritative server with client-side prediction and lag compensation, independent zones, a data-driven combat,
+progression, inventory and persistence layer, and a Go platform with accounts, leases and saves. The content
+(realms, zones, NPCs, quests, art, tables) is what another game would replace; the pieces above are what it would
+keep. Every increment keeps that separation (shared, server and client never depend on each other) so the base
+stays usable.
+
+## Progress log (for the video log)
+
+Every batch is committed and pushed to `main` with its captures in `Eldmark-capturas/<date>_<batch>/` (outside the
+repository, next to it).
+
+| Date | Batch | What can be shown |
+|---|---|---|
+| 2026-12-05 | CV1 batch 1: the seven lanes | NPC nameplates with level and rank, interaction and dialogue, the level-up notice with its unlocks, the zone captures, the wolves with their model |
+| 2026-12-07 | Attributes and build persistence | The character window at level 25 with 48 attribute points (2 per level) and the real maximum health; the level 10 unlock notice; the wolves with their model; the bestiary gallery |
+
 ## How the work is picked
 
 1. From the current milestone, in the order of its list, respecting "Depends on".
