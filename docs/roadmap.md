@@ -60,11 +60,11 @@ first ones:
 |---|---|---|---|
 | 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve and the level rewards; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
 | 7 | PRG-01 Stat sheet and shared formulas | In progress | The client's character window already shows the player's real maximum health; what remains needs PRG-17, PRG-55, PRG-06 and MUN-13 |
-| 8 | PRG-17 Primary attributes | Open | Needs PRG-01 and PRG-48 |
-| 9 | PRG-18 Weapon mastery | Open | Needs PRG-48 |
+| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet and the persistence are in `main`; what remains is the network message, the allocation window (UI-74) and the passives of the thresholds |
+| 9 | PRG-18 Weapon mastery | Open | Needs the rest of PRG-48 |
 | 10 | PRG-19 Talent trees per weapon | Open | |
 | 11 | PRG-47 Level rewards table and unlock notices | Open | |
-| 12 | PRG-48 Build persistence: `progress_format` 2 | Open | Unlocks PRG-17 and PRG-18 |
+| 12 | PRG-48 Build persistence: `progress_format` 2 | In progress | The attributes are persisted (format 2, S9, migration 0012); masteries, talents, picks, specialization and the messages 0x60-0x62 come with their catalogs |
 | 13 | PRG-22 Experience sources and PvE curve | Open | |
 | 14 | PRG-51 Progression data validator and leveling simulator | Open | |
 | 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | |
