@@ -76,10 +76,14 @@ func TestMigrateCommands(t *testing.T) {
 		t.Fatalf("second up: %d %s", code, stdout)
 	}
 	code, stdout, _ = runWith(t, env, "migrate", "status")
-	if code != exitOK || strings.Count(stdout, "aplicada") != 8 || !strings.Contains(stdout, "UTC") {
+	if code != exitOK || strings.Count(stdout, "aplicada") != 9 || !strings.Contains(stdout, "UTC") {
 		t.Fatalf("status up to date: %d\n%s", code, stdout)
 	}
-	// 0011 is irreversible: a down stops at it and undoes nothing.
+	// 0012 is reversible: a down undoes it; 0011 is not, so the next one stops at it and undoes nothing.
+	if code, stdout, _ = runWith(t, env, "migrate", "down", "1"); code != exitOK ||
+		!strings.Contains(stdout, "Deshecha 0012_attributes") {
+		t.Fatalf("down 1: %d %q", code, stdout)
+	}
 	if code, _, stderr = runWith(t, env, "migrate", "down", "1"); code != exitError ||
 		!strings.Contains(stderr, "0011_level_cap_60 es irreversible") {
 		t.Fatalf("down 1 over an irreversible migration: %d %q", code, stderr)
