@@ -4,6 +4,8 @@
 
 ![Eldmark: the Vado Gris fort, with its stone keep and palisade on the hill, and the Solmarch wall behind](docs/screenshots/hero.jpg)
 
+**Website:** <https://eldmark-game.github.io/> — the project page: the legend of the Broken Crown, the three realms, the war map of Eldrun, a parry trial and a netcode lab.
+
 Three realms fight over the forts and castles of a central war zone. You pick a realm, level up inside its walls, and march out through its gate to take fortresses from the other two. Combat is third-person action in the style of New World: over-the-shoulder camera, crosshair aiming, no target lock, blocking and dodging. The server decides everything that matters; the client predicts what it can.
 
 > **Status: pre-alpha, a playable vertical slice.** One real zone (the Vado Gris frontier, with a capturable fort), accounts and character saves through a separate platform service, and the full network and combat stack underneath. It is a prototype, not a finished game: most of the world, the third realm's content and the siege layer are still ahead (see [Roadmap](#roadmap)).
