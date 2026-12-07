@@ -695,6 +695,8 @@ time, without the half-tick bias that applying them on the physics tick would ha
 | `0x53` | INVENTORY_SYNC_REQUEST (v7) | C→S | 3 | 1 B |
 | `0x54` | WALLET_UPDATE (v7) | S→C | 3 | 19 B, owner only |
 | `0x55` | PROGRESS_UPDATE (v7) | S→C | 3 | 25 B, owner only |
+| `0x60` | BUILD_REQUEST (v9) | C→S | 3 | 6 B (reset) or 11 B (5 × u8 spent) |
+| `0x61` | BUILD_STATE (v9) | S→C | 3 | 23 B, owner only: the split and its sheet |
 
 "v3" marks what protocol 3 adds (phase 4, [fortress.md](fortress.md#2-stateful-replication-object_state-gue-09)).
 "v5" marks what protocol 5 adds (chat and parties, [social.md](social.md#12-implementation-phase-4)).
@@ -704,6 +706,8 @@ and templates, [abilities.md 5](abilities.md#5-protocol-protocol_version--6)).
 [progression.md](progression.md) §12): each document writes here what its code adds.
 "v8" marks what protocol 8 adds or changes, the format of the server messages ([localization.md](localization.md) section 7):
 the **message block** (5.3), NOTICE (5.5) and the end of the system CHAT_MESSAGE.
+"v9" marks what protocol 9 adds, the build messages of [advancement.md](advancement.md) section 14 (PRG-48): `0x60` and
+`0x61`, today with the attribute points alone; `0x62` and the rest of the build come with PRG-18, PRG-19 and PRG-49.
 The size of an ENTITY_SPAWN depends on `kind` (see 5.5).
 
 The formats of `0x50`–`0x55` (v7) are from [progression.md](progression.md) §4.6 and §12 and live in

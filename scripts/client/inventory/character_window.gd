@@ -22,6 +22,14 @@ const TEXT_XP: String = "%s / %s XP"
 const TEXT_XP_CAP: String = "Nivel máximo"
 const TEXT_REALM_POINTS: String = "Puntos de reino: %d"
 const TEXT_ATTRIBUTE_POINTS: String = "Puntos de atributo: %d"
+const TEXT_FREE_POINTS: String = "Puntos libres: %d"
+const TEXT_APPLY: String = "Aplicar"
+const TEXT_RESET: String = "Reiniciar"
+## Name of each attribute, in the order of [constant AttributeRules.IDS].
+const TEXT_ATTRIBUTE_NAMES: Array[String] = ["Fuerza", "Destreza", "Inteligencia", "Enfoque", "Constitución"]
+## What the server answers to a BUILD_REQUEST ([enum ProgressMessages.BuildState.Result]).
+const TEXT_BUILD_RESULTS: Array[String] = ["", "Ese reparto no es válido", "No se puede en combate",
+		"Reasignar puntos cuesta oro desde el nivel 20 (aún no disponible)", "Demasiadas peticiones, espera un momento"]
 const TEXT_HEALTH: String = "Vida máxima: %d"
 const TEXT_STAMINA: String = "Resistencia máxima: %d"
 ## Name of each equipment slot ([enum InventoryState.EquipmentSlot]).
@@ -52,6 +60,23 @@ var _xp_bar: ProgressBar = null
 var _xp_label: Label = null
 var _realm_points_label: Label = null
 var _attribute_label: Label = null
+var _free_label: Label = null
+var _attribute_value_labels: Array[Label] = []
+var _minus_buttons: Array[Button] = []
+var _plus_buttons: Array[Button] = []
+var _apply_button: Button = null
+var _reset_button: Button = null
+var _build_notice: Label = null
+## The split being edited (points spent in each attribute); it starts from the server's and goes back to it with every
+## BUILD_STATE.
+var _pending_spent: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
+## The last BUILD_STATE seen (to notice a new one in [method refresh]).
+var _seen_build: ProgressMessages.BuildState = null
+## Id of the last BUILD_REQUEST sent (0 = none).
+var _request_id: int = 0
+## [code](message: ProgressMessages.BuildRequest) -> bool[/code]: sends the BUILD_REQUEST (set by the HUD; by default
+## it goes through [member _client]).
+var send_build: Callable = Callable()
 var _health_label: Label = null
 var _stamina_label: Label = null
 var _preview_container: SubViewportContainer = null
@@ -101,6 +126,44 @@ func _init() -> void:
 	_xp_label = _add_label(sheet, "XP", &"DimLabel")
 	_realm_points_label = _add_label(sheet, "PuntosReino", &"")
 	_attribute_label = _add_label(sheet, "PuntosAtributo", &"")
+	_free_label = _add_label(sheet, "PuntosLibres", &"DimLabel")
+	for index: int in AttributeRules.COUNT:
+		var row := HBoxContainer.new()
+		row.name = "Atributo%d" % index
+		sheet.add_child(row)
+		var attribute_name := Label.new()
+		attribute_name.text = TEXT_ATTRIBUTE_NAMES[index]
+		attribute_name.custom_minimum_size = Vector2(108.0, 0.0)
+		row.add_child(attribute_name)
+		var value := Label.new()
+		value.custom_minimum_size = Vector2(34.0, 0.0)
+		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		row.add_child(value)
+		var minus := Button.new()
+		minus.text = "-"
+		minus.pressed.connect(_on_attribute_step.bind(index, -1))
+		row.add_child(minus)
+		var plus := Button.new()
+		plus.text = "+"
+		plus.pressed.connect(_on_attribute_step.bind(index, 1))
+		row.add_child(plus)
+		_attribute_value_labels.append(value)
+		_minus_buttons.append(minus)
+		_plus_buttons.append(plus)
+	var build_buttons := HBoxContainer.new()
+	build_buttons.name = "BotonesBuild"
+	sheet.add_child(build_buttons)
+	_apply_button = Button.new()
+	_apply_button.text = TEXT_APPLY
+	_apply_button.pressed.connect(_on_apply_pressed)
+	build_buttons.add_child(_apply_button)
+	_reset_button = Button.new()
+	_reset_button.text = TEXT_RESET
+	_reset_button.pressed.connect(_on_reset_pressed)
+	build_buttons.add_child(_reset_button)
+	_build_notice = _add_label(sheet, "AvisoBuild", &"DimLabel")
+	_build_notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_build_notice.custom_minimum_size = Vector2(220.0, 0.0)
 	sheet.add_child(HSeparator.new())
 	_health_label = _add_label(sheet, "Vida", &"")
 	_stamina_label = _add_label(sheet, "Resistencia", &"")
@@ -208,11 +271,124 @@ func refresh() -> void:
 		_xp_label.text = TEXT_XP % [str(_progress.get_xp_in_level() if _progress != null else 0),
 				str(_progress.get_xp_to_next() if _progress != null else 0)]
 	_realm_points_label.text = TEXT_REALM_POINTS % (_progress.get_realm_points() if _progress != null else 0)
-	_attribute_label.text = TEXT_ATTRIBUTE_POINTS % (_progress.get_attribute_points() if _progress != null else 0)
+	# With the build, the points the level has given (the free ones are those minus what is spent).
+	var earned: int = _progress.get_attribute_points() if _progress != null else 0
+	if _progress != null and _progress.has_build():
+		earned = AttributeRules.points_at(_progress.get_level())
+	_attribute_label.text = TEXT_ATTRIBUTE_POINTS % earned
+	_refresh_attributes()
 	var rules: CombatRules = CombatCatalog.rules()
 	_shown_max_health = _max_health(rules)
 	_health_label.text = TEXT_HEALTH % _shown_max_health
 	_stamina_label.text = TEXT_STAMINA % rules.stamina_max
+
+
+## The attribute rows (UI-74): the totals being edited, the points still free and the buttons. A new BUILD_STATE puts
+## the split back to the server's one and, if it answers the last request, shows why it was refused.
+func _refresh_attributes() -> void:
+	var build: ProgressMessages.BuildState = _progress.get_build() if _progress != null else null
+	if build != _seen_build:
+		_seen_build = build
+		if build != null:
+			_pending_spent = build.spent.duplicate()
+			if build.request_id != 0 and build.request_id == _request_id:
+				_build_notice.text = TEXT_BUILD_RESULTS[clampi(build.code, 0, TEXT_BUILD_RESULTS.size() - 1)]
+	var can_send: bool = _can_send()
+	var left: int = _points_left()
+	_free_label.text = TEXT_FREE_POINTS % maxi(left, 0)
+	for index: int in AttributeRules.COUNT:
+		_attribute_value_labels[index].text = str(AttributeRules.BASE + _pending_spent[index])
+		_minus_buttons[index].disabled = not can_send or _pending_spent[index] <= 0
+		_plus_buttons[index].disabled = not can_send or left <= 0
+	_apply_button.disabled = not can_send or _pending_spent == (build.spent if build != null else _pending_spent)
+	_reset_button.disabled = not can_send or _pending_spent == PackedInt32Array([0, 0, 0, 0, 0])
+
+
+# Points still free with the split being edited: those the level gives minus what the server has, minus what was added.
+func _points_left() -> int:
+	var free: int = _progress.get_free_points() if _progress != null else 0
+	var build: ProgressMessages.BuildState = _progress.get_build() if _progress != null else null
+	for index: int in AttributeRules.COUNT:
+		free -= _pending_spent[index] - (build.spent[index] if build != null else 0)
+	return free
+
+
+# true if a BUILD_REQUEST can be sent: the server has sent the build and there is a client (or a sender).
+func _can_send() -> bool:
+	return _progress != null and _progress.has_build() and (_client != null or send_build.is_valid())
+
+
+## Adds a point to attribute [param index] (false if none is free or nothing can be sent).
+func add_attribute_point(index: int) -> bool:
+	if not _can_send() or index < 0 or index >= AttributeRules.COUNT or _points_left() <= 0:
+		return false
+	_pending_spent[index] += 1
+	refresh()
+	return true
+
+
+## Takes a point back from attribute [param index] (false if it has none spent or nothing can be sent).
+func remove_attribute_point(index: int) -> bool:
+	if not _can_send() or index < 0 or index >= AttributeRules.COUNT or _pending_spent[index] <= 0:
+		return false
+	_pending_spent[index] -= 1
+	refresh()
+	return true
+
+
+## The split being edited (points spent in each attribute).
+func get_pending_spent() -> PackedInt32Array:
+	return _pending_spent.duplicate()
+
+
+func get_free_label() -> Label:
+	return _free_label
+
+
+func get_attribute_value_label(index: int) -> Label:
+	return _attribute_value_labels[index]
+
+
+func get_apply_button() -> Button:
+	return _apply_button
+
+
+func get_reset_button() -> Button:
+	return _reset_button
+
+
+func get_build_notice() -> Label:
+	return _build_notice
+
+
+func _on_attribute_step(index: int, step: int) -> void:
+	if step > 0:
+		add_attribute_point(index)
+	else:
+		remove_attribute_point(index)
+
+
+func _on_apply_pressed() -> void:
+	_send_build(ProgressMessages.BuildRequest.spend(_next_request_id(), _pending_spent))
+
+
+func _on_reset_pressed() -> void:
+	_send_build(ProgressMessages.BuildRequest.reset(_next_request_id()))
+
+
+func _next_request_id() -> int:
+	_request_id = (_request_id % 0xFFFFFFFE) + 1
+	return _request_id
+
+
+func _send_build(message: ProgressMessages.BuildRequest) -> void:
+	var sent: bool = false
+	if send_build.is_valid():
+		sent = send_build.call(message)
+	elif _client != null:
+		sent = _client.send_build_request(message)
+	if not sent:
+		_build_notice.text = "Sin conexión con el servidor"
 
 
 ## The player's real maximum health (the server's, from the own extra block of the snapshots) or, without a client or

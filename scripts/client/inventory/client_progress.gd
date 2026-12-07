@@ -20,6 +20,8 @@ var _last_gained: int = 0
 var _last_source: int = ProgressMessages.XpSource.STATE
 var _has_progress: bool = false
 var _has_wallet: bool = false
+## The last BUILD_STATE (the split of the attribute points and its sheet); null until the first one.
+var _build: ProgressMessages.BuildState = null
 
 
 ## Balance of currency [param code] ([enum Currency.Code]); 0 if it has not arrived yet.
@@ -56,6 +58,25 @@ func get_realm_points() -> int:
 ## Unspent attribute points.
 func get_attribute_points() -> int:
 	return _attribute_points
+
+
+## The last BUILD_STATE: the points spent in each attribute and the sheet derived from them; null until the first one.
+func get_build() -> ProgressMessages.BuildState:
+	return _build
+
+
+## true since the first BUILD_STATE.
+func has_build() -> bool:
+	return _build != null
+
+
+## Points still to spend: those the level gives minus the spent ones (derived, as on the server).
+func get_free_points() -> int:
+	var spent: int = 0
+	if _build != null:
+		for value: int in _build.spent:
+			spent += value
+	return ProgressionRules.attribute_points(LevelCurve.shared(), _level, spent)
 
 
 ## What was gained in the last PROGRESS_UPDATE and its source ([enum ProgressMessages.XpSource]).
@@ -113,6 +134,14 @@ func on_level_up(level: int) -> void:
 	changed.emit()
 
 
+## A BUILD_STATE (protocol 9): the split of the attribute points and its sheet.
+func on_build_state(state: ProgressMessages.BuildState) -> void:
+	if state == null:
+		return
+	_build = state
+	changed.emit()
+
+
 ## Forgets everything (end of the session).
 func clear() -> void:
 	_balances.clear()
@@ -125,4 +154,5 @@ func clear() -> void:
 	_last_source = ProgressMessages.XpSource.STATE
 	_has_progress = false
 	_has_wallet = false
+	_build = null
 	changed.emit()

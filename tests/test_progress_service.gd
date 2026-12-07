@@ -1021,3 +1021,67 @@ func test_a_squire_with_the_bow_in_weapon_two_respawns_with_it_and_saves_valid()
 	combat = _combat(net_id)
 	assert_eq([combat.weapon_id, combat.alt_weapon_id, combat.is_second_slot()], [bow, 0, true],
 			"and it comes back with the bow active")
+
+
+# --- The build (PRG-48, UI-74) -------------------------------------------------------------------
+
+## The last BUILD_STATE the server sent to [param peer] (null if none).
+func _last_build(peer: ServerPeer) -> ProgressMessages.BuildState:
+	var list: Array = _recorder.sent.get(peer.peer_id, [])
+	for index: int in range(list.size() - 1, -1, -1):
+		var bytes: PackedByteArray = list[index][1]
+		if NetMessages.peek_type(bytes) == NetProtocol.MSG_BUILD_STATE:
+			return ProgressMessages.BuildState.decode(bytes)
+	return null
+
+
+## Sends a BUILD_REQUEST from [param peer] and advances one tick.
+func _build(peer: ServerPeer, spent: PackedInt32Array) -> ProgressMessages.BuildState:
+	_server._on_packet_received(peer.peer_id, ProgressMessages.BuildRequest.spend(7, spent).encode())
+	await _advance(1)
+	return _last_build(peer)
+
+
+## Sets the level of [param net_id] (with the XP that goes with it, I8).
+func _set_level(net_id: int, level: int) -> void:
+	_player(net_id).record.xp_total = LevelCurve.shared().total_to(level)
+	_player(net_id).record.level = level
+
+
+# The attribute points are spent with a BUILD_REQUEST, out of combat, and the answer carries the split and the sheet;
+# the body's maximum health follows. An invalid split, being in combat and taking points back from level 20 are refused
+# with the split as it was.
+func test_build_request_spends_the_attribute_points() -> void:
+	if not await _start(false):
+		return
+	_server.get_config().zone_id = "hondal"
+	var peer: ServerPeer = await _enter(201, VARDHEIM)
+	var net_id: int = peer.entity.net_id
+	var on_entry: ProgressMessages.BuildState = _last_build(peer)
+	if assert_not_null(on_entry, "a BUILD_STATE goes out on entry"):
+		assert_eq([on_entry.request_id, on_entry.level, on_entry.spent, on_entry.max_health], [0, 1,
+				PackedInt32Array([0, 0, 0, 0, 0]), 615], "level 1, nothing spent, 615 of health")
+	_set_level(net_id, 6)
+	var spent := PackedInt32Array([4, 2, 0, 0, 4])
+	var sheet := StatBlock.new()
+	sheet.level = 6
+	sheet.set_spent(spent)
+	var applied: ProgressMessages.BuildState = await _build(peer, spent)
+	if assert_not_null(applied, "the request is answered"):
+		assert_eq([applied.request_id, applied.code, applied.level, applied.spent], [7, 0, 6, spent], "OK with the split")
+		assert_eq([applied.max_health, applied.damage_factor_milli], [sheet.max_health(), sheet.damage_factor_milli()],
+				"and the sheet derived from it")
+	assert_eq(_player(net_id).record.attributes, spent, "the record keeps the split")
+	assert_eq(_combatant(net_id).max_health, sheet.max_health(), "and the body's maximum health follows")
+	var invalid: ProgressMessages.BuildState = await _build(peer, PackedInt32Array([4, 2, 0, 0, 5]))
+	assert_eq([invalid.code, invalid.spent], [ProgressMessages.BuildState.Result.INVALID, spent], "11 points at level 6: refused")
+	_combatant(net_id).mark_combat(_server.get_tick())
+	var fighting: ProgressMessages.BuildState = await _build(peer, PackedInt32Array([0, 0, 0, 0, 0]))
+	assert_eq([fighting.code, fighting.spent], [ProgressMessages.BuildState.Result.IN_COMBAT, spent], "in combat: refused")
+	_combatant(net_id).in_combat_until = 0
+	_set_level(net_id, 20)
+	var locked: ProgressMessages.BuildState = await _build(peer, PackedInt32Array([0, 0, 0, 0, 0]))
+	assert_eq([locked.code, locked.spent], [ProgressMessages.BuildState.Result.LOCKED, spent],
+			"from level 20 taking points back is refused until the RESPEC entry exists")
+	var more: ProgressMessages.BuildState = await _build(peer, PackedInt32Array([6, 2, 0, 0, 4]))
+	assert_eq([more.code, more.spent], [0, PackedInt32Array([6, 2, 0, 0, 4])], "spending new points is always free")

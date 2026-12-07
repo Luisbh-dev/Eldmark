@@ -66,8 +66,9 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 			_z._zone_interactions.handle_packet(peer, bytes)
 		NetProtocol.MSG_DIALOGUE_CHOOSE, NetProtocol.MSG_DIALOGUE_CLOSE:
 			_z._zone_dialogues.handle_packet(peer, msg_type, bytes)
-		NetProtocol.MSG_INVENTORY_REQUEST, NetProtocol.MSG_INVENTORY_SYNC_REQUEST:
-			# The inventory (progression.md §4.2 and §4.6): RATE on arrival and the ProgressService.apply_pending queue.
+		NetProtocol.MSG_INVENTORY_REQUEST, NetProtocol.MSG_INVENTORY_SYNC_REQUEST, NetProtocol.MSG_BUILD_REQUEST:
+			# The inventory (progression.md §4.2 and §4.6) and the build (advancement.md §14): RATE on arrival and the
+			# ProgressService.apply_pending queue.
 			_z._progress.handle_packet(peer, bytes)
 		_:
 			# Chat and parties (0x40 to 0x4F) are handled by the social service.

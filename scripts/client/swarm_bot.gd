@@ -657,10 +657,10 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 				_malformed_packets += 1
 			else:
 				_party_messages_seen += 1
-		# Inventory and progression (protocol 7, docs/progression.md §4.6): owner only. The bot has no inventory
-		# window: it decodes and discards them, and only what fails to decode counts as malformed.
+		# Inventory and progression (protocol 7, docs/progression.md §4.6) and the build (protocol 9): owner only. The bot
+		# has no inventory window: it decodes and discards them, and only what fails to decode counts as malformed.
 		NetProtocol.MSG_INVENTORY_DELTA, NetProtocol.MSG_INVENTORY_FULL, NetProtocol.MSG_WALLET_UPDATE, \
-				NetProtocol.MSG_PROGRESS_UPDATE:
+				NetProtocol.MSG_PROGRESS_UPDATE, NetProtocol.MSG_BUILD_STATE:
 			if _decode_progress_message(bytes) == null:
 				_malformed_packets += 1
 			else:
@@ -680,6 +680,8 @@ static func _decode_progress_message(bytes: PackedByteArray) -> RefCounted:
 			return ProgressMessages.WalletUpdate.decode(bytes)
 		NetProtocol.MSG_PROGRESS_UPDATE:
 			return ProgressMessages.ProgressUpdate.decode(bytes)
+		NetProtocol.MSG_BUILD_STATE:
+			return ProgressMessages.BuildState.decode(bytes)
 	return null
 
 

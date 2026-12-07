@@ -22,7 +22,9 @@ extends RefCounted
 ## burst of 10; after the first ten, discards in each 10 s each add a strike), queued and applied at the end of the
 ## tick after registrations, in arrival order. Each one receives its INVENTORY_DELTA; a change of the weapon slots
 ## imposes the weapons ([method ActionMachine.set_weapons], without restarting cooldowns) with its LOADOUT, and one of
-## a consumable's quantity, the charges ([code]min(15, bag)[/code], §4.4).
+## a consumable's quantity, the charges ([code]min(15, bag)[/code], §4.4). A BUILD_REQUEST (0x60, protocol 9) spends or
+## resets the attribute points out of combat, with the same RATE, and is answered with a BUILD_STATE (0x61) that carries
+## the split and the sheet derived from it ([method _apply_build]); one also goes out on entry and on every level change.
 ## [br][br]
 ## [b]Ids[/b] ([IdAllocator], §4.5): without a platform, [method IdAllocator.local]; with one, the blocks that arrive
 ## as [code]id_block[/code] events (the first, from the platform startup, in the first "poll") and a new one each time
@@ -124,12 +126,14 @@ class _Session:
 	var objective_ticks: int = 0
 
 
-# A request queued until the end of the tick (request null = INVENTORY_SYNC_REQUEST).
+# A request queued until the end of the tick (request null and build null = INVENTORY_SYNC_REQUEST).
 class _Pending:
 	extends RefCounted
 	var session: _Session = null
 	var request_id: int = 0
 	var request: InventoryOps.Request = null
+	## A BUILD_REQUEST (protocol 9).
+	var build: ProgressMessages.BuildRequest = null
 
 
 ## Log (a [Callable] with a text); without it, print.
@@ -180,7 +184,8 @@ var _stats: Dictionary[StringName, int] = {
 	&"unbuilt": 0, &"requests": 0, &"applied": 0, &"rejected": 0, &"rate_limited": 0, &"not_in_world": 0,
 	&"syncs": 0, &"weapon_changes": 0, &"consumed": 0, &"camp_refills": 0, &"bag_full_notices": 0, &"refills": 0,
 	&"returned_to_spot": 0, &"merits": 0, &"xp": 0, &"gold": 0, &"npc_rewards": 0, &"captures_paid": 0,
-	&"captures_on_cooldown": 0, &"level_ups": 0, &"rewards_blocked": 0,
+	&"captures_on_cooldown": 0, &"level_ups": 0, &"rewards_blocked": 0, &"build_requests": 0, &"build_applied": 0,
+	&"build_rejected": 0,
 }
 
 
@@ -272,7 +277,7 @@ func on_arrival(entity: NetEntity, peer: ServerPeer, s: int) -> Loadout:
 	# A method Callable (no lambda): it holds no strong reference to the service or to the progress itself.
 	player.live_source = Callable(self, "_live_of").bind(net_id)
 	_players[net_id] = player
-	_apply_max_health(_combatant(net_id), player.record.level)
+	_apply_max_health(_combatant(net_id), player.record.level, player.record.attributes)
 	_return_to_world(entity, player)
 	_restore_timers(entity, player, s)
 	player.confirm_current()
@@ -312,6 +317,7 @@ func after_spawn(entity: NetEntity, _peer: ServerPeer, _s: int) -> void:
 	player.pending_xp_gain = 0
 	player.pending_xp_source = ProgressMessages.XpSource.STATE
 	_send_progress(session)
+	_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
 
 
 ## The equipment with which [param net_id] respawns (§8): its weapons, slot 1 active only if WEAPON_1 is empty and the
@@ -390,6 +396,24 @@ func handle_packet(peer: ServerPeer, bytes: PackedByteArray) -> void:
 			var sync := _Pending.new()
 			sync.session = session
 			_pending.append(sync)
+		NetProtocol.MSG_BUILD_REQUEST:
+			var build: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.decode(bytes)
+			if build == null:
+				_strike(peer, STRIKE_MALFORMED)
+				return
+			_stats[&"build_requests"] += 1
+			if session.requests.get_tokens(tick) < 1.0:
+				_stats[&"rate_limited"] += 1
+				_send(session, _build_state(session, build.request_id, ProgressMessages.BuildState.Result.RATE).encode())
+				if session.flood.note(tick):
+					_strike(peer, STRIKE_RATE)
+				return
+			session.requests.try_consume(tick)
+			var pending_build := _Pending.new()
+			pending_build.session = session
+			pending_build.request_id = build.request_id
+			pending_build.build = build
+			_pending.append(pending_build)
 		_:
 			_strike(peer, STRIKE_MALFORMED)
 
@@ -407,9 +431,11 @@ func apply_pending(s: int) -> void:
 		var session: _Session = entry.session
 		if _sessions.get(session.net_id) != session:
 			continue
-		if entry.request == null:
+		if entry.request == null and entry.build == null:
 			_stats[&"syncs"] += 1
 			_send_full(session)
+		elif entry.build != null:
+			_apply_build(session, entry, s)
 		else:
 			_apply_request(session, entry, s)
 
@@ -831,7 +857,10 @@ func after_level_change(net_id: int, old_level: int, s: int) -> void:
 	var entity: NetEntity = _entity(net_id)
 	if entity != null:
 		entity.level = player.record.level
-	_apply_max_health(_combatant(net_id), player.record.level)
+	_apply_max_health(_combatant(net_id), player.record.level, player.record.attributes)
+	var session: _Session = _sessions.get(net_id)
+	if session != null:
+		_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
 	if player.record.level > old_level:
 		_stats[&"level_ups"] += 1
 		if level_up_sink.is_valid():
@@ -966,6 +995,79 @@ func _impose_charges(session: _Session, combatant: Combatant, s: int, always: bo
 	_zone.get_combat().announce_loadout(combatant, s, false)
 
 
+## A BUILD_REQUEST of tick [param s] (docs/advancement.md §5 and §14): the split of the attribute points, only out of
+## combat and alive. Taking points back is free up to level 19; from level 20 it is refused ([constant
+## ProgressMessages.BuildState.Result.LOCKED]) until the RESPEC entry exists in PLAYER operations. The answer is always a
+## BUILD_STATE with the build as it is after the request, so the client never keeps a split the server did not accept.
+func _apply_build(session: _Session, entry: _Pending, s: int) -> void:
+	var player: PlayerProgress = session.player
+	var combatant: Combatant = session.combatant
+	var wanted := PackedInt32Array([0, 0, 0, 0, 0])
+	if entry.build.op == ProgressMessages.BuildRequest.Op.SPEND_ATTRIBUTES:
+		wanted = entry.build.spent.duplicate()
+	var code: int = ProgressMessages.BuildState.Result.OK
+	if combatant != null and (not combatant.is_alive() or combatant.is_in_combat(s)):
+		code = ProgressMessages.BuildState.Result.IN_COMBAT
+	elif not AttributeRules.is_valid(wanted, player.record.level):
+		code = ProgressMessages.BuildState.Result.INVALID
+	elif _takes_points_back(player.record.attributes, wanted) \
+			and AttributeRules.respec_cost(player.record.level) > 0:
+		code = ProgressMessages.BuildState.Result.LOCKED
+	if code == ProgressMessages.BuildState.Result.OK:
+		player.spend_attributes(wanted)
+		_apply_max_health(combatant, player.record.level, player.record.attributes)
+		_stats[&"build_applied"] += 1
+	else:
+		_stats[&"build_rejected"] += 1
+	_send(session, _build_state(session, entry.request_id, code).encode())
+
+
+# true if [param wanted] spends less than [param current] in some attribute (a reassignment).
+static func _takes_points_back(current: PackedInt32Array, wanted: PackedInt32Array) -> bool:
+	for index: int in AttributeRules.COUNT:
+		if wanted[index] < current[index]:
+			return true
+	return false
+
+
+## The BUILD_STATE of [param session]: the split and the sheet derived from it ([param request_id] 0 = not an answer).
+func _build_state(session: _Session, request_id: int, code: int) -> ProgressMessages.BuildState:
+	var player: PlayerProgress = session.player
+	var block: StatBlock = _sheet(player.record.level, player.record.attributes, session.combatant)
+	var state := ProgressMessages.BuildState.new()
+	state.request_id = request_id
+	state.code = code
+	state.level = player.record.level
+	state.normalized = _is_normalized()
+	state.spent = player.record.attributes.duplicate()
+	state.max_health = block.max_health()
+	state.damage_factor_milli = block.damage_factor_milli()
+	state.physical_taken_milli = block.physical_taken_milli()
+	state.elemental_taken_milli = block.elemental_taken_milli()
+	return state
+
+
+# true if the zone is normalized (the sheet is the reference build there until PRG-31).
+func _is_normalized() -> bool:
+	return _zone != null and _zone.get_config() != null and NetZones.is_normalized(_zone.get_config().zone_id)
+
+
+# The stat sheet of a character of level [param level] with [param spent] points spent: the split applies outside the
+# normalized zones; in them the reference build stays until PRG-31 re-measures the war zones. The attributes are those
+# of the active weapon of [param combatant].
+func _sheet(level: int, spent: PackedInt32Array, combatant: Combatant) -> StatBlock:
+	var block: StatBlock = StatBlock.for_player(level, _is_normalized())
+	if not _is_normalized():
+		block.set_spent(spent)
+	if combatant != null and combatant.get_character() != null:
+		var ticks: WeaponTicks = CombatCatalog.weapon(combatant.get_character().combat.weapon_id)
+		if ticks != null and ticks.primary_attribute >= 0 and ticks.secondary_attribute >= 0:
+			block.primary = ticks.primary_attribute
+			block.secondary = ticks.secondary_attribute
+			block.secondary_weight = ticks.secondary_weight
+	return block
+
+
 func _send_full(session: _Session) -> void:
 	var player: PlayerProgress = session.player
 	var pages: Array[ProgressMessages.InventoryFull] = ProgressMessages.InventoryFull.split(player.revision,
@@ -985,8 +1087,11 @@ func _send_server_delta(session: _Session, changed: Array[Vector2i], reason: int
 func _send_progress(session: _Session) -> void:
 	var player: PlayerProgress = session.player
 	var source: int = player.pending_xp_source if player.pending_xp_gain > 0 else ProgressMessages.XpSource.STATE
+	var spent: int = 0
+	for value: int in player.record.attributes:
+		spent += value
 	_send(session, ProgressMessages.ProgressUpdate.make(LevelCurve.shared(), player.record.level,
-			player.record.xp_total, player.pending_xp_gain, source, player.record.realm_points).encode())
+			player.record.xp_total, player.pending_xp_gain, source, player.record.realm_points, spent).encode())
 	player.pending_xp_gain = 0
 	player.pending_xp_source = ProgressMessages.XpSource.STATE
 	session.sent_progress = _progress_key(player)
@@ -1169,8 +1274,9 @@ func _pay_merits(session: _Session, amount: int, reason: int, ref_kind: int, ref
 	_grant_xp(session, amount * ProgressionRules.XP_PER_MERIT, source, s)
 
 
-# Adds XP; if it levels up: the level on the entity (the following SPAWNs), the LEVEL_UP and the critical save (§6.3).
-# PROGRESS_UPDATE goes out in flush with what was gained.
+# Adds XP; if it levels up: the level on the entity (the following SPAWNs), the sheet of the new level (the body's
+# maximum health and the BUILD_STATE), the LEVEL_UP and the critical save (§6.3). PROGRESS_UPDATE goes out in flush
+# with what was gained.
 func _grant_xp(session: _Session, amount: int, source: int, s: int) -> void:
 	if amount <= 0:
 		return
@@ -1179,6 +1285,8 @@ func _grant_xp(session: _Session, amount: int, source: int, s: int) -> void:
 	if result.levels_gained <= 0:
 		return
 	_stats[&"level_ups"] += 1
+	_apply_max_health(session.combatant, result.level, session.player.record.attributes)
+	_send(session, _build_state(session, 0, ProgressMessages.BuildState.Result.OK).encode())
 	var entity: NetEntity = _entity(session.net_id)
 	if entity != null:
 		entity.level = result.level
@@ -1218,11 +1326,12 @@ func _entity(net_id: int) -> NetEntity:
 
 
 # Maximum health of the player's body from the stat sheet (docs/advancement.md §4): 1000 in a normalized zone (all of
-# today's), the level's own elsewhere. The current health never exceeds it.
-func _apply_max_health(combatant: Combatant, level: int) -> void:
+# today's), the level's own elsewhere, with the points [param spent] in the attributes. The current health never
+# exceeds it.
+func _apply_max_health(combatant: Combatant, level: int, spent: PackedInt32Array = PackedInt32Array()) -> void:
 	if combatant == null or _zone == null or _zone.get_config() == null:
 		return
-	var maximum: int = StatBlock.for_player(level, NetZones.is_normalized(_zone.get_config().zone_id)).max_health()
+	var maximum: int = _sheet(level, spent, combatant).max_health()
 	var was_full: bool = combatant.health >= combatant.max_health
 	combatant.max_health = maximum
 	combatant.health = maximum if was_full else mini(combatant.health, maximum)

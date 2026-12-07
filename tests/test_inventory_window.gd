@@ -532,3 +532,51 @@ func test_without_inventory_the_death_screen_keeps_the_template_selector() -> vo
 			"without an inventory (server without progress), the template is still chosen")
 	hud.get_death_screen().close()
 	await wait_process_frames()
+
+
+# UI-74: the attribute rows follow the server's BUILD_STATE; the points are edited locally and sent with a BUILD_REQUEST
+# (the buttons need a client); a refusal puts the split back and says why.
+func test_the_attribute_rows_follow_the_build_state() -> void:
+	var curve: LevelCurve = LevelCurve.shared()
+	_progress.on_progress(ProgressMessages.ProgressUpdate.make(curve, 6, curve.total_to(6), 0,
+			ProgressMessages.XpSource.STATE, 0))
+	var state := ProgressMessages.BuildState.new()
+	state.level = 6
+	state.spent = PackedInt32Array([2, 0, 0, 0, 0])
+	state.max_health = 653
+	_progress.on_build_state(state)
+	assert_eq(_character.get_attribute_label().text, "Puntos de atributo: 10", "the points the level has given")
+	assert_eq([_character.get_attribute_value_label(0).text, _character.get_attribute_value_label(4).text], ["7", "5"],
+			"base 5 plus what is spent")
+	assert_eq(_character.get_free_label().text, "Puntos libres: 8", "10 at level 6 minus 2 spent")
+	assert_true(_character.get_apply_button().disabled, "without a sender nothing is sent")
+	assert_false(_character.add_attribute_point(0), "without a sender the points cannot be edited")
+	# With a sender the rows are edited and the request goes out with the split.
+	var sent: Array = []
+	_character.send_build = func(message: ProgressMessages.BuildRequest) -> bool:
+		sent.append(message)
+		return true
+	_character.refresh()
+	assert_true(_character.add_attribute_point(0), "a free point goes to the first attribute")
+	assert_true(_character.add_attribute_point(4), "and another to CON")
+	assert_eq(_character.get_pending_spent(), PackedInt32Array([3, 0, 0, 0, 1]), "the split being edited")
+	assert_eq(_character.get_free_label().text, "Puntos libres: 6", "two fewer free")
+	assert_false(_character.get_apply_button().disabled, "there is something to apply")
+	_character.get_apply_button().pressed.emit()
+	assert_eq(sent.size(), 1, "one BUILD_REQUEST")
+	assert_eq([sent[0].op, sent[0].spent], [ProgressMessages.BuildRequest.Op.SPEND_ATTRIBUTES,
+			PackedInt32Array([3, 0, 0, 0, 1])], "spend with the split")
+	# The server refuses it (in combat): the split goes back to the server's one and the notice says why.
+	var refused := ProgressMessages.BuildState.new()
+	refused.request_id = sent[0].request_id
+	refused.code = ProgressMessages.BuildState.Result.IN_COMBAT
+	refused.level = 6
+	refused.spent = PackedInt32Array([2, 0, 0, 0, 0])
+	_progress.on_build_state(refused)
+	assert_eq(_character.get_pending_spent(), PackedInt32Array([2, 0, 0, 0, 0]), "back to the server's split")
+	assert_eq(_character.get_build_notice().text, CharacterWindow.TEXT_BUILD_RESULTS[2], "and the reason")
+	assert_true(_character.get_apply_button().disabled, "nothing left to apply")
+	# Reset: a RESET_ATTRIBUTES with the points taken back.
+	_character.get_reset_button().pressed.emit()
+	assert_eq([sent[1].op, sent[1].request_id], [ProgressMessages.BuildRequest.Op.RESET_ATTRIBUTES, 2], "the second request")
+	_character.send_build = Callable()

@@ -94,7 +94,8 @@ func test_protocol_constants() -> void:
 	assert_eq(ProgressMessages.InventoryFull.MAX_SIZE, 1089, "INVENTORY_FULL ≤ 1089 B")
 	assert_eq(ProgressMessages.NO_SLOT, 0xFF, "destination of DESTROY")
 	assert_eq(NetMessages.PLAYER_SPAWN_TAIL_SIZE, 9, "+9 B of the PLAYER SPAWN")
-	assert_eq(NetProtocol.PROTOCOL_VERSION, 8, "protocol 8 (server messages) came after the 7 of platform.md P4")
+	assert_eq(NetProtocol.PROTOCOL_VERSION, 9, "protocol 9 (the build messages) came after the 8 of the server messages")
+	assert_eq([NetProtocol.MSG_BUILD_REQUEST, NetProtocol.MSG_BUILD_STATE], [0x60, 0x61], "the build messages")
 
 
 # --- INVENTORY_REQUEST ------------------------------------------------------------------------
@@ -915,3 +916,57 @@ func _levels_by_net(spawns: Array) -> Dictionary:
 		if spawn != null and spawn.kind == NetProtocol.EntityKind.PLAYER:
 			levels[spawn.net_id] = spawn.level
 	return levels
+
+
+# --- BUILD_REQUEST and BUILD_STATE ---------------------------------------------------------------
+
+func test_build_request_layout_and_round_trip() -> void:
+	var spend: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.spend(7, PackedInt32Array([4, 2, 0, 0, 4]))
+	var bytes: PackedByteArray = spend.encode()
+	assert_eq(bytes.size(), 11, "11 B")
+	assert_eq([bytes[0], bytes[1]], [0x60, 1], "type and op")
+	assert_eq(bytes.decode_u32(2), 7, "u32 request_id at 2")
+	assert_eq([bytes[6], bytes[7], bytes[8], bytes[9], bytes[10]], [4, 2, 0, 0, 4], "5 × u8 at 6")
+	var back: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.decode(bytes)
+	if assert_not_null(back, "decode"):
+		assert_eq([back.op, back.request_id, back.spent], [1, 7, PackedInt32Array([4, 2, 0, 0, 4])], "fields")
+	var reset: ProgressMessages.BuildRequest = ProgressMessages.BuildRequest.reset(9)
+	assert_eq(reset.encode().size(), 6, "6 B")
+	if assert_not_null(ProgressMessages.BuildRequest.decode(reset.encode()), "the reset is decoded"):
+		assert_eq(ProgressMessages.BuildRequest.decode(reset.encode()).op, 2, "op 2")
+	assert_eq(ProgressMessages.BuildRequest.spend(0, PackedInt32Array()).encode(), PackedByteArray(), "no request id")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 1, 0, 0, 0, 0])), "request id 0")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 3, 1, 0, 0, 0])), "an unknown op")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 1, 1, 0, 0, 0])), "spend without the five values")
+	assert_null(ProgressMessages.BuildRequest.decode(PackedByteArray([0x60, 2, 1, 0, 0, 0, 0])), "reset with more bytes")
+
+
+func test_build_state_layout_and_round_trip() -> void:
+	var state := ProgressMessages.BuildState.new()
+	state.request_id = 7
+	state.level = 6
+	state.normalized = true
+	state.spent = PackedInt32Array([4, 2, 0, 0, 4])
+	state.max_health = 1015
+	state.damage_factor_milli = 1015
+	state.physical_taken_milli = 1178
+	var bytes: PackedByteArray = state.encode()
+	assert_eq(bytes.size(), 23, "23 B")
+	assert_eq([bytes[0], bytes[5], bytes[6], bytes[7]], [0x61, 0, 6, 1], "type, code, level and flags")
+	assert_eq([bytes[8], bytes[9], bytes[10], bytes[11], bytes[12]], [4, 2, 0, 0, 4], "5 × u8 at 8")
+	assert_eq([bytes.decode_u32(13), bytes.decode_u16(17), bytes.decode_u16(19), bytes.decode_u16(21)],
+			[1015, 1015, 1178, 1000], "u32 max_health at 13 and the three u16 of the sheet")
+	var back: ProgressMessages.BuildState = ProgressMessages.BuildState.decode(bytes)
+	if assert_not_null(back, "decode"):
+		assert_eq([back.request_id, back.code, back.level, back.normalized, back.spent, back.max_health,
+				back.damage_factor_milli, back.physical_taken_milli, back.elemental_taken_milli],
+				[7, 0, 6, true, PackedInt32Array([4, 2, 0, 0, 4]), 1015, 1015, 1178, 1000], "fields")
+	state.code = ProgressMessages.BuildState.Result.RATE
+	assert_eq(ProgressMessages.BuildState.decode(state.encode()).code, 4, "the RATE code")
+	state.level = 61
+	assert_eq(state.encode(), PackedByteArray(), "level 61 is not encoded")
+	state.level = 6
+	state.spent = PackedInt32Array([256, 0, 0, 0, 0])
+	assert_eq(state.encode(), PackedByteArray(), "a point that does not fit in u8 is not encoded")
+	assert_null(ProgressMessages.BuildState.decode(PackedByteArray([0x61, 0, 0, 0, 0, 9])), "an unknown code")
+	assert_null(ProgressMessages.BuildState.decode(bytes.slice(0, 22)), "22 B")

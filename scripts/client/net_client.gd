@@ -128,6 +128,8 @@ signal inventory_full_received(page: ProgressMessages.InventoryFull)
 signal wallet_updated(update: ProgressMessages.WalletUpdate)
 ## The level with its XP has arrived (PROGRESS_UPDATE, protocol 7).
 signal progress_updated(update: ProgressMessages.ProgressUpdate)
+## A BUILD_STATE has arrived (protocol 9): the answer to a BUILD_REQUEST, or the build on entry and on a level change.
+signal build_state_received(state: ProgressMessages.BuildState)
 ## The ENTITY_DESPAWN of a known projectile has arrived: [param reason] is
 ## [constant NetProtocol.DespawnReason.IMPACT] (it hit something at [param tick]) or
 ## [constant NetProtocol.DespawnReason.EXPIRED].
@@ -318,6 +320,7 @@ var _inventory_deltas: int = 0
 var _inventory_fulls: int = 0
 var _wallet_updates: int = 0
 var _progress_updates: int = 0
+var _build_states: int = 0
 # Inventory, coins and progress of the local player (P6) and the 8 B of appearance from their SPAWN.
 var _inventory: ClientInventory = ClientInventory.new()
 var _progress: ClientProgress = ClientProgress.new()
@@ -662,8 +665,19 @@ func send_inventory_request(message: ProgressMessages.InventoryRequest) -> bool:
 	return true
 
 
-## Asks for the whole inventory (INVENTORY_SYNC_REQUEST, protocol 7): at most one every 5 s, or the server
-## counts a warning. Returns false if there is no session in the world or it could not be sent.
+## Sends a BUILD_REQUEST (protocol 9; docs/advancement.md §14): spend or reset the attribute points. The answer is a
+## BUILD_STATE ([signal build_state_received]). Returns false, without sending anything, if there is no session in the
+## world or the message cannot be encoded.
+func send_build_request(message: ProgressMessages.BuildRequest) -> bool:
+	if _state != State.IN_WORLD or message == null or not is_instance_valid(_transport):
+		return false
+	var bytes: PackedByteArray = message.encode()
+	if bytes.is_empty() or _transport.send(SERVER_PEER_ID, NetProtocol.CH_RELIABLE, bytes) != OK:
+		return false
+	return true
+
+
+## Asks for the whole inventory (INVENTORY_SYNC_REQUEST, protocol 7): at most one every 5 s, or the server## counts a warning. Returns false if there is no session in the world or it could not be sent.
 func send_inventory_sync_request() -> bool:
 	if _state != State.IN_WORLD or not is_instance_valid(_transport):
 		return false
@@ -1689,7 +1703,7 @@ func _on_packet_received(peer_id: int, bytes: PackedByteArray) -> void:
 				_chat_received += 1
 				chat_received.emit(chat)
 		NetProtocol.MSG_INVENTORY_DELTA, NetProtocol.MSG_INVENTORY_FULL, NetProtocol.MSG_WALLET_UPDATE, \
-				NetProtocol.MSG_PROGRESS_UPDATE:
+				NetProtocol.MSG_PROGRESS_UPDATE, NetProtocol.MSG_BUILD_STATE:
 			_on_progress_message(bytes)
 		_:
 			_malformed_packets += 1
@@ -1731,6 +1745,14 @@ func _on_progress_message(bytes: PackedByteArray) -> void:
 			_progress_updates += 1
 			_progress.on_progress(progress)
 			progress_updated.emit(progress)
+		NetProtocol.MSG_BUILD_STATE:
+			var build: ProgressMessages.BuildState = ProgressMessages.BuildState.decode(bytes)
+			if build == null:
+				_malformed_packets += 1
+				return
+			_build_states += 1
+			_progress.on_build_state(build)
+			build_state_received.emit(build)
 
 
 # A SNAPSHOT always feeds the interpolation clock and the remotes; the newest is stored

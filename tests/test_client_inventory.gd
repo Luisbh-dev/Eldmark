@@ -583,3 +583,22 @@ func test_net_client_feeds_the_inventory_and_gives_the_context() -> void:
 	client._state = NetClient.State.IDLE
 	tree.root.remove_child(client)
 	client.free()
+
+
+func test_the_client_progress_keeps_the_build() -> void:
+	var progress := ClientProgress.new()
+	assert_false(progress.has_build(), "without a BUILD_STATE there is no build")
+	var curve: LevelCurve = LevelCurve.shared()
+	progress.on_progress(ProgressMessages.ProgressUpdate.make(curve, 6, curve.total_to(6), 0,
+			ProgressMessages.XpSource.STATE, 0))
+	assert_eq(progress.get_free_points(), 10, "level 6 gives 10 and nothing is spent")
+	var state := ProgressMessages.BuildState.new()
+	state.level = 6
+	state.spent = PackedInt32Array([4, 2, 0, 0, 4])
+	state.max_health = 653
+	progress.on_build_state(state)
+	assert_true(progress.has_build(), "the last BUILD_STATE is kept")
+	assert_eq(progress.get_free_points(), 0, "all spent")
+	assert_eq(progress.get_build().max_health, 653, "with its sheet")
+	progress.clear()
+	assert_false(progress.has_build(), "and forgotten at the end of the session")

@@ -11,6 +11,8 @@ extends RefCounted
 ## 0x53 INVENTORY_SYNC_REQUEST  C→S  1 B     asks for an INVENTORY_FULL
 ## 0x54 WALLET_UPDATE           S→C  19 B    the balance of one currency
 ## 0x55 PROGRESS_UPDATE         S→C  25 B    level, XP, realm and attribute points
+## 0x60 BUILD_REQUEST          C→S  6/11 B  spend (5 × u8) or reset the attribute points
+## 0x61 BUILD_STATE            S→C  23 B    the answer and the build: split and sheet
 ## [/codeblock]
 ## As in [NetMessages], each class has [code]encode()[/code] and [code]static decode(bytes)[/code],
 ## which returns null if the message is malformed (exact size according to the counters, ranges and
@@ -600,6 +602,147 @@ class ProgressUpdate:
 		if attributes < 0 or attributes > 0xFFFF or in_level < 0:
 			return false
 		return in_level < to_next if to_next > 0 else in_level == 0
+
+
+## BUILD_REQUEST (C→S, protocol 9; docs/advancement.md §14): [code]u8 type, u8 op, u32 request_id[/code] and, for
+## [constant Op.SPEND_ATTRIBUTES], five [code]u8[/code] with the points spent in each attribute, in the order of
+## [constant AttributeRules.IDS]. Whether the split is valid is the server's (INV-14), not the wire's.
+class BuildRequest:
+	enum Op { SPEND_ATTRIBUTES = 1, RESET_ATTRIBUTES = 2 }
+
+	const HEADER_SIZE: int = 6
+	const SPEND_SIZE: int = 11
+
+	var op: int = Op.RESET_ATTRIBUTES
+	var request_id: int = 0
+	var spent: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
+
+
+	## Spend [param spent] (five values, one per attribute).
+	static func spend(request_id: int, spent: PackedInt32Array) -> BuildRequest:
+		var message := BuildRequest.new()
+		message.op = Op.SPEND_ATTRIBUTES
+		message.request_id = request_id
+		if spent.size() == AttributeRules.COUNT:
+			message.spent = spent.duplicate()
+		return message
+
+
+	## Take every spent point back.
+	static func reset(request_id: int) -> BuildRequest:
+		var message := BuildRequest.new()
+		message.op = Op.RESET_ATTRIBUTES
+		message.request_id = request_id
+		return message
+
+
+	## Empty if [member request_id] is 0 or does not fit in u32.
+	func encode() -> PackedByteArray:
+		if request_id <= 0 or request_id > 0xFFFFFFFF:
+			return PackedByteArray()
+		var bytes := PackedByteArray()
+		bytes.resize(SPEND_SIZE if op == Op.SPEND_ATTRIBUTES else HEADER_SIZE)
+		bytes[0] = NetProtocol.MSG_BUILD_REQUEST
+		bytes[1] = op
+		bytes.encode_u32(2, request_id)
+		if op == Op.SPEND_ATTRIBUTES:
+			for index: int in AttributeRules.COUNT:
+				bytes[HEADER_SIZE + index] = spent[index]
+		return bytes
+
+
+	## null if it is not a BUILD_REQUEST of 6 B (reset) or 11 B (spend) with a request id other than 0.
+	static func decode(bytes: PackedByteArray) -> BuildRequest:
+		if bytes.size() < HEADER_SIZE or bytes[0] != NetProtocol.MSG_BUILD_REQUEST:
+			return null
+		var message := BuildRequest.new()
+		message.op = bytes[1]
+		message.request_id = bytes.decode_u32(2)
+		if message.request_id == 0:
+			return null
+		if message.op == Op.RESET_ATTRIBUTES:
+			return message if bytes.size() == HEADER_SIZE else null
+		if message.op != Op.SPEND_ATTRIBUTES or bytes.size() != SPEND_SIZE:
+			return null
+		for index: int in AttributeRules.COUNT:
+			message.spent[index] = bytes[HEADER_SIZE + index]
+		return message
+
+
+## BUILD_STATE (S→C, 23 B, protocol 9; docs/advancement.md §14): [code]u8 type, u32 request_id[/code] (0 = not an
+## answer), [code]u8 code, u8 level, u8 flags[/code] (bit 0: normalized zone), five [code]u8[/code] with the points
+## spent, [code]u32 max_health, u16 damage_factor_milli, u16 physical_taken_milli, u16 elemental_taken_milli[/code]
+## (the sheet; thousandths, 1000 = the reference).
+class BuildState:
+	enum Result { OK = 0, INVALID = 1, IN_COMBAT = 2, LOCKED = 3, RATE = 4 }
+
+	const SIZE: int = 23
+	const FLAG_NORMALIZED: int = 1
+
+	var request_id: int = 0
+	var code: int = Result.OK
+	var level: int = 1
+	var normalized: bool = false
+	var spent: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0])
+	var max_health: int = 0
+	var damage_factor_milli: int = 1000
+	var physical_taken_milli: int = 1000
+	var elemental_taken_milli: int = 1000
+
+
+	## Empty if a field is out of what [method decode] accepts.
+	func encode() -> PackedByteArray:
+		if not _fields_valid():
+			return PackedByteArray()
+		var bytes := PackedByteArray()
+		bytes.resize(SIZE)
+		bytes[0] = NetProtocol.MSG_BUILD_STATE
+		bytes.encode_u32(1, request_id)
+		bytes[5] = code
+		bytes[6] = level
+		bytes[7] = FLAG_NORMALIZED if normalized else 0
+		for index: int in AttributeRules.COUNT:
+			bytes[8 + index] = spent[index]
+		bytes.encode_u32(13, max_health)
+		bytes.encode_u16(17, damage_factor_milli)
+		bytes.encode_u16(19, physical_taken_milli)
+		bytes.encode_u16(21, elemental_taken_milli)
+		return bytes
+
+
+	## null if it is not 23 B of type 0x61, the code is not a [enum Result], the level is not between 1 and
+	## [constant MAX_LEVEL] or a value does not fit in its field.
+	static func decode(bytes: PackedByteArray) -> BuildState:
+		if bytes.size() != SIZE or bytes[0] != NetProtocol.MSG_BUILD_STATE:
+			return null
+		var state := BuildState.new()
+		state.request_id = bytes.decode_u32(1)
+		state.code = bytes[5]
+		state.level = bytes[6]
+		state.normalized = (bytes[7] & FLAG_NORMALIZED) != 0
+		for index: int in AttributeRules.COUNT:
+			state.spent[index] = bytes[8 + index]
+		state.max_health = bytes.decode_u32(13)
+		state.damage_factor_milli = bytes.decode_u16(17)
+		state.physical_taken_milli = bytes.decode_u16(19)
+		state.elemental_taken_milli = bytes.decode_u16(21)
+		if not state._fields_valid():
+			return null
+		return state
+
+
+	func _fields_valid() -> bool:
+		if code < Result.OK or code > Result.RATE or level < 1 or level > MAX_LEVEL:
+			return false
+		if max_health < 0 or max_health > 0xFFFFFFFF or damage_factor_milli < 0 or damage_factor_milli > 0xFFFF:
+			return false
+		if physical_taken_milli < 0 or physical_taken_milli > 0xFFFF or elemental_taken_milli < 0 \
+				or elemental_taken_milli > 0xFFFF:
+			return false
+		for value: int in spent:
+			if value < 0 or value > 0xFF:
+				return false
+		return true
 
 
 ## true if slot [param slot] of [param container] can travel: container from 0 to

@@ -60,7 +60,7 @@ first ones:
 |---|---|---|---|
 | 5 | PRG-52 Content tables from CSV | In progress | The generator and its test exist for the level curve and the level rewards; the other tables get their CSV when their items land, and the CSV export of the structured `.tres` for balancing is missing |
 | 7 | PRG-01 Stat sheet and shared formulas | In progress | The client's character window already shows the player's real maximum health; what remains needs PRG-17, PRG-55, PRG-06 and MUN-13 |
-| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet and the persistence are in `main`; what remains is the network message, the allocation window (UI-74) and the passives of the thresholds |
+| 8 | PRG-17 Primary attributes | In progress | The rules, the stat sheet, the persistence and the `BUILD_REQUEST`/`BUILD_STATE` messages are in `main`; what remains is the passives of the thresholds and the combat wiring (CMB-31) |
 | 9 | PRG-18 Weapon mastery | Open | Needs the rest of PRG-48 |
 | 10 | PRG-19 Talent trees per weapon | Open | |
 | 11 | PRG-47 Level rewards table and unlock notices | Open | |
@@ -68,7 +68,7 @@ first ones:
 | 13 | PRG-22 Experience sources and PvE curve | Open | |
 | 14 | PRG-51 Progression data validator and leveling simulator | Open | |
 | 15 | PRG-31 Power normalization in Eldrun and Vado Gris | Open | |
-| 16 | UI-74 Attribute allocation | Open | |
+| 16 | UI-74 Attribute allocation | In progress | The character window spends and resets the points through `BUILD_REQUEST` and shows the server's answer; reassigning from level 20 (the RESPEC entry) and the localization of the window come later |
 
 After the progression block come the combat systems of CV1-a (loadout, passives, mana, ultimate, allies, areas and
 projectiles), the interaction and the dialogue, and the four stages of content.
@@ -110,6 +110,7 @@ repository, next to it).
 |---|---|---|
 | 2026-12-05 | CV1 batch 1: the seven lanes | NPC nameplates with level and rank, interaction and dialogue, the level-up notice with its unlocks, the zone captures, the wolves with their model |
 | 2026-12-07 | Attributes and build persistence | The character window at level 25 with 48 attribute points (2 per level) and the real maximum health; the level 10 unlock notice; the wolves with their model; the bestiary gallery |
+| 2026-12-07 | Spending attribute points (UI-74, protocol 9) | The character window with the five attributes, the free points and `−`/`+`, "Aplicar" and "Reiniciar"; six points spent through the window and the server's answer |
 
 ## How the work is picked
 

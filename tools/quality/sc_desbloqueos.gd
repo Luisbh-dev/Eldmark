@@ -3,8 +3,8 @@ extends RefCounted
 ## the character window of a level 25 character after an XP grant.
 ## [br][br]
 ## Captures ([code]progreso/[/code]): [code]desbloqueo_nivel_03[/code], [code]desbloqueo_nivel_10[/code] (title and list while the
-## banner is fully on screen) and [code]ventana_personaje_nivel_25[/code]. Run it once per language ([code]--locale en[/code] and
-## [code]--locale es[/code]).
+## banner is fully on screen), [code]ventana_personaje_nivel_25[/code] and [code]ventana_personaje_atributos[/code] (UI-74: six
+## attribute points spent through the window). Run it once per language ([code]--locale en[/code] and [code]--locale es[/code]).
 
 const CAMP: Vector2 = Vector2(0.0, -134.0)
 ## Seconds after the level up at which the banner is fully shown (the pop is over and the fade has not started).
@@ -29,6 +29,14 @@ func run(drv: Variant) -> void:
 	await d.wait(1.2)
 	await d.shot("progreso/ventana_personaje_nivel_25.png", "La ventana de personaje de un nivel 25 tras un xp_add",
 			"sc_desbloqueos: level_set 24 y xp_add hasta el 25, ventana de personaje abierta")
+	# UI-74: six points spent through the window (three in STR, one in DEX and two in CON) and the server's BUILD_STATE.
+	var window: CharacterWindow = d.hud.get_character_window()
+	for index: int in [0, 0, 0, 1, 4, 4]:
+		window.add_attribute_point(index)
+	window.get_apply_button().pressed.emit()
+	await d.wait(1.0)
+	await d.shot("progreso/ventana_personaje_atributos.png", "La ventana de personaje tras gastar 6 puntos de atributo",
+			"sc_desbloqueos: BUILD_REQUEST con 3 STR, 1 DEX y 2 CON, y el BUILD_STATE del servidor")
 	d.hud.toggle_character_window()
 	await d.wait(0.5)
 
