@@ -333,8 +333,12 @@ normalized zones every row reads level 60):
 - **Damage (or healing) of the active weapon:** `factor_atr = (1 + 0.004 · P + 0.002 · S) / 1.35` (1.35 is the reference's). At level 1
   (5/5): 0.763. With everything in the primary: 1.113.
 - **CON:** +3 health per point. The coefficient equals the marginal value of offense and defense at the reference (d ln O ≈
-  d ln D ≈ 0.003 per point): the damage × health product of any complete split falls between −6 % and 0 % of the best. Splitting
-  is choosing a role, not gaining power.
+  d ln D ≈ 0.003 per point), so the reference split is close to the best one. **Criterion:** the damage × health product of
+  no complete split is more than 6 % above the reference build's. Measured at level 60 with sword and shield (the
+  reference is 1000.0): the best is [85, 0, 0, 0, 33] with 1030.2 (+3.0 %), everything in the primary 1019.5 (+1.9 %),
+  everything in CON 969.0 (−3.1 %), everything in the secondary 859.2 (−14.1 %) and everything in an attribute the weapon
+  does not use 698.9 (−30.1 %). Splitting is choosing a role, not gaining power; a linear factor cannot keep every split
+  within 6 % of the best, so the bound is on the gain over the reference.
 - **FOC** has no mana effect. The mana-regeneration bonus of the earlier proposal (+0.3 % per point) is removed, because mana
   regeneration would be a per-character predicted value (I21); its threshold at 50 becomes a server-only effect (below).
 

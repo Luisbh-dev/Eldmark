@@ -99,6 +99,39 @@ func test_the_distribution_changes_damage_and_health() -> void:
 	assert_true(AttributeRules.is_valid(block.spent(), 60), "which is a split the server accepts")
 
 
+## No complete split gains more than 6 % over the reference build (the criterion of PRG-17, docs/advancement.md §5):
+## the damage × health product of every split of the 118 points of level 60, with each weapon of the catalog. Only
+## the weapon's two attributes and CON move the product, so the sweep covers those three (a point elsewhere only
+## lowers it).
+func test_no_complete_split_gains_more_than_6_percent_over_the_reference() -> void:
+	var points: int = AttributeRules.points_at(StatBlock.REFERENCE_LEVEL)
+	for weapon: StringName in [&"sword_shield", &"bow"]:
+		var reference: StatBlock = StatBlock.reference_for(weapon)
+		var base: float = float(reference.damage_factor_milli()) * float(reference.max_health())
+		var block := StatBlock.new()
+		block.level = StatBlock.REFERENCE_LEVEL
+		block.primary = reference.primary
+		block.secondary = reference.secondary
+		block.secondary_weight = reference.secondary_weight
+		var best: float = 0.0
+		var best_split := PackedInt32Array()
+		for primary: int in points + 1:
+			for secondary: int in points - primary + 1:
+				for constitution: int in points - primary - secondary + 1:
+					var spent := PackedInt32Array([0, 0, 0, 0, 0])
+					spent[reference.primary] = primary
+					spent[reference.secondary] = secondary
+					spent[StatBlock.CON] = constitution
+					block.set_spent(spent)
+					var product: float = float(block.damage_factor_milli()) * float(block.max_health())
+					if product > best:
+						best = product
+						best_split = spent
+		assert_true(best >= base, "%s: the best split (%s) is not worse than the reference" % [weapon, best_split])
+		assert_true(best <= base * 1.06, "%s: the best split %s (%.1f) is at most 6 %% above the reference (%.1f)" % [
+				weapon, best_split, best, base])
+
+
 func test_normalized_zone_uses_level_60_and_143_points() -> void:
 	var block := StatBlock.new()
 	block.level = 10
